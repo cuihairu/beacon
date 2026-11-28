@@ -377,6 +377,18 @@ public sealed partial class CapsuleWindow
                 {
                     return; // FRAMECHANGED 后与已应用键同（塌缩已稳定），无需重设
                 }
+                if (chromeWidth > 12)
+                {
+                    // v8（4bbdc0d nightly 46177544929 第九红定谳）：CI（Basic Display Adapter 软件
+                    // 合成）对本窗只吃第一次 SetWindowRgn——后续调用返回成功但存储 region 不变
+                    //（v7 已去尽重建拍 NC churn 循环依旧：rebuild → region ok → 下拍仍读 P1，
+                    // 八连重建零收敛）。唯一能落地的首设必须按终帧几何建：塌缩未落定不应用
+                    // region，留探针拍等塌缩后首建（首建即终帧，永无第二次）。老系统属性写入
+                    // 失败塌缩永不落=矩形窗（既有失败口径，region 本就是尽力而为的视觉裁剪）。
+                    IslandTrace($"region deferred collapse pending chrome={chromeWidth}x{chromeHeight} offset={offsetX},{offsetY}");
+                    ArmRegionSettleProbe();
+                    return;
+                }
             }
             var clientWidthDips = (windowSize.Width - chromeWidth) / scale;
             var clientHeightDips = (windowSize.Height - chromeHeight) / scale;
@@ -496,7 +508,8 @@ public sealed partial class CapsuleWindow
                 {
                     _regionSettleTicksLeft--;
                 }
-                ProbeRegionHealth();
+                ApplyIslandRegion(); // v8 延后期每拍重评：塌缩落定即首建；稳定拍键早退零 NC churn
+                ProbeRegionHealth(); // bbox 直读守回写（region 未应用期由下早退静默跳过）
             };
         }
         _regionSettleTicksLeft = Math.Max(_regionSettleTicksLeft, 20);
@@ -530,6 +543,10 @@ public sealed partial class CapsuleWindow
             var key = (windowSize.Width, windowSize.Height, chromeWidth, chromeHeight, offsetX, offsetY);
             var clientHeightPx = windowSize.Height - chromeHeight;
             var box = RegionBoundingBox();
+            if (box.Left == 0 && box.Top == 0 && box.Right == 0 && box.Bottom == 0)
+            {
+                return; // v8：region 未应用（塌缩延后期）或读失败——tick 的 ApplyIslandRegion 负责重试
+            }
             if (key != _lastRegionKey
                 || box.Left != offsetX
                 || box.Top != offsetY
