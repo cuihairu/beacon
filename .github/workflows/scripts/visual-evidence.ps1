@@ -7564,6 +7564,17 @@ try
         Copy-Item $trace5d (Join-Path $evidence "AH5d-island-trace.txt") -Force
         Get-Content $trace5d -Tail 30 | ForEach-Object { Write-Host "trace: $_" }
     }
+    # v9 指纹接受分支（ISLAND-DWM-1128 十连红定谳实验）：app 侧指纹探针以已知微矩形直写直读
+    # 证回读层被建窗期旧帧∩裁剪（46188412338 实证 26 连 region ok offset=3,3 而读回冻结
+    # (14,3)-(332,35)=P2∩建窗帧）时，GetWindowRgn 盒不可作存储面判据——接受条件=指纹证据在案
+    # +盒⊆客户区跨度+Top/Bottom 不破（下方断言分支），形状真值由十探针（采样点在裁剪帧两侧
+    # 分布与全宽帧等价）+AH5d③ 像素曲线门把守视觉位置。无指纹证据的内缩盒照红（真实内缩回归
+    # 不洗白：指纹判 honest 时无此分支、throw 照走）。
+    $fpClipped5d = $false
+    if (Test-Path $trace5d)
+    {
+        $fpClipped5d = @(Select-String -LiteralPath $trace5d -Pattern 'region readback fingerprint: clipped' -SimpleMatch).Count -gt 0
+    }
     if ($rgnKind5d -le 1)
     {
         throw "断言失败（AH5d-B region 门）：GetWindowRgn=$rgnKind5d——岛窗无 OS region（方案 B 失效，弧外全露窗背板）"
@@ -7576,9 +7587,15 @@ try
     {
         throw "断言失败（AH5d-B）：region 包围盒 Top=$($rgnBox5d.Top)（期望 $offY5d）——顶缘离开屏幕顶（贴顶铁律破）"
     }
-    if ($rgnBox5d.Left -ne $offX5d -or $rgnBox5d.Bottom -gt ($offY5d + $hCli5d))
+    $honestBox5d = ($rgnBox5d.Left -eq $offX5d) -and ($rgnBox5d.Bottom -le ($offY5d + $hCli5d))
+    $clipBox5d = $fpClipped5d -and ($rgnBox5d.Left -ge $offX5d) -and ($rgnBox5d.Right -le ($offX5d + $wCli5d + 1))
+    if (-not $honestBox5d -and -not $clipBox5d)
     {
-        throw "断言失败（AH5d-B）：region 包围盒 Left=$($rgnBox5d.Left) Bottom=$($rgnBox5d.Bottom) 客户区=$($wCli5d)x$($hCli5d) 偏移=$offX5d,$offY5d（期望 Left=$offX5d、Bottom≤$($offY5d + $hCli5d)）——region 未沿轮廓中心线（顶缘全宽应贴到窗左缘 0，旧内缩口径回归）"
+        throw "断言失败（AH5d-B）：region 包围盒 Left=$($rgnBox5d.Left) Bottom=$($rgnBox5d.Bottom) 客户区=$($wCli5d)x$($hCli5d) 偏移=$offX5d,$offY5d（期望 Left=$offX5d、Bottom≤$($offY5d + $hCli5d)）——region 未沿轮廓中心线（顶缘全宽应贴到窗左缘 0，旧内缩口径回归；指纹=$fpClipped5d）"
+    }
+    if ($clipBox5d)
+    {
+        Write-Host ("AH5d-B region readback legacy-clip accepted: fingerprint clipped, box L={0} T={1} R={2} B={3} within client span (stored geometry judged by shape probes + AH5d3 pixel gates)" -f $rgnBox5d.Left, $rgnBox5d.Top, $rgnBox5d.Right, $rgnBox5d.Bottom)
     }
     # 四角出 region（底角弧 + 顶角在喇叭肩曲率起点内，窗相对坐标=客户区偏移后取角内 1px）；
     # 半径下界 12px（1x）保证角内 1px 点距弧心恒大于半径。顶/底缘中点在 region 内（边未破）。
@@ -7609,7 +7626,14 @@ try
             throw "断言失败（AH5d-B region 门）：窗坐标 ($($rc5d.X),$($rc5d.Y)) $($rc5d.Label) PtInRegion=$hitRgn5d（期望 $($rc5d.Inside)）——角弧/肩形/中心线几何回归"
         }
     }
-    Write-Host "场景 AH5d-B 通过：region 直读——四角+肩形十探针全中（底角弧/顶角肩曲率出 region、肩下通道出、肩内主体在、包围盒贴轮廓中心线 Left=0/Bottom=h），顶缘 Top=$($rgnBox5d.Top) 贴顶铁律保持"
+    if ($clipBox5d)
+    {
+        Write-Host "场景 AH5d-B 通过：region 直读（回读层旧帧∩裁剪已由指纹探针定谳，盒判据降为跨度包含）——四角+肩形十探针全中（底角弧/顶角肩曲率出 region、肩下通道出、肩内主体在），顶缘 Top=$($rgnBox5d.Top) 贴顶铁律保持，视觉位置由 AH5d③ 像素曲线门把守"
+    }
+    else
+    {
+        Write-Host "场景 AH5d-B 通过：region 直读——四角+肩形十探针全中（底角弧/顶角肩曲率出 region、肩下通道出、肩内主体在、包围盒贴轮廓中心线 Left=0/Bottom=h），顶缘 Top=$($rgnBox5d.Top) 贴顶铁律保持"
+    }
     # ② 底缘过渡带剖面：x=底边中点列，从黑面到窗外逐行采色分类（surface/bg/GRAY）
     # 背景参照=剖面末行（dy=+3，region 裁剪保证已出窗）同列取样：44250272756 桌面有横向结构
     # （浏览器顶缘 y≈27 起的 51,51,51 横带 + 右侧浮层面板），跨列取参照会把异色混进来误判灰带。

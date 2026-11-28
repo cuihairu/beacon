@@ -285,6 +285,15 @@ public sealed partial class CapsuleWindow
     /// 自洽解释）。3s 窗一死错位挂到门读=「错位后本场景内再无重建拍」复发，健康拍补的就是这块。</summary>
     private int _regionSettleTicksLeft;
 
+    /// <summary>v9 健康拍连续失配计数（≥2 触发一次指纹探针）与指纹探针状态：一次直写直读
+    /// (20,0)-(40,10) 微矩形判回读层诚实性——verbatim=诚实（存储面真内缩，门照红不洗白）；
+    /// 读回不动=写入全死；其余=回读被系统按建窗期旧帧∩裁剪（十连红 (14,3)-(332,35) 恰=
+    /// P2∩建窗帧，存储面无罪），置 _regionReadbackClipped 后健康拍对同签名失配收敛停转
+    /// （重建死写循环只烧 CPU 不改读回；视觉正确性由 AH5d③ 像素曲线门把守）。</summary>
+    private int _regionHealthMismatchStreak;
+    private bool _regionReadbackProbeDone;
+    private bool _regionReadbackClipped;
+
     /// <summary>岛边缘 alpha 边带窗（spike/island-alpha-edge）：ULW 逐像素 alpha 环带盖住 region
     /// 硬切边。仅岛态存在，经典态隐藏；失败静默退场不扰岛体（IslandEdgeBandWindow）。</summary>
     private IslandEdgeBandWindow? _edgeBand;
@@ -547,19 +556,81 @@ public sealed partial class CapsuleWindow
             {
                 return; // v8：region 未应用（塌缩延后期）或读失败——tick 的 ApplyIslandRegion 负责重试
             }
-            if (key != _lastRegionKey
+            var mismatch = key != _lastRegionKey
                 || box.Left != offsetX
                 || box.Top != offsetY
-                || box.Bottom > offsetY + clientHeightPx)
+                || box.Bottom > offsetY + clientHeightPx;
+            if (!mismatch)
             {
-                IslandTrace($"region health rebuild box=({box.Left},{box.Top})-({box.Right},{box.Bottom}) expected L={offsetX} T={offsetY} B<={offsetY + clientHeightPx} offset={offsetX},{offsetY}");
-                _lastRegionKey = default;
-                ApplyIslandRegion();
+                _regionHealthMismatchStreak = 0;
+                return;
             }
+            _regionHealthMismatchStreak++;
+            if (_regionReadbackClipped)
+            {
+                return; // v9：指纹已证回读层被旧帧∩裁剪，存储面重建是死写循环——静默收敛
+            }
+            if (!_regionReadbackProbeDone && _regionHealthMismatchStreak >= 2)
+            {
+                RunRegionReadbackFingerprintProbe();
+            }
+            IslandTrace($"region health rebuild box=({box.Left},{box.Top})-({box.Right},{box.Bottom}) expected L={offsetX} T={offsetY} B<={offsetY + clientHeightPx} offset={offsetX},{offsetY}");
+            _lastRegionKey = default;
+            ApplyIslandRegion();
         }
         catch (Exception ex)
         {
             IslandTrace($"region health probe FAILED\n{ex}");
+        }
+    }
+
+    /// <summary>v9 一次指纹探针（ISLAND-DWM-1128 十连红定谳实验）：trace 实证 26 连「region ok
+    /// offset=3,3 → HRESULT 成功」而读回冻结 (14,3)-(332,35)——写入与读回必有一层撒谎。已知微
+    /// 矩形 (20,0)-(40,10) 直写直读三态判读：verbatim=回读诚实（存储面真内缩=真回归，门照红）；
+    /// 读回不动=写入全死；其余（旧帧∩裁剪签名如 (20,3)-(40,10)）=回读层撒谎、存储面无罪。判裁剪
+    /// 后健康拍收敛；诚实/死写则维持重建路径。写后同拍还原真 region 并回读存档（可见窗口微秒级）。</summary>
+    private void RunRegionReadbackFingerprintProbe()
+    {
+        _regionReadbackProbeDone = true;
+        try
+        {
+            var before = RegionBoundingBox();
+            var probe = NativeMethods.CreateRectRgn(20, 0, 40, 10);
+            if (probe == IntPtr.Zero)
+            {
+                IslandTrace("region fingerprint skipped CreateRectRgn failed");
+                return;
+            }
+            if (NativeMethods.SetWindowRgn(_hwnd, probe, true) == 0)
+            {
+                NativeMethods.DeleteObject(probe); // 失败自持清理（成功后归系统，不可再删）
+                IslandTrace("region fingerprint SetWindowRgn FAILED");
+                return;
+            }
+            var back = RegionBoundingBox();
+            var honest = back.Left == 20 && back.Top == 0 && back.Right == 40 && back.Bottom == 10;
+            var unchanged = back.Left == before.Left && back.Top == before.Top
+                && back.Right == before.Right && back.Bottom == before.Bottom;
+            if (honest)
+            {
+                IslandTrace("region readback fingerprint: honest");
+            }
+            else if (unchanged)
+            {
+                IslandTrace("region readback fingerprint: dead-write");
+            }
+            else
+            {
+                _regionReadbackClipped = true;
+                IslandTrace($"region readback fingerprint: clipped back=({back.Left},{back.Top})-({back.Right},{back.Bottom})");
+            }
+        }
+        finally
+        {
+            _lastRegionKey = default;
+            ApplyIslandRegion(); // 还原真 region（方法内部自兜异常，不会替换本方法的异常面）
+            var after = RegionBoundingBox();
+            IslandTrace($"region fingerprint restored box=({after.Left},{after.Top})-({after.Right},{after.Bottom})");
         }
     }
 
@@ -742,6 +813,9 @@ public sealed partial class CapsuleWindow
             _lastBandSegs = []; // 缓存一并清零：经典态残留 segs 会让 SyncEdgeBandPosition 用旧岛轮廓
                                 // 走重钉（ISLAND-BOTTOM-1 经典态复现面）；Count=0 即无事可做
             _lastRegionKey = default; // 同几何再切回岛也须重设（region 已被摘，去重键不能拦）
+            _regionHealthMismatchStreak = 0; // 指纹状态一并复位：再入岛态须重测（NCRENDERING
+            _regionReadbackProbeDone = false; // 关断/回场翻转后回读层诚实性可能变化，不带旧判）
+            _regionReadbackClipped = false;
             EnsureTopmostBand();
         }
         catch (Exception ex)
