@@ -7571,9 +7571,21 @@ try
     # 分布与全宽帧等价）+AH5d③ 像素曲线门把守视觉位置。无指纹证据的内缩盒照红（真实内缩回归
     # 不洗白：指纹判 honest 时无此分支、throw 照走）。
     $fpClipped5d = $false
+    $sticky5d = Join-Path $env:APPDATA "Beacon\logs\island-trace-sticky.txt"
     if (Test-Path $trace5d)
     {
         $fpClipped5d = @(Select-String -LiteralPath $trace5d -Pattern 'region readback fingerprint: clipped' -SimpleMatch).Count -gt 0
+    }
+    # v10：判语以 sticky 旁路文件为准（主 trace 64KB 轮转会滚掉循环早期判语，46198811374 实证
+    # 门侧空判）——sticky 在档则归档进证据+日志直出判语全文，任何指纹判语都留档可裁。
+    if (Test-Path $sticky5d)
+    {
+        Copy-Item $sticky5d (Join-Path $evidence "AH5d-island-trace-sticky.txt") -Force
+        Get-Content $sticky5d -Encoding UTF8 | ForEach-Object { Write-Host "sticky: $_" }
+        if (@(Select-String -LiteralPath $sticky5d -Pattern 'region readback fingerprint: clipped' -SimpleMatch).Count -gt 0)
+        {
+            $fpClipped5d = $true
+        }
     }
     if ($rgnKind5d -le 1)
     {

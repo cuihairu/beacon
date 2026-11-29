@@ -285,14 +285,14 @@ public sealed partial class CapsuleWindow
     /// 自洽解释）。3s 窗一死错位挂到门读=「错位后本场景内再无重建拍」复发，健康拍补的就是这块。</summary>
     private int _regionSettleTicksLeft;
 
-    /// <summary>v9 健康拍连续失配计数（≥2 触发一次指纹探针）与指纹探针状态：一次直写直读
-    /// (20,0)-(40,10) 微矩形判回读层诚实性——verbatim=诚实（存储面真内缩，门照红不洗白）；
-    /// 读回不动=写入全死；其余=回读被系统按建窗期旧帧∩裁剪（十连红 (14,3)-(332,35) 恰=
-    /// P2∩建窗帧，存储面无罪），置 _regionReadbackClipped 后健康拍对同签名失配收敛停转
-    /// （重建死写循环只烧 CPU 不改读回；视觉正确性由 AH5d③ 像素曲线门把守）。</summary>
+    /// <summary>v9/v10 健康拍连续失配计数（≥2 触发一次指纹探针）与指纹探针状态：一次直写直读
+    /// (20,0)-(40,10) 微矩形判写入/回读层诚实性——verbatim=写入生效且回读诚实（存储面真内缩=
+    /// 真回归，门照红不洗白）；读回不动=写入全死（CI 疑似系统派生 region）；其余=回读被旧帧∩
+    /// 裁剪（存储面无罪）。探针烧过即 _regionReadbackProbeDone 置位、健康拍对失配静默停转
+    /// （v10：三态任一判定后重建路径徒劳性已定，继续重建只烧 CPU；判语由 sticky 旁路文件
+    /// 保全——46198811374 实证主 trace 64KB 删档轮转会丢早期判语，门侧空判）。</summary>
     private int _regionHealthMismatchStreak;
     private bool _regionReadbackProbeDone;
-    private bool _regionReadbackClipped;
 
     /// <summary>岛边缘 alpha 边带窗（spike/island-alpha-edge）：ULW 逐像素 alpha 环带盖住 region
     /// 硬切边。仅岛态存在，经典态隐藏；失败静默退场不扰岛体（IslandEdgeBandWindow）。</summary>
@@ -566,11 +566,11 @@ public sealed partial class CapsuleWindow
                 return;
             }
             _regionHealthMismatchStreak++;
-            if (_regionReadbackClipped)
+            if (_regionReadbackProbeDone)
             {
-                return; // v9：指纹已证回读层被旧帧∩裁剪，存储面重建是死写循环——静默收敛
+                return; // v10：指纹已判（三态任一）——重建徒劳性已定，静默停转（判语由 sticky 旁路保全）
             }
-            if (!_regionReadbackProbeDone && _regionHealthMismatchStreak >= 2)
+            if (_regionHealthMismatchStreak >= 2)
             {
                 RunRegionReadbackFingerprintProbe();
             }
@@ -584,27 +584,30 @@ public sealed partial class CapsuleWindow
         }
     }
 
-    /// <summary>v9 一次指纹探针（ISLAND-DWM-1128 十连红定谳实验）：trace 实证 26 连「region ok
+    /// <summary>v9/v10 一次指纹探针（ISLAND-DWM-1128 十连红定谳实验）：trace 实证 26 连「region ok
     /// offset=3,3 → HRESULT 成功」而读回冻结 (14,3)-(332,35)——写入与读回必有一层撒谎。已知微
-    /// 矩形 (20,0)-(40,10) 直写直读三态判读：verbatim=回读诚实（存储面真内缩=真回归，门照红）；
-    /// 读回不动=写入全死；其余（旧帧∩裁剪签名如 (20,3)-(40,10)）=回读层撒谎、存储面无罪。判裁剪
-    /// 后健康拍收敛；诚实/死写则维持重建路径。写后同拍还原真 region 并回读存档（可见窗口微秒级）。</summary>
+    /// 矩形 (20,0)-(40,10) 直写直读三态判读：verbatim=写入生效且回读诚实（存储面真内缩=真回归，
+    /// 门照红）；读回不动=写入全死；其余（旧帧∩裁剪签名如 (20,3)-(40,10)）=回读层撒谎、存储面
+    /// 无罪。判语双写 sticky 旁路文件（v10：主 trace 64KB 删档轮转在循环早期就会滚掉判语——
+    /// 46198811374 实证门侧空判指纹=False）；判后健康拍停转。写后同拍还原真 region 并回读存档
+    /// （可见窗口微秒级）。每次探针先清 sticky 防跨岛态累积旧判。</summary>
     private void RunRegionReadbackFingerprintProbe()
     {
         _regionReadbackProbeDone = true;
+        IslandTraceStickyClear();
         try
         {
             var before = RegionBoundingBox();
             var probe = NativeMethods.CreateRectRgn(20, 0, 40, 10);
             if (probe == IntPtr.Zero)
             {
-                IslandTrace("region fingerprint skipped CreateRectRgn failed");
+                IslandTraceSticky("region fingerprint skipped CreateRectRgn failed");
                 return;
             }
             if (NativeMethods.SetWindowRgn(_hwnd, probe, true) == 0)
             {
                 NativeMethods.DeleteObject(probe); // 失败自持清理（成功后归系统，不可再删）
-                IslandTrace("region fingerprint SetWindowRgn FAILED");
+                IslandTraceSticky("region fingerprint SetWindowRgn FAILED");
                 return;
             }
             var back = RegionBoundingBox();
@@ -613,16 +616,15 @@ public sealed partial class CapsuleWindow
                 && back.Right == before.Right && back.Bottom == before.Bottom;
             if (honest)
             {
-                IslandTrace("region readback fingerprint: honest");
+                IslandTraceSticky("region readback fingerprint: honest");
             }
             else if (unchanged)
             {
-                IslandTrace("region readback fingerprint: dead-write");
+                IslandTraceSticky("region readback fingerprint: dead-write");
             }
             else
             {
-                _regionReadbackClipped = true;
-                IslandTrace($"region readback fingerprint: clipped back=({back.Left},{back.Top})-({back.Right},{back.Bottom})");
+                IslandTraceSticky($"region readback fingerprint: clipped back=({back.Left},{back.Top})-({back.Right},{back.Bottom})");
             }
         }
         finally
@@ -630,7 +632,39 @@ public sealed partial class CapsuleWindow
             _lastRegionKey = default;
             ApplyIslandRegion(); // 还原真 region（方法内部自兜异常，不会替换本方法的异常面）
             var after = RegionBoundingBox();
-            IslandTrace($"region fingerprint restored box=({after.Left},{after.Top})-({after.Right},{after.Bottom})");
+            IslandTraceSticky($"region fingerprint restored box=({after.Left},{after.Top})-({after.Right},{after.Bottom})");
+        }
+    }
+
+    /// <summary>v10 判语旁路（轮转免疫）：指纹判语双写 island-trace-sticky.txt（只追加不轮转，
+    /// 每次探针先清档防跨岛态累积）——主 island-trace.txt 的 64KB 删档轮转在 150ms 死写循环下
+    /// 约 10s 就滚掉一屏，循环早期烧掉的判语到门读时已不在档（46198811374 实证）。写失败静默。</summary>
+    private static void IslandTraceStickyClear()
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Beacon", "logs");
+            Directory.CreateDirectory(dir);
+            File.Delete(System.IO.Path.Combine(dir, "island-trace-sticky.txt"));
+        }
+        catch
+        {
+            // 旁路清档失败不影响主痕迹
+        }
+    }
+
+    private static void IslandTraceSticky(string message)
+    {
+        IslandTrace(message);
+        try
+        {
+            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Beacon", "logs");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(System.IO.Path.Combine(dir, "island-trace-sticky.txt"), $"{DateTimeOffset.Now:HH:mm:ss.fff} {message}\n");
+        }
+        catch
+        {
+            // 旁路写失败不影响主痕迹
         }
     }
 
@@ -815,7 +849,6 @@ public sealed partial class CapsuleWindow
             _lastRegionKey = default; // 同几何再切回岛也须重设（region 已被摘，去重键不能拦）
             _regionHealthMismatchStreak = 0; // 指纹状态一并复位：再入岛态须重测（NCRENDERING
             _regionReadbackProbeDone = false; // 关断/回场翻转后回读层诚实性可能变化，不带旧判）
-            _regionReadbackClipped = false;
             EnsureTopmostBand();
         }
         catch (Exception ex)
