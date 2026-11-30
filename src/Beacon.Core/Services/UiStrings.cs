@@ -72,6 +72,75 @@ public static class UiStrings
         ["conn.mimoLoginSucceeded"] = "MiMo console cookie captured — usage card will populate.",
         ["conn.mimoLoginFailed"] = "MiMo sign-in window failed: {0}",
         ["conn.mimoLoginTimeout"] = "Sign-in window timed out (10 min). Start again if needed.",
+        ["conn.type"] = "Type",
+        ["conn.name"] = "Name (unique Id)",
+        ["conn.usageEndpoint"] = "Usage endpoint (optional = shows the model catalog while the official quota API is closed)",
+        ["conn.usageEndpointPlaceholder"] = "https://…/usage (GET + Bearer; a response containing percent/reset shows the quota card)",
+        ["conn.consoleCookie"] = "Console cookie (optional; the widget shows plan usage only once it is saved)",
+        ["conn.consoleCookiePlaceholder"] = "Browser F12 → Application → Cookies → value of api-platform_ph",
+        ["conn.save"] = "Save connection",
+        ["conn.cancelEdit"] = "Cancel editing",
+        ["conn.update"] = "Update connection",
+        ["conn.savedKeepPlaceholder"] = "Saved (leave blank to keep)",
+        ["conn.err.noName"] = "✗ Enter a connection name.",
+        ["conn.err.exists"] = "✗ Connection {0} already exists.",
+        ["conn.err.secretWrite"] = "✗ Failed to save the secret: {0}",
+        ["conn.err.consoleWrite"] = "✗ Failed to save the console cookie: {0}",
+        ["conn.saved"] = "✓ Connection {0} saved.",
+        ["conn.endpoint.default"] = "Endpoint (optional = official API)",
+        ["conn.endpoint.bigmodel"] = "Endpoint (optional = official monitoring API; Z.AI users enter the international address)",
+        ["conn.endpoint.ark"] = "Endpoint (optional = official gateway open.volcengineapi.com; usually no change needed)",
+        ["conn.endpoint.jenkins"] = "Endpoint (required = Jenkins instance base URL, e.g. https://jenkins.example.com)",
+        ["conn.endpoint.claude"] = "Session directory (optional = default ~/.claude/projects)",
+        ["conn.endpoint.machine"] = "No endpoint needed (local data; leave blank)",
+        ["conn.endpoint.herald"] = "Endpoint (required = Herald base URL, e.g. http://127.0.0.1:8080)",
+        ["conn.endpoint.kimi"] = "Endpoint (optional = official usage API)",
+        ["conn.endpoint.moonshot"] = "Endpoint (optional = official balance API api.moonshot.cn/v1/users/me/balance)",
+        ["conn.endpoint.deepseek"] = "Endpoint (optional = official balance API)",
+        ["conn.endpoint.mimo"] = "Endpoint (optional = inference domain token-plan-cn.xiaomimimo.com/v1)",
+        ["conn.endpoint.qwen"] = "Endpoint (optional = Bailian compatible endpoint token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1)",
+        ["conn.endpoint.sensenova"] = "Endpoint (optional = official credit pool API)",
+        ["conn.endpoint.codex"] = "Session directory (optional = default ~/.codex/sessions)",
+        ["conn.endpoint.copilot"] = "Endpoint (optional = official quota endpoint copilot_internal/user)",
+        ["conn.endpoint.opencode"] = "Endpoint (optional = official Console Budgets API)",
+        ["conn.endpoint.http"] = "Endpoint (required, e.g. the address of a LAN packaging tool)",
+        ["conn.token.default"] = "Token (stored only in DPAPI; JSON keeps just the reference)",
+        ["conn.token.github"] = "PAT (stored only in DPAPI; JSON keeps just the reference)",
+        ["conn.token.jenkins"] = "user:apiToken (optional = anonymous read; create under Manage Jenkins → Users → API Token; stored only in DPAPI)",
+        ["conn.token.bigmodel"] = "API key (stored only in DPAPI; sent as the raw key to the monitoring API)",
+        ["conn.token.ark"] = "AccessKey:SecretKey (paste both separated by a colon; stored only in DPAPI; create under \"API access keys\" in the console)",
+        ["conn.token.claude"] = "No credentials needed (leave blank)",
+        ["conn.token.machine"] = "No credentials needed (leave blank)",
+        ["conn.token.herald"] = "API key (optional = anonymous; required when Herald runs with auth.enabled; stored only in DPAPI)",
+        ["conn.token.kimi"] = "API key (sk-kimi-*; stored only in DPAPI)",
+        ["conn.token.moonshot"] = "API key (open platform key; stored only in DPAPI; sent as Bearer)",
+        ["conn.token.deepseek"] = "API key (stored only in DPAPI)",
+        ["conn.token.mimo"] = "API key (stored only in DPAPI; sent as Bearer)",
+        ["conn.token.qwen"] = "API key (sk-sp- dedicated key; stored only in DPAPI; sent as Bearer)",
+        ["conn.token.sensenova"] = "Console JWT (a session token, not an API key; stored only in DPAPI; the card asks for a fresh one after it expires)",
+        ["conn.token.codex"] = "No credentials needed (leave blank)",
+        ["conn.token.copilot"] = "PAT (needs the copilot scope; stored only in DPAPI)",
+        ["conn.token.opencode"] = "API key (oc_sk; stored only in DPAPI; reading Budgets needs the All scope)",
+        ["conn.token.http"] = "API key (optional; stored only in DPAPI; sent as the Bearer header by default, changeable in config.json)",
+        ["conn.empty"] = "No connections yet.",
+        ["conn.row.noCredential"] = " · no credential",
+        ["conn.row.credentialSaved"] = " · credential saved",
+        ["conn.row.disabled"] = " · disabled",
+        ["conn.row.toggleName"] = "{0} enabled",
+        ["conn.test"] = "Test",
+        ["conn.edit"] = "Edit",
+        ["conn.state.ok"] = "✓ Test passed",
+        ["conn.state.degraded"] = "△ Degraded{0}",
+        ["conn.state.failed"] = "✗ Test failed{0}",
+        ["conn.state.saved"] = "Saved · Unverified",
+        ["conn.detailSep"] = ": ",
+        ["conn.test.noProvider"] = "✗ No provider for connection type {0}.",
+        ["conn.test.ok"] = "✓ {0} connection OK — pick it in the widget wizard below, or use Quick add to put it on the board.",
+        ["conn.test.degraded"] = "△ {0} degraded{1} — widgets can still be added from it.",
+        ["conn.test.offline"] = "✗ {0} unreachable{1}.",
+        ["conn.test.unauthorized"] = "✗ {0} authentication failed{1}; check the token.",
+        ["conn.test.unknown"] = "✗ {0} unknown state{1}.",
+        ["conn.test.failed"] = "✗ Test failed: {0}",
         ["provider.step.source"] = "1. Data source",
         ["provider.step.display"] = "2. Display widget",
         ["provider.step.action"] = "3. Actions",
@@ -284,6 +353,75 @@ public static class UiStrings
         ["conn.mimoLoginSucceeded"] = "MiMo 控制台 Cookie 已获取——套餐用量卡将正常出数。",
         ["conn.mimoLoginFailed"] = "MiMo 登录窗异常：{0}",
         ["conn.mimoLoginTimeout"] = "登录窗超时（10 分钟），需要时请重新发起。",
+        ["conn.type"] = "类型",
+        ["conn.name"] = "名称（唯一 Id）",
+        ["conn.usageEndpoint"] = "用量端点（可空 = 显示模型目录，官方额度口未开放）",
+        ["conn.usageEndpointPlaceholder"] = "https://…/usage（GET + Bearer；响应含 percent/reset 即出额度卡）",
+        ["conn.consoleCookie"] = "控制台 Cookie（可选，录了组件才显示套餐用量）",
+        ["conn.consoleCookiePlaceholder"] = "浏览器 F12 → 应用 → Cookies → api-platform_ph 的值",
+        ["conn.save"] = "保存连接",
+        ["conn.cancelEdit"] = "取消编辑",
+        ["conn.update"] = "更新连接",
+        ["conn.savedKeepPlaceholder"] = "已保存（留空保持不变）",
+        ["conn.err.noName"] = "✗ 请填写连接名称。",
+        ["conn.err.exists"] = "✗ 连接 {0} 已存在。",
+        ["conn.err.secretWrite"] = "✗ 密钥写入失败：{0}",
+        ["conn.err.consoleWrite"] = "✗ 控制台 Cookie 写入失败：{0}",
+        ["conn.saved"] = "✓ 连接 {0} 已保存。",
+        ["conn.endpoint.default"] = "Endpoint（可空 = 官方 API）",
+        ["conn.endpoint.bigmodel"] = "Endpoint（可空 = 官方监控接口；Z.AI 填国际站地址）",
+        ["conn.endpoint.ark"] = "Endpoint（可空 = 官方网关 open.volcengineapi.com，一般不用改）",
+        ["conn.endpoint.jenkins"] = "Endpoint（必填 = Jenkins 实例基址，如 https://jenkins.example.com）",
+        ["conn.endpoint.claude"] = "会话目录（可空 = 默认 ~/.claude/projects）",
+        ["conn.endpoint.machine"] = "无需 Endpoint（本机数据，留空）",
+        ["conn.endpoint.herald"] = "Endpoint（必填 = Herald 基址，如 http://127.0.0.1:8080）",
+        ["conn.endpoint.kimi"] = "Endpoint（可空 = 官方用量接口）",
+        ["conn.endpoint.moonshot"] = "Endpoint（可空 = 官方余额接口 api.moonshot.cn/v1/users/me/balance）",
+        ["conn.endpoint.deepseek"] = "Endpoint（可空 = 官方余额接口）",
+        ["conn.endpoint.mimo"] = "Endpoint（可空 = 推理域 token-plan-cn.xiaomimimo.com/v1）",
+        ["conn.endpoint.qwen"] = "Endpoint（可空 = 百炼兼容口 token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1）",
+        ["conn.endpoint.sensenova"] = "Endpoint（可空 = 官方积分池接口）",
+        ["conn.endpoint.codex"] = "会话目录（可空 = 默认 ~/.codex/sessions）",
+        ["conn.endpoint.copilot"] = "Endpoint（可空 = 官方配额端点 copilot_internal/user）",
+        ["conn.endpoint.opencode"] = "Endpoint（可空 = 官方 Console Budgets 接口）",
+        ["conn.endpoint.http"] = "Endpoint（必填，如局域网打包工具地址）",
+        ["conn.token.default"] = "Token（只写 DPAPI，JSON 仅存引用）",
+        ["conn.token.github"] = "PAT（只写 DPAPI，JSON 仅存引用）",
+        ["conn.token.jenkins"] = "user:apiToken（可空 = 匿名读；Manage Jenkins → Users → API Token 创建，只写 DPAPI）",
+        ["conn.token.bigmodel"] = "API Key（只写 DPAPI；监控接口裸 Key 直传）",
+        ["conn.token.ark"] = "AccessKey:SecretKey（冒号分隔一次粘贴，只进 DPAPI；控制台「API 访问密钥」创建）",
+        ["conn.token.claude"] = "无需凭据（留空）",
+        ["conn.token.machine"] = "无需凭据（留空）",
+        ["conn.token.herald"] = "API Key（可空 = 匿名；Herald auth.enabled 开启时必填，只写 DPAPI）",
+        ["conn.token.kimi"] = "API Key（sk-kimi-*，只写 DPAPI）",
+        ["conn.token.moonshot"] = "API Key（开放平台 Key，只写 DPAPI；Bearer 直传）",
+        ["conn.token.deepseek"] = "API Key（只写 DPAPI）",
+        ["conn.token.mimo"] = "API Key（只写 DPAPI；Bearer 直传）",
+        ["conn.token.qwen"] = "API Key（sk-sp- 专属 Key，只写 DPAPI；Bearer 直传）",
+        ["conn.token.sensenova"] = "控制台 JWT（会话令牌，非 API Key；只写 DPAPI；过期卡面提示重取）",
+        ["conn.token.codex"] = "无需凭据（留空）",
+        ["conn.token.copilot"] = "PAT（需 copilot scope，只写 DPAPI）",
+        ["conn.token.opencode"] = "API Key（oc_sk，只写 DPAPI；读 Budgets 需 All 权限）",
+        ["conn.token.http"] = "API Key（可选，只写 DPAPI；默认 Bearer 头，可在 config.json 改）",
+        ["conn.empty"] = "尚无连接。",
+        ["conn.row.noCredential"] = " · 无凭据",
+        ["conn.row.credentialSaved"] = " · 凭据已存",
+        ["conn.row.disabled"] = " · 已停用",
+        ["conn.row.toggleName"] = "{0} 启用",
+        ["conn.test"] = "测试",
+        ["conn.edit"] = "编辑",
+        ["conn.state.ok"] = "✓ 测试通过",
+        ["conn.state.degraded"] = "△ 降级{0}",
+        ["conn.state.failed"] = "✗ 测试失败{0}",
+        ["conn.state.saved"] = "已保存 · 待验证",
+        ["conn.detailSep"] = "：",
+        ["conn.test.noProvider"] = "✗ 连接类型 {0} 无 Provider。",
+        ["conn.test.ok"] = "✓ {0} 连接正常——在下方组件向导选该连接，或用「一键添加」即可上板。",
+        ["conn.test.degraded"] = "△ {0} 降级{1}——仍可添加组件上板。",
+        ["conn.test.offline"] = "✗ {0} 不可达{1}。",
+        ["conn.test.unauthorized"] = "✗ {0} 认证失败{1}，检查 token。",
+        ["conn.test.unknown"] = "✗ {0} 状态未知{1}。",
+        ["conn.test.failed"] = "✗ 测试失败：{0}",
         ["provider.step.source"] = "1. 数据源",
         ["provider.step.display"] = "2. 展示组件",
         ["provider.step.action"] = "3. 动作",
@@ -538,6 +676,49 @@ public static class UiStrings
     public static string ConnMimoLoginSucceeded => Get("conn.mimoLoginSucceeded");
     public static string ConnMimoLoginFailed(string detail) => string.Format(CultureInfo.CurrentCulture, Get("conn.mimoLoginFailed"), detail);
     public static string ConnMimoLoginTimeout => Get("conn.mimoLoginTimeout");
+
+    // —— 连接编辑器 / 连接行 / 状态 chip / 测试反馈（设置页存量硬编码迁移批 2）——
+    public static string ConnType => Get("conn.type");
+    public static string ConnName => Get("conn.name");
+    public static string ConnUsageEndpoint => Get("conn.usageEndpoint");
+    public static string ConnUsageEndpointPlaceholder => Get("conn.usageEndpointPlaceholder");
+    public static string ConnConsoleCookie => Get("conn.consoleCookie");
+    public static string ConnConsoleCookiePlaceholder => Get("conn.consoleCookiePlaceholder");
+    public static string ConnSave => Get("conn.save");
+    public static string ConnCancelEdit => Get("conn.cancelEdit");
+    public static string ConnUpdate => Get("conn.update");
+    public static string ConnSavedKeepPlaceholder => Get("conn.savedKeepPlaceholder");
+    public static string ConnErrNoName => Get("conn.err.noName");
+    public static string ConnErrExists(string id) => Format("conn.err.exists", id);
+    public static string ConnErrSecretWrite(string message) => Format("conn.err.secretWrite", message);
+    public static string ConnErrConsoleWrite(string message) => Format("conn.err.consoleWrite", message);
+    public static string ConnSaved(string id) => Format("conn.saved", id);
+    /// <summary>Endpoint 框头（conn.endpoint.{type}）；未登记类型退 default（不露键名）。</summary>
+    public static string ConnEndpointHeaderText(string? type)
+        => Get($"conn.endpoint.{type}") is { } text && !text.StartsWith("conn.endpoint.", StringComparison.Ordinal) ? text : Get("conn.endpoint.default");
+    /// <summary>Token 框头（conn.token.{type}）；未登记类型退 default（不露键名）。</summary>
+    public static string ConnTokenHeaderText(string? type)
+        => Get($"conn.token.{type}") is { } text && !text.StartsWith("conn.token.", StringComparison.Ordinal) ? text : Get("conn.token.default");
+    public static string ConnEmpty => Get("conn.empty");
+    public static string ConnRowNoCredential => Get("conn.row.noCredential");
+    public static string ConnRowCredentialSaved => Get("conn.row.credentialSaved");
+    public static string ConnRowDisabled => Get("conn.row.disabled");
+    public static string ConnRowToggleName(string id) => Format("conn.row.toggleName", id);
+    public static string ConnTest => Get("conn.test");
+    public static string ConnEdit => Get("conn.edit");
+    public static string ConnStateOk => Get("conn.state.ok");
+    public static string ConnStateDegraded(string detail) => Format("conn.state.degraded", detail);
+    public static string ConnStateFailed(string detail) => Format("conn.state.failed", detail);
+    public static string ConnStateSaved => Get("conn.state.saved");
+    /// <summary>测试明细与结论之间的分隔（中英冒号不同）。</summary>
+    public static string ConnDetailSep => Get("conn.detailSep");
+    public static string ConnTestNoProvider(string type) => Format("conn.test.noProvider", type);
+    public static string ConnTestOk(string id) => Format("conn.test.ok", id);
+    public static string ConnTestDegraded(string id, string detail) => Format("conn.test.degraded", id, detail);
+    public static string ConnTestOffline(string id, string detail) => Format("conn.test.offline", id, detail);
+    public static string ConnTestUnauthorized(string id, string detail) => Format("conn.test.unauthorized", id, detail);
+    public static string ConnTestUnknown(string id, string detail) => Format("conn.test.unknown", id, detail);
+    public static string ConnTestFailed(string message) => Format("conn.test.failed", message);
 
     // —— Provider 三步向导（WIZARD-3STEP-1：数据源 → 展示 → 动作）——
     public static string ProviderStepSource => Get("provider.step.source");

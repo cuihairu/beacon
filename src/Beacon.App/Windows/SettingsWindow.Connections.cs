@@ -31,7 +31,7 @@ internal sealed partial class SettingsWindow
     /// <summary>连接表单。lockType 非空 = Provider 模块页（类型锁定，凭证/端点提示按类型定制）。</summary>
     private UIElement BuildConnectionEditor(string? lockType)
     {
-        _connTypeBox = new ComboBox { Header = "类型", Width = 160, IsEnabled = lockType is null };
+        _connTypeBox = new ComboBox { Header = UiStrings.ConnType, Width = 160, IsEnabled = lockType is null };
         IEnumerable<string> types = lockType is { } locked ? [locked] : _runtime.ConnectionProviders.Keys;
         foreach (var type in types)
         {
@@ -41,7 +41,7 @@ internal sealed partial class SettingsWindow
         {
             _connTypeBox.SelectedIndex = 0;
         }
-        _connIdBox = new TextBox { Header = "名称（唯一 Id）", Width = 200, PlaceholderText = ConnectionIdHint(lockType) };
+        _connIdBox = new TextBox { Header = UiStrings.ConnName, Width = 200, PlaceholderText = ConnectionIdHint(lockType) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connIdBox, "conn-id-box"); // UIA 取证：save-flow 驱动
         _connIdBox.Text = PrefillConnectionId(lockType); // 预填唯一 Id：不改即用，改了以用户为准（不再强制手填）
         _connTypeBox.SelectionChanged += (_, _) => PrefillConnectionIdIfUntouched();
@@ -50,17 +50,17 @@ internal sealed partial class SettingsWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connEndpointBox, "conn-endpoint-box");
         _connUsageBox = new TextBox
         {
-            Header = "用量端点（可空 = 显示模型目录，官方额度口未开放）",
+            Header = UiStrings.ConnUsageEndpoint,
             Width = 280,
-            PlaceholderText = "https://…/usage（GET + Bearer；响应含 percent/reset 即出额度卡）",
+            PlaceholderText = UiStrings.ConnUsageEndpointPlaceholder,
             Visibility = Visibility.Collapsed,
         };
         _connTokenBox = new PasswordBox { Header = ConnectionTokenHeader(lockType), Width = 280 };
         _connConsoleBox = new PasswordBox
         {
-            Header = "控制台 Cookie（可选，录了组件才显示套餐用量）",
+            Header = UiStrings.ConnConsoleCookie,
             Width = 280,
-            PlaceholderText = "浏览器 F12 → 应用 → Cookies → api-platform_ph 的值",
+            PlaceholderText = UiStrings.ConnConsoleCookiePlaceholder,
             Visibility = Visibility.Collapsed,
         };
         _connGitHubLoginButton = new Button { Content = UiStrings.ConnGitHubLogin, Visibility = Visibility.Collapsed };
@@ -75,10 +75,10 @@ internal sealed partial class SettingsWindow
         gitHubRow.Children.Add(_connGitHubLoginButton);
         gitHubRow.Children.Add(_connGitHubReposButton);
 
-        _connSaveButton = new Button { Content = "保存连接" };
+        _connSaveButton = new Button { Content = UiStrings.ConnSave };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connSaveButton, "conn-save-button");
         _connSaveButton.Click += async (_, _) => await SaveConnectionAsync();
-        var cancel = new Button { Content = "取消编辑" };
+        var cancel = new Button { Content = UiStrings.ConnCancelEdit };
         cancel.Click += (_, _) => ResetConnectionEditor();
 
         var form = new StackPanel { Spacing = 8, Padding = new Thickness(0, 4, 0, 0) };
@@ -283,12 +283,12 @@ internal sealed partial class SettingsWindow
         var id = _connIdBox.Text.Trim();
         if (id.Length == 0)
         {
-            Feedback(_connFeedback, "✗ 请填写连接名称。", error: true);
+            Feedback(_connFeedback, UiStrings.ConnErrNoName, error: true);
             return;
         }
         if (_editingConnectionId is null && _runtime.Config.Connections.Any(c => c.Id == id))
         {
-            Feedback(_connFeedback, $"✗ 连接 {id} 已存在。", error: true);
+            Feedback(_connFeedback, UiStrings.ConnErrExists(id), error: true);
             return;
         }
 
@@ -304,7 +304,7 @@ internal sealed partial class SettingsWindow
             }
             catch (Exception exception)
             {
-                Feedback(_connFeedback, $"✗ 密钥写入失败：{exception.Message}", error: true);
+                Feedback(_connFeedback, UiStrings.ConnErrSecretWrite(exception.Message), error: true);
                 return;
             }
         }
@@ -327,7 +327,7 @@ internal sealed partial class SettingsWindow
             }
             catch (Exception exception)
             {
-                Feedback(_connFeedback, $"✗ 控制台 Cookie 写入失败：{exception.Message}", error: true);
+                Feedback(_connFeedback, UiStrings.ConnErrConsoleWrite(exception.Message), error: true);
                 return;
             }
         }
@@ -340,7 +340,7 @@ internal sealed partial class SettingsWindow
         ResetConnectionEditor();
         RebuildConnections();
         RefreshWidgetConnectionOptions(); // 保存连接后必须刷组件向导下拉——否则新建连接不出现在可选列表（用户实测「下拉空白」根因）
-        Feedback(_connFeedback, $"✓ 连接 {id} 已保存。", error: false);
+        Feedback(_connFeedback, UiStrings.ConnSaved(id), error: false);
         SettingsApplied?.Invoke();
     }
 
@@ -393,26 +393,8 @@ internal sealed partial class SettingsWindow
         _ => "github-main",
     };
 
-    private static string ConnectionEndpointHeader(string? lockType) => lockType switch
-    {
-        "bigmodel" => "Endpoint（可空 = 官方监控接口；Z.AI 填国际站地址）",
-        "ark" => "Endpoint（可空 = 官方网关 open.volcengineapi.com，一般不用改）",
-        "jenkins" => "Endpoint（必填 = Jenkins 实例基址，如 https://jenkins.example.com）",
-        "claude" => "会话目录（可空 = 默认 ~/.claude/projects）",
-        "machine" => "无需 Endpoint（本机数据，留空）",
-        "herald" => "Endpoint（必填 = Herald 基址，如 http://127.0.0.1:8080）",
-        "kimi" => "Endpoint（可空 = 官方用量接口）",
-        "moonshot" => "Endpoint（可空 = 官方余额接口 api.moonshot.cn/v1/users/me/balance）",
-        "deepseek" => "Endpoint（可空 = 官方余额接口）",
-        "mimo" => "Endpoint（可空 = 推理域 token-plan-cn.xiaomimimo.com/v1）",
-        "qwen" => "Endpoint（可空 = 百炼兼容口 token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1）",
-        "sensenova" => "Endpoint（可空 = 官方积分池接口）",
-        "codex" => "会话目录（可空 = 默认 ~/.codex/sessions）",
-        "copilot" => "Endpoint（可空 = 官方配额端点 copilot_internal/user）",
-        "opencode" => "Endpoint（可空 = 官方 Console Budgets 接口）",
-        "http" => "Endpoint（必填，如局域网打包工具地址）",
-        _ => "Endpoint（可空 = 官方 API）",
-    };
+    /// <summary>Endpoint 框头按类型定制（conn.endpoint.{type}，未登记类型退默认句）。</summary>
+    private static string ConnectionEndpointHeader(string? lockType) => UiStrings.ConnEndpointHeaderText(lockType);
 
     private static string ConnectionEndpointHint(string? lockType) => lockType switch
     {
@@ -433,32 +415,13 @@ internal sealed partial class SettingsWindow
         _ => "https://api.github.com",
     };
 
-    private static string ConnectionTokenHeader(string? lockType) => lockType switch
-    {
-        "github" => "PAT（只写 DPAPI，JSON 仅存引用）",
-        "jenkins" => "user:apiToken（可空 = 匿名读；Manage Jenkins → Users → API Token 创建，只写 DPAPI）",
-        "bigmodel" => "API Key（只写 DPAPI；监控接口裸 Key 直传）",
-        "ark" => "AccessKey:SecretKey（冒号分隔一次粘贴，只进 DPAPI；控制台「API 访问密钥」创建）",
-        "claude" => "无需凭据（留空）",
-        "machine" => "无需凭据（留空）",
-        "herald" => "API Key（可空 = 匿名；Herald auth.enabled 开启时必填，只写 DPAPI）",
-        "kimi" => "API Key（sk-kimi-*，只写 DPAPI）",
-        "moonshot" => "API Key（开放平台 Key，只写 DPAPI；Bearer 直传）",
-        "deepseek" => "API Key（只写 DPAPI）",
-        "mimo" => "API Key（只写 DPAPI；Bearer 直传）",
-        "qwen" => "API Key（sk-sp- 专属 Key，只写 DPAPI；Bearer 直传）",
-        "sensenova" => "控制台 JWT（会话令牌，非 API Key；只写 DPAPI；过期卡面提示重取）",
-        "codex" => "无需凭据（留空）",
-        "copilot" => "PAT（需 copilot scope，只写 DPAPI）",
-        "opencode" => "API Key（oc_sk，只写 DPAPI；读 Budgets 需 All 权限）",
-        "http" => "API Key（可选，只写 DPAPI；默认 Bearer 头，可在 config.json 改）",
-        _ => "Token（只写 DPAPI，JSON 仅存引用）",
-    };
+    /// <summary>Token 框头按类型定制（conn.token.{type}，未登记类型退默认句）。</summary>
+    private static string ConnectionTokenHeader(string? lockType) => UiStrings.ConnTokenHeaderText(lockType);
 
     private void ResetConnectionEditor()
     {
         _editingConnectionId = null;
-        _connSaveButton.Content = "保存连接";
+        _connSaveButton.Content = UiStrings.ConnSave;
         _connIdBox.IsEnabled = true;
         _connIdBox.Text = PrefillConnectionId(null);
         _connEndpointBox.Text = "";
@@ -469,7 +432,7 @@ internal sealed partial class SettingsWindow
         if (_connConsoleBox is { } console)
         {
             console.Password = "";
-            console.PlaceholderText = "浏览器 F12 → 应用 → Cookies → api-platform_ph 的值";
+            console.PlaceholderText = UiStrings.ConnConsoleCookiePlaceholder;
         }
         _connTokenBox.Password = "";
         _connTokenBox.PlaceholderText = "";
@@ -532,7 +495,7 @@ internal sealed partial class SettingsWindow
         }
         if (!_runtime.Config.Connections.Any(c => _scopeType is null || c.Type == _scopeType))
         {
-            _connectionList.Children.Add(Hint(_scopeType is { } type ? ProviderEmptyHint(type) : "尚无连接。"));
+            _connectionList.Children.Add(Hint(_scopeType is { } type ? ProviderEmptyHint(type) : UiStrings.ConnEmpty));
         }
         SyncModuleToggles();
     }
@@ -562,7 +525,7 @@ internal sealed partial class SettingsWindow
     {
         var label = new TextBlock
         {
-            Text = $"{connection.Id}{(connection.CredentialRef is null ? " · 无凭据" : " · 凭据已存")}{(connection.Enabled ? "" : " · 已停用")}",
+            Text = $"{connection.Id}{(connection.CredentialRef is null ? UiStrings.ConnRowNoCredential : UiStrings.ConnRowCredentialSaved)}{(connection.Enabled ? "" : UiStrings.ConnRowDisabled)}",
             FontSize = DesignTokens.FontSubtitle,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -586,7 +549,7 @@ internal sealed partial class SettingsWindow
         };
         // UIA 取证/CI 入口（行 193 订阅重建链）：与 pin-toggle 同口径（ToggleSwitch 自带 peer）
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(enabledToggle, $"conn-toggle-{connection.Id}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(enabledToggle, $"{connection.Id} 启用"); // SET-UX-11 读屏名：On/OffContent 均为空时读屏播报靠它（ux11 取证同模块开关匿名）
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(enabledToggle, UiStrings.ConnRowToggleName(connection.Id)); // SET-UX-11 读屏名：On/OffContent 均为空时读屏播报靠它（ux11 取证同模块开关匿名）
         enabledToggle.Toggled += (_, _) =>
         {
             // Enabled init-only（class 非 record）：重建替换落库
@@ -615,14 +578,14 @@ internal sealed partial class SettingsWindow
             PinsChanged?.Invoke(); // 2026-10-09 修:连接停用/启用同样要重建 L0(悬浮窗/宿主)——与模块开关同口径
         };
 
-        var test = new Button { Content = "测试" };
+        var test = new Button { Content = UiStrings.ConnTest };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(test, $"test-{connection.Id}"); // UIA 取证：点测试截反馈
         test.Click += async (_, _) => await TestConnectionAsync(connection);
-        var edit = new Button { Content = "编辑" };
+        var edit = new Button { Content = UiStrings.ConnEdit };
         edit.Click += (_, _) =>
         {
             _editingConnectionId = connection.Id;
-            _connSaveButton.Content = "更新连接";
+            _connSaveButton.Content = UiStrings.ConnUpdate;
             _connIdBox.Text = connection.Id;
             _connIdBox.IsEnabled = false;
             _connEndpointBox.Text = connection.Endpoint ?? "";
@@ -649,12 +612,12 @@ internal sealed partial class SettingsWindow
             if (_connConsoleBox is { } console && connection.Type == "mimo")
             {
                 console.Password = "";
-                console.PlaceholderText = "已保存（留空保持不变）"; // cookie 在 DPAPI，读不回明文——只提示不变
+                console.PlaceholderText = UiStrings.ConnSavedKeepPlaceholder; // cookie 在 DPAPI，读不回明文——只提示不变
             }
             _connTokenBox.Password = "";
-            _connTokenBox.PlaceholderText = "已保存（留空保持不变）";
+            _connTokenBox.PlaceholderText = UiStrings.ConnSavedKeepPlaceholder;
         };
-        var delete = new Button { Content = "删除" };
+        var delete = new Button { Content = UiStrings.CommonDelete };
         delete.Click += (_, _) =>
         {
             _runtime.InvalidateWidgets(_runtime.Config.Widgets.Where(w => w.ConnectionId == connection.Id).Select(w => w.Id));
@@ -696,6 +659,9 @@ internal sealed partial class SettingsWindow
         return row;
     }
 
+    /// <summary>测试明细加语言对应的冒号前缀（chip 与反馈共用）；空明细不加分隔符。</summary>
+    private static string ConnDetail(string? detail) => string.IsNullOrEmpty(detail) ? "" : UiStrings.ConnDetailSep + detail;
+
     /// <summary>SET-UX-09：连接状态 chip 文案与颜色（会话级测试结论；未测过=「已保存 · 待验证」琥珀）。</summary>
     private void ApplyConnectionStateChip(ConnectionConfig connection)
     {
@@ -706,10 +672,10 @@ internal sealed partial class SettingsWindow
         var (state, detail) = _connectionTestStates.GetValueOrDefault(connection.Id, ("saved", ""));
         chip.Text = state switch
         {
-            "ok" => "✓ 测试通过",
-            "degraded" => $"△ 降级{detail}",
-            "failed" => $"✗ 测试失败{detail}",
-            _ => "已保存 · 待验证",
+            "ok" => UiStrings.ConnStateOk,
+            "degraded" => UiStrings.ConnStateDegraded(detail),
+            "failed" => UiStrings.ConnStateFailed(detail),
+            _ => UiStrings.ConnStateSaved,
         };
         chip.Foreground = new SolidColorBrush(state switch
         {
@@ -723,7 +689,7 @@ internal sealed partial class SettingsWindow
     {
         if (!_runtime.ConnectionProviders.TryGetValue(connection.Type, out var provider))
         {
-            Feedback(_connFeedback, $"✗ 连接类型 {connection.Type} 无 Provider。", error: true);
+            Feedback(_connFeedback, UiStrings.ConnTestNoProvider(connection.Type), error: true);
             return;
         }
         try
@@ -732,7 +698,7 @@ internal sealed partial class SettingsWindow
             var health = result.Health;
             // Detail 原样透出：通用文案（「降级（限流等）」）吞掉真实原因（凭据格式/4xx 响应体/响应结构），
             // 用户无法判断「明明连上了却报降级」是哪一环——真实原因必须可见（2026-10-09 用户实测反馈）
-            var detail = string.IsNullOrEmpty(result.Detail) ? "" : $"：{result.Detail}";
+            var detail = ConnDetail(result.Detail);
             // SET-UX-09：会话状态落账（行内 chip 即时刷新 + 推荐区随结论重组）
             _connectionTestStates[connection.Id] = health switch
             {
@@ -744,19 +710,19 @@ internal sealed partial class SettingsWindow
             RefreshSourceRecommend();
             Feedback(_connFeedback, health switch
             {
-                ConnectionHealthState.Healthy => $"✓ {connection.Id} 连接正常——在下方组件向导选该连接，或用「一键添加」即可上板。",
-                ConnectionHealthState.Degraded => $"△ {connection.Id} 降级{detail}——仍可添加组件上板。",
-                ConnectionHealthState.Offline => $"✗ {connection.Id} 不可达{detail}。",
-                ConnectionHealthState.Unauthorized => $"✗ {connection.Id} 认证失败{detail}，检查 token。",
-                _ => $"✗ {connection.Id} 状态未知{detail}。",
+                ConnectionHealthState.Healthy => UiStrings.ConnTestOk(connection.Id),
+                ConnectionHealthState.Degraded => UiStrings.ConnTestDegraded(connection.Id, detail),
+                ConnectionHealthState.Offline => UiStrings.ConnTestOffline(connection.Id, detail),
+                ConnectionHealthState.Unauthorized => UiStrings.ConnTestUnauthorized(connection.Id, detail),
+                _ => UiStrings.ConnTestUnknown(connection.Id, detail),
             }, error: health is not ConnectionHealthState.Healthy and not ConnectionHealthState.Degraded);
         }
         catch (Exception exception)
         {
-            _connectionTestStates[connection.Id] = ("failed", $"：{exception.Message}");
+            _connectionTestStates[connection.Id] = ("failed", ConnDetail(exception.Message));
             ApplyConnectionStateChip(connection);
             RefreshSourceRecommend();
-            Feedback(_connFeedback, $"✗ 测试失败：{exception.Message}", error: true);
+            Feedback(_connFeedback, UiStrings.ConnTestFailed(exception.Message), error: true);
         }
     }
 }

@@ -1422,8 +1422,9 @@ function Find-SettingsWindow([int] $timeoutSec = 30)
     return $null
 }
 
-function Wait-Feedback([System.Windows.Automation.AutomationElement] $settings, [string] $contains, [int] $timeoutSec = 25)
+function Wait-Feedback([System.Windows.Automation.AutomationElement] $settings, [string] $pattern, [int] $timeoutSec = 25)
 {
+    # $pattern 是正则（i18n 后文案走 UiStrings：传 '中文|English' 双语交替，CI 英文态也命中）
     $feedback = Find-UiaById $settings "conn-feedback" 10
     if (!$feedback) { throw "UIA 未找到 conn-feedback 文本（设置页结构变化？）" }
     $name = ""
@@ -1432,10 +1433,10 @@ function Wait-Feedback([System.Windows.Automation.AutomationElement] $settings, 
     {
         $name = ""
         try { $name = $feedback.Current.Name } catch { }
-        if ($name -like "*$contains*") { return $name }
+        if ($name -match $pattern) { return $name }
         Start-Sleep -Milliseconds 500
     }
-    throw "连接测试反馈 25s 内未出现「$contains」（实际：$name）"
+    throw "连接测试反馈 25s 内未出现「$pattern」（实际：$name）"
 }
 
 function Expand-ConnectionDropdown([System.Windows.Automation.AutomationElement] $settings)
@@ -2195,7 +2196,7 @@ try
         $testButton = Find-UiaById $settings "test-$($provider.conn)" 10
         if (!$testButton) { throw "UIA 未找到测试按钮 test-$($provider.conn)" }
         Invoke-Uia $testButton
-        $feedback = Wait-Feedback $settings "连接正常"
+        $feedback = Wait-Feedback $settings '连接正常|connection OK'
         Write-Host "$($provider.type) 连接测试通过：$feedback"
 
         $combo = Expand-ConnectionDropdown $settings
@@ -2225,7 +2226,7 @@ try
     ($idBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("ark-e2e")
     ($endpointBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("http://127.0.0.1:18081")
     Invoke-Uia $saveButton
-    $savedFeedback = Wait-Feedback $settings "已保存"
+    $savedFeedback = Wait-Feedback $settings '已保存|saved'
     Write-Host "save-flow 保存成功：$savedFeedback"
     $combo = Expand-ConnectionDropdown $settings
     Save-FullScreenshot "D-save-flow-dropdown.png"
@@ -8427,7 +8428,7 @@ try
     if (!$chip) { Save-FullScreenshot "SH-FAIL-no-chip.png"; throw "断言失败（场景 SH）：conn-state-zhipu 不在 UIA 树——连接状态 chip 缺失" }
     $chipText = ""
     try { $chipText = $chip.Current.Name } catch { }
-    if ($chipText -notlike "*待验证*") { Save-FullScreenshot "SH-FAIL-chip-seed.png"; throw "断言失败（场景 SH）：种子态 chip=「$chipText」（期望含「已保存 · 待验证」）" }
+    if ($chipText -notmatch '待验证|Unverified') { Save-FullScreenshot "SH-FAIL-chip-seed.png"; throw "断言失败（场景 SH）：种子态 chip=「$chipText」（期望含「已保存 · 待验证」）" }
     Save-FullScreenshot "SH-chip-unverified.png"
     if (Find-UiaById $settings "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-early-add.png"; throw "断言失败（场景 SH）：未测试就出快速添加按钮——接入状态门失效" }
     Write-Host "场景 SH 种子态通过：chip「已保存 · 待验证」+ 未验证不出快速添加"
@@ -8456,7 +8457,7 @@ try
     $chipFail = Find-UiaById $settings "conn-state-zhipu" 8
     $chipFailText = ""
     try { $chipFailText = $chipFail.Current.Name } catch { }
-    if ($chipFailText -notlike "*测试失败*") { Save-FullScreenshot "SH-FAIL-chip-not-failed.png"; throw "断言失败（场景 SH）：500 注入后 chip=「$chipFailText」（期望含「✗ 测试失败」）——失败链回归" }
+    if ($chipFailText -notmatch '测试失败|Test failed') { Save-FullScreenshot "SH-FAIL-chip-not-failed.png"; throw "断言失败（场景 SH）：500 注入后 chip=「$chipFailText」（期望含「✗ 测试失败」）——失败链回归" }
     Save-FullScreenshot "SH-chip-failed.png"
     if (Find-UiaById $settings "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-add-after-fail.png"; throw "断言失败（场景 SH）：测试失败后快速添加按钮已出——失败态不应解锁添加" }
     Write-Host "场景 SH 失败档通过：chip「✗ 测试失败」+ 失败不解锁快速添加"
@@ -8468,7 +8469,7 @@ try
     $chip2 = Find-UiaById $settings "conn-state-zhipu" 8
     $chipText2 = ""
     try { $chipText2 = $chip2.Current.Name } catch { }
-    if ($chipText2 -notlike "*测试通过*") { Save-FullScreenshot "SH-FAIL-chip-not-ok.png"; throw "断言失败（场景 SH）：测试后 chip=「$chipText2」（期望「✓ 测试通过」）——mock 健康链或 chip 刷新链回归" }
+    if ($chipText2 -notmatch '测试通过|Test passed') { Save-FullScreenshot "SH-FAIL-chip-not-ok.png"; throw "断言失败（场景 SH）：测试后 chip=「$chipText2」（期望「✓ 测试通过」）——mock 健康链或 chip 刷新链回归" }
     Save-FullScreenshot "SH-chip-ok.png"
     # 测试通过 → ①完成；③：bigmodel.usage 是两步（纯读数）组件 → skipped（步骤③折叠而非隐藏）；
     # ②不断言（是否已有本类型组件取决于前序场景残留，下一条添加断言钉死②）
@@ -8544,7 +8545,7 @@ try
     $chipDf = Find-UiaById $shDf "conn-state-datafail" 8
     $chipDfText = ""
     try { $chipDfText = $chipDf.Current.Name } catch { }
-    if ($chipDfText -notlike "*测试通过*") { Save-FullScreenshot "SH-FAIL-df-chip.png"; throw "断言失败（场景 SH 取数档）：200 非 JSON 连接测试 chip=「$chipDfText」（期望「✓ 测试通过」）——TestAsync 2xx 语义回归" }
+    if ($chipDfText -notmatch '测试通过|Test passed') { Save-FullScreenshot "SH-FAIL-df-chip.png"; throw "断言失败（场景 SH 取数档）：200 非 JSON 连接测试 chip=「$chipDfText」（期望「✓ 测试通过」）——TestAsync 2xx 语义回归" }
     Save-FullScreenshot "SH-df-chip-ok.png"
     Invoke-Uia (Find-UiaById $shDf "style-button-http.datafail" 10)
     $galleryDf = Find-GalleryWindow 15
