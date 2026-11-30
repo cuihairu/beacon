@@ -1373,6 +1373,42 @@ function Get-UiaTextNames([System.Windows.Automation.AutomationElement] $root)
     return $names
 }
 
+# WIZARD-3STEP-1：Provider 页三步步骤条（数据源 → 展示 → 动作）状态断言。节点锚 provider-step-{source|display|action}
+# （TextBlock，SetName 造 peer），状态写在 UIA ItemStatus（RefreshProviderSteps 四态 done/active/pending/skipped）。
+# ItemStatus 是 UiStrings 本地化词（CI 默认语言 invariant→英文，language=zh 种子为中文）——按词表双语匹配。
+# $expected 为逻辑态键串（如 "active,pending,pending"，* = 该位不断言）；任一位不符即截图+抛错，报文附锚命中数
+# 与读数：命中<3 = 锚没进 UIA 树，命中 3 而读数空 = ItemStatus 未被 peer 转出，读数错 = 状态机回归。
+function Assert-ProviderSteps([System.Windows.Automation.AutomationElement] $root, [string] $expected, [string] $shot, [string] $stage)
+{
+    $words = @{ done = "done|已完成"; active = "active|进行中"; pending = "pending|待前序完成"; skipped = "skipped|两步组件" }
+    $parts = @()
+    $found = 0
+    foreach ($key in @("source", "display", "action"))
+    {
+        $status = ""
+        $node = Find-UiaById $root "provider-step-$key" 5
+        if ($node)
+        {
+            $found++
+            try { $status = [string]$node.Current.ItemStatus } catch { }
+        }
+        $parts += $status
+    }
+    $actual = ($parts -join ",")
+    $want = $expected.Split(",")
+    $ok = ($found -eq 3)
+    for ($i = 0; ($ok -and $i -lt 3); $i++)
+    {
+        if ($want[$i] -ne "*" -and $parts[$i] -notmatch $words[$want[$i]]) { $ok = $false }
+    }
+    if (!$ok)
+    {
+        Save-FullScreenshot $shot
+        throw "断言失败（$stage）：步骤条锚命中 $found/3，ItemStatus 读数=「$actual」（期望 $($want -join ',')）——三步向导状态机回归或 ItemStatus 未进 UIA 树"
+    }
+    Write-Host "$stage 步骤条通过：$($want -join ' → ')（ItemStatus 读数：$actual）"
+}
+
 function Find-SettingsWindow([int] $timeoutSec = 30)
 {
     $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon 设置")
@@ -8395,6 +8431,9 @@ try
     Save-FullScreenshot "SH-chip-unverified.png"
     if (Find-UiaById $settings "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-early-add.png"; throw "断言失败（场景 SH）：未测试就出快速添加按钮——接入状态门失效" }
     Write-Host "场景 SH 种子态通过：chip「已保存 · 待验证」+ 未验证不出快速添加"
+    # WIZARD-3STEP-1：种子态步骤条——①数据源进行中（连接未测试=这一步没做完）②③待前序完成；
+    # 不断言②的「已有组件」分支（SH 不重置 widgets.json，前序场景可能留 bigmodel.* 组件，但①未完成时②恒待定）
+    Assert-ProviderSteps $settings "active,pending,pending" "SH-FAIL-step-seed.png" "场景 SH 种子态"
     # 缺凭据档（SET-UX-09，2026-11-26 补 CI 门）：authprobe（自定义 HTTP，无凭据）测连接 → mock 401 →
     # HttpEndpoint 认证失败链 → chip「✗ 测试失败：HTTP 认证失败」；失败态仍不解锁快速添加。
     Invoke-Uia (Find-UiaById $settings "module-http" 10)
@@ -8421,6 +8460,7 @@ try
     Save-FullScreenshot "SH-chip-failed.png"
     if (Find-UiaById $settings "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-add-after-fail.png"; throw "断言失败（场景 SH）：测试失败后快速添加按钮已出——失败态不应解锁添加" }
     Write-Host "场景 SH 失败档通过：chip「✗ 测试失败」+ 失败不解锁快速添加"
+    Assert-ProviderSteps $settings "active,pending,pending" "SH-FAIL-step-failed.png" "场景 SH 失败档" # 测试失败不算步骤①完成
     # 重试档：mock 回健康档（删档位文件=38% 默认）再测——「失败后重试成功」映射到下一步（下方 ✓ 链）
     Remove-Item (Join-Path $env:TEMP "beacon-mock-mode.txt") -Force -ErrorAction SilentlyContinue
     Invoke-Uia (Find-UiaById $settings "test-zhipu" 8)
@@ -8430,6 +8470,9 @@ try
     try { $chipText2 = $chip2.Current.Name } catch { }
     if ($chipText2 -notlike "*测试通过*") { Save-FullScreenshot "SH-FAIL-chip-not-ok.png"; throw "断言失败（场景 SH）：测试后 chip=「$chipText2」（期望「✓ 测试通过」）——mock 健康链或 chip 刷新链回归" }
     Save-FullScreenshot "SH-chip-ok.png"
+    # 测试通过 → ①完成；③：bigmodel.usage 是两步（纯读数）组件 → skipped（步骤③折叠而非隐藏）；
+    # ②不断言（是否已有本类型组件取决于前序场景残留，下一条添加断言钉死②）
+    Assert-ProviderSteps $settings "done,*,skipped" "SH-FAIL-step-ok.png" "场景 SH 测试通过"
     $deskRadio = Find-UiaById $settings "source-pos-desktop" 8
     if (!$deskRadio -or !$deskRadio.Current.IsEnabled) { Save-FullScreenshot "SH-FAIL-no-desktop-radio.png"; throw "断言失败（场景 SH）：桌面档缺失或不可用（GLM 组件 PinSupported=true 应可钉）" }
     $islandRadio = Find-UiaById $settings "source-pos-island" 8
@@ -8444,6 +8487,7 @@ try
     if ("$($added[0].pinned)" -ne "True") { throw "断言失败（场景 SH）：快速添加组件 pinned=$($added[0].pinned)（期望 True——桌面档一键上板）" }
     if ($shRecords.Count -ne ($widgetsBefore + 1)) { throw "断言失败（场景 SH）：组件数 $widgetsBefore→$($shRecords.Count)（期望恰 +1）" }
     Write-Host "场景 SH 添加断言通过：widgets.json 落 bigmodel.usage:zhipu（pinned=true，总数 +1）"
+    Assert-ProviderSteps $settings "done,done,skipped" "SH-FAIL-step-added.png" "场景 SH 添加后" # 快速添加 → RebuildWidgets 链刷②完成
     $addAfter = Find-UiaById $settings "source-add-button" 8
     if ($addAfter -and $addAfter.Current.IsEnabled) { Save-FullScreenshot "SH-FAIL-add-still-enabled.png"; throw "断言失败（场景 SH）：添加后按钮仍可用——重复提交防抖缺失" }
     # —— 病灶 D（BEACON-FIX-1126，2026-11-26）：刷新档下拉宽 ≥ MinWidth 220 DIP——
@@ -8479,6 +8523,7 @@ try
     if (Find-UiaById $shEmpty "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-empty-add.png"; throw "断言失败（场景 SH 空态档）：无连接却出快速添加按钮——状态门回归" }
     Save-FullScreenshot "SH-empty-hint.png"
     Write-Host "场景 SH 空态档通过：无连接 →「尚无连接」hint + 无 chip + 无快速添加（未连接面独立可证）"
+    Assert-ProviderSteps $shEmpty "active,pending,pending" "SH-FAIL-step-empty.png" "场景 SH 空态档" # http 页重建后步骤条随页（非 stale 引用）
     # —— 组件取数失败档（SET-UX-09 收口②，2026-11-26）：连接测试 2xx 通过而组件 fetch 失败 ——
     # datafail 连接指向 mock /badjson（200 非 JSON）：TestAsync=GET 2xx 即 Healthy → chip「✓ 测试通过」；
     # 组件 fetch JsonDocument.Parse 抛 Degraded → PublishStale 无缓存分支摘要「拉取失败：…」在样式画廊
