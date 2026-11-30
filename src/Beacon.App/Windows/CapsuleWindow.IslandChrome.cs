@@ -294,6 +294,14 @@ public sealed partial class CapsuleWindow
     private int _regionHealthMismatchStreak;
     private bool _regionReadbackProbeDone;
 
+    /// <summary>v11 探针相位机：0=未烧 1=双矩形已写（待 150ms 延迟读） 2=真 region 已还原
+    /// （待延迟读） 3=毕。v10 指纹 verdict=honest 被证伪为竞速假判——46208427755 trace：
+    /// 矩形 (20,0)-(40,10) 写后 1ms 读回 verbatim（含 Top=0，未∩裁剪），而 3ms 前后两窗口的
+    /// polygon 写入读回盒恒=写入多边形∩塌缩前客户区（339 窗 (14,3)-(332,35)=∩(14,3)-(331,35)
+    /// Right 331+1 精确；206 窗 (14,3)-(199,35)=∩(14,3)-(198,35) 同）——裁剪异步毫秒级落地，
+    /// 立即读回赢竞速=假 honest。相位 1/2 拆两拍取 150ms 延迟读对照锁死定律。</summary>
+    private int _regionProbePhase;
+
     /// <summary>岛边缘 alpha 边带窗（spike/island-alpha-edge）：ULW 逐像素 alpha 环带盖住 region
     /// 硬切边。仅岛态存在，经典态隐藏；失败静默退场不扰岛体（IslandEdgeBandWindow）。</summary>
     private IslandEdgeBandWindow? _edgeBand;
@@ -566,9 +574,26 @@ public sealed partial class CapsuleWindow
                 return;
             }
             _regionHealthMismatchStreak++;
-            if (_regionReadbackProbeDone)
+            if (_regionProbePhase >= 3)
             {
-                return; // v10：指纹已判（三态任一）——重建徒劳性已定，静默停转（判语由 sticky 旁路保全）
+                return; // v10/v11：探针矩阵已毕（三态任一）——重建徒劳性已定，静默停转（判语由 sticky 保全）
+            }
+            if (_regionProbePhase == 2)
+            {
+                var delayedBox = RegionBoundingBox();
+                IslandTraceSticky($"region restored delayed box=({delayedBox.Left},{delayedBox.Top})-({delayedBox.Right},{delayedBox.Bottom})");
+                _regionProbePhase = 3;
+                _regionReadbackProbeDone = true;
+                return;
+            }
+            if (_regionProbePhase == 1)
+            {
+                var delayedBox = RegionBoundingBox();
+                IslandTraceSticky($"region probe delayed box=({delayedBox.Left},{delayedBox.Top})-({delayedBox.Right},{delayedBox.Bottom})");
+                _lastRegionKey = default;
+                ApplyIslandRegion(); // 还原真 region，下一拍再取其延迟读
+                _regionProbePhase = 2;
+                return;
             }
             if (_regionHealthMismatchStreak >= 2)
             {
@@ -584,55 +609,63 @@ public sealed partial class CapsuleWindow
         }
     }
 
-    /// <summary>v9/v10 一次指纹探针（ISLAND-DWM-1128 十连红定谳实验）：trace 实证 26 连「region ok
-    /// offset=3,3 → HRESULT 成功」而读回冻结 (14,3)-(332,35)——写入与读回必有一层撒谎。已知微
-    /// 矩形 (20,0)-(40,10) 直写直读三态判读：verbatim=写入生效且回读诚实（存储面真内缩=真回归，
-    /// 门照红）；读回不动=写入全死；其余（旧帧∩裁剪签名如 (20,3)-(40,10)）=回读层撒谎、存储面
-    /// 无罪。判语双写 sticky 旁路文件（v10：主 trace 64KB 删档轮转在循环早期就会滚掉判语——
-    /// 46198811374 实证门侧空判指纹=False）；判后健康拍停转。写后同拍还原真 region 并回读存档
-    /// （可见窗口微秒级）。每次探针先清 sticky 防跨岛态累积旧判。</summary>
+    /// <summary>v9/v10/v11 一次指纹探针矩阵（ISLAND-DWM-1128 十一连红定谳实验）：v10 的单矩形
+    /// verdict=honest 被证伪为竞速假判（写后 1ms 读回 verbatim，polygon 写后 3ms 读回即被裁）——
+    /// 本版双矩形同拍写、各自立即读回，150ms 后下一拍取延迟读：帧内矩形 (30,10)-(60,20) 若
+    /// 「异步∩legacy 帧」定律真则延迟读仍 verbatim（∩ 无效果）；帧外角矩形 (0,0)-(10,10) 若定律
+    /// 真则延迟读变空 region（∩ 后空集）。立即 verbatim + 延迟被裁 = 定律坐实。判语双写 sticky
+    /// 旁路文件（64KB 轮转免疫，46198811374 教训）；两拍后还原真 region。CI 可见扰动 ~300ms，
+    /// imac 收敛路径永不触发。</summary>
     private void RunRegionReadbackFingerprintProbe()
     {
-        _regionReadbackProbeDone = true;
+        _regionProbePhase = 1;
         IslandTraceStickyClear();
         try
         {
             var before = RegionBoundingBox();
-            var probe = NativeMethods.CreateRectRgn(20, 0, 40, 10);
-            if (probe == IntPtr.Zero)
+            IslandTraceSticky($"region probe before box=({before.Left},{before.Top})-({before.Right},{before.Bottom})");
+            var inside = NativeMethods.CreateRectRgn(30, 10, 60, 20);
+            if (inside == IntPtr.Zero)
             {
-                IslandTraceSticky("region fingerprint skipped CreateRectRgn failed");
+                IslandTraceSticky("region probe skipped CreateRectRgn failed");
+                _regionProbePhase = 3;
+                _regionReadbackProbeDone = true;
                 return;
             }
-            if (NativeMethods.SetWindowRgn(_hwnd, probe, true) == 0)
+            if (NativeMethods.SetWindowRgn(_hwnd, inside, true) == 0)
             {
-                NativeMethods.DeleteObject(probe); // 失败自持清理（成功后归系统，不可再删）
-                IslandTraceSticky("region fingerprint SetWindowRgn FAILED");
+                NativeMethods.DeleteObject(inside); // 失败自持清理（成功后归系统，不可再删）
+                IslandTraceSticky("region probe SetWindowRgn FAILED");
+                _regionProbePhase = 3;
+                _regionReadbackProbeDone = true;
                 return;
             }
-            var back = RegionBoundingBox();
-            var honest = back.Left == 20 && back.Top == 0 && back.Right == 40 && back.Bottom == 10;
-            var unchanged = back.Left == before.Left && back.Top == before.Top
-                && back.Right == before.Right && back.Bottom == before.Bottom;
-            if (honest)
+            var insideBox = RegionBoundingBox();
+            IslandTraceSticky($"region probe inside-legacy immediate box=({insideBox.Left},{insideBox.Top})-({insideBox.Right},{insideBox.Bottom})");
+            var corner = NativeMethods.CreateRectRgn(0, 0, 10, 10);
+            if (corner == IntPtr.Zero)
             {
-                IslandTraceSticky("region readback fingerprint: honest");
+                IslandTraceSticky("region probe skipped corner CreateRectRgn failed");
+                _regionProbePhase = 3;
+                _regionReadbackProbeDone = true;
+                return;
             }
-            else if (unchanged)
+            if (NativeMethods.SetWindowRgn(_hwnd, corner, true) == 0)
             {
-                IslandTraceSticky("region readback fingerprint: dead-write");
+                NativeMethods.DeleteObject(corner);
+                IslandTraceSticky("region probe corner SetWindowRgn FAILED");
+                _regionProbePhase = 3;
+                _regionReadbackProbeDone = true;
+                return;
             }
-            else
-            {
-                IslandTraceSticky($"region readback fingerprint: clipped back=({back.Left},{back.Top})-({back.Right},{back.Bottom})");
-            }
+            var cornerBox = RegionBoundingBox();
+            IslandTraceSticky($"region probe outside-legacy immediate box=({cornerBox.Left},{cornerBox.Top})-({cornerBox.Right},{cornerBox.Bottom})");
         }
-        finally
+        catch (Exception ex)
         {
-            _lastRegionKey = default;
-            ApplyIslandRegion(); // 还原真 region（方法内部自兜异常，不会替换本方法的异常面）
-            var after = RegionBoundingBox();
-            IslandTraceSticky($"region fingerprint restored box=({after.Left},{after.Top})-({after.Right},{after.Bottom})");
+            IslandTraceSticky($"region probe FAILED\n{ex}");
+            _regionProbePhase = 3;
+            _regionReadbackProbeDone = true;
         }
     }
 
@@ -849,6 +882,7 @@ public sealed partial class CapsuleWindow
             _lastRegionKey = default; // 同几何再切回岛也须重设（region 已被摘，去重键不能拦）
             _regionHealthMismatchStreak = 0; // 指纹状态一并复位：再入岛态须重测（NCRENDERING
             _regionReadbackProbeDone = false; // 关断/回场翻转后回读层诚实性可能变化，不带旧判）
+            _regionProbePhase = 0;
             EnsureTopmostBand();
         }
         catch (Exception ex)
