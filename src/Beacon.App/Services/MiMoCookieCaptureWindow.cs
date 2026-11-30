@@ -83,7 +83,7 @@ internal sealed class MiMoCookieCaptureWindow
     {
         try
         {
-            var environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder);
+            var environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder, new CoreWebView2EnvironmentOptions());
             await _web!.EnsureCoreWebView2Async(environment);
             var core = _web.CoreWebView2;
             core.NavigationCompleted += async (_, args) =>
