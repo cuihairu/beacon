@@ -18,7 +18,7 @@
 - 界面类条目走查审计（2026-11-13 任务单 beacon-ui-review）：47 条 UI 已勾项三问逐条复核（证据真伪/原始要求落实/待亲验提前勾），判真证据 27/证据不足 5/虚勾 15；虚勾 15 条改回未勾（Toast 点击激活 BLOCKED 半、P2 与 PANEL-UPGRADE-1 方案 B 后无真机、待派工 8 条装机亲验未发生、ISLAND-D1-D4 只有测试 run 无视觉取证且 island-data/ 目录不存在），计数头逐节重算；重点深查进度展示：多窗格式「5%/5h 7%/w 8%/M」已实现且有 T1e/V1 UIA 文本硬断言（真证据），进度条驱动=2026-10-15 用户令 5h 展示窗（非字面「最小额度」；ark 为最差窗，口径分歧留用户拍板）；结构性发现 nightly 零 island 视觉场景（岛类条目 CI 内无取证通道）；报告 docs/acceptance-evidence/2026-11-13-ui-audit.md。
 - beacon-next 续推处置（2026-11-12 任务单 beacon-next）：todo.md 12 条未勾项逐条核对全部外部阻塞（跨 DPI 拖动/拖放 2 条=双 DPI 真机缺，重启恢复 DPI 1 条=第二显示器+解锁 GUI，Toast 点击 1 条=imac 横幅被系统压制需真人，跨进程穿透 1 条=行 69 已裁定不自加整窗穿透+AC 转用户裁定，RFC §6.2.7 真人操作、视觉观感裁量、真人录屏、B-803 干净 VM、长时稳定观察 5 条=需装机/真人/录屏，真实 GitHub PAT 1 条=凭据待用户，USER-RPT-3=回发确认待用户），无代码可做项故不凑数；本轮转交付同批发现的 nightly 真红（见上 NIGHTLY-AB2，f9580a7）。
 
-## 设置与展示改版（SET-UX，2026-11-23，15 项 = 11 勾 / 4 未勾）
+## 设置与展示改版（SET-UX，2026-11-23，17 项 = 12 勾 / 5 未勾；2026-11-30 +OAUTH-001 勾 +WIZARD-3STEP-1 未勾）
 
 目标是让第一次用 Beacon 的人能知道接入了什么数据、在哪里看到、修改后何时生效。2026-11-23 用户看过原型后认可方向，按下列任务推进现有 WinUI 设置页改版。原型使用演示数据，实施状态以各条验收为准。
 
@@ -167,6 +167,13 @@
   - **怎么验证** UIA 三档各断言可见控件集合（关闭档 desktop-layout-box/numeric-floating-toggle/edge-collapse-toggle/desktop-opacity-slider 不在 UIA 树；胶囊档仅岛家族三项不在；岛档全在）且切回原档全显恢复；CI 场景 D 增补断言或单开场景。
   - **红线** 只动显隐与页重建，不改各设置项自身语义与保存链；本机编不了 App，Core 全绿 + CI 编译/断言绿为门；视觉项待装机亲验闭项。
   - **证据** 1ab67ae：BuildDesktopPage 三档条件渲染（关闭=只留 board-toggle + 隐藏原因 Hint；胶囊=隐藏岛家族三项、不透明度+看板仍留；岛=五项全显）、未建控件显式置 null；SaveStatusBarMode 延后一拍重建本页并还原滚动位/焦点；CI 场景 W4 种子关闭档断言四项在树外+看板在树、切岛档回树；SU2 三档显隐集合逐档断言+切档后重取失效 radio；SU3 先切岛档再走四件；SG 种子播岛档保三路字段跳转锚点；Core 1418/1418 + ParseFile 0 错；imac 真机复核 2026-11-26（session 1 UIA 三档切遍）：关闭档在树仅 board-toggle、胶囊档加 desktop-opacity-slider、岛档五项全显（ROW3-off/capsule/island.png 三图目检同 CI 断言集合），切回岛档复位；装机走查步骤入 acceptance-checklist 2.12d（2026-11-27），视觉观感待装机亲验。
+- [ ] **WIZARD-3STEP-1 [P1] 组件向导三步信息架构（2026-11-30 用户令：每个组件分三步或两步——①设置数据源 ②按数据源类型选展示组件 ③有对应动作则设置动作组件）**
+  - **问题** Provider 页现状是「连接编辑器 → 组件列表 → 组件向导 → 组件树」纵向堆叠，三步内容都在但没有编号/分节/状态指示，用户感知不到流程；步骤③「动作」在独立 Actions 页与组件割裂，同一组件的数据与动作要跨两页配。
+  - **怎么做** Provider 页重组为显式步骤条（StepIndicator 三节点：数据源/展示/动作）：步骤①=现有连接编辑器+测试（SET-UX-09 推荐区保留）；步骤②=组件向导按已就绪连接过滤可选类型（数据源类型→组件类型映射表，ComponentSourceIndex 已有）；步骤③=该组件类型有 Actions 能力时才显示（GitHub workflow dispatch/rerun/cancel、webhook、local command），直接内嵌动作编辑器（Actions 页逻辑复用），无动作能力的类型显示「此组件无可用动作」而非隐藏整步。已建组件行点开回填三步状态。两步组件=步骤③折叠。
+  - **怎么验证** Core：数据源类型→组件类型→动作能力映射表单测；CI：UIA 断言步骤条三节点存在、选不同连接类型时步骤②候选集变化、无动作类型步骤③为折叠态；imac 截图三步各态。
+  - **红线** 只改信息架构与页面组织，不改 WidgetConfig/ActionConfig 模型与保存链；现有 UIA 锚（conn-id-box/conn-save-button 等）保留；i18n 走 UiStrings 双键。
+- [x] **OAUTH-001 GitHub Device Flow + MiMo Cookie 录制（2026-11-30 用户令三条：github 扫码自动登录自动安装 app / xiaomi 模型自动扫码登录 / 登录后随时选关注哪些 repo 的 CI）**
+  - Core DeviceFlowStateMachine 纯函数（pending/slow_down/denied/expired/success 五分支 + NextInterval）9 例单测绿；App GitHubDeviceFlowService（device/code → 轮询 access_token 遵守 interval/slow_down/expires_in → token 直写 DPAPI conn:&lt;id&gt; 与手粘 PAT 同链路；client_id 读环境变量 BEACON_GITHUB_CLIENT_ID 未配置明示指引；ListRecentReposAsync 拉 user/repos 按 pushed 排序）；连接编辑器 github 类型出「使用 GitHub 登录」+「选择关注的仓库…」（ContentDialog 多选 → 每仓库 upsert github.actions.runs 组件 ci.yml 默认分支，同 repo 已有跳过，随时重开增减）；MiMoCookieCaptureWindow（WebView2 独立用户数据目录 %LOCALAPPDATA%\Beacon\webview-mimo，只导航 platform.xiaomimimo.com，NavigationCompleted 读 CookieManager 命中 api-platform_ph 即写 DPAPI mimo:console 自动关窗，10 分钟超时，窗内明示只读该域 Cookie）；新文案全部走 UiStrings 双语键（用户同日批评硬编码「真脏」：仓里本有 UiStrings+语言切换但只覆盖看板/托盘，连接编辑器等存量硬编码迁移另立单）。CI 编译门绿 46435401210（d4c2cd6）；MiMo 窗 CI 46436130877 待结果。真机向导全流程取证（docs/acceptance-evidence/oauth-1/）与用户装机亲验待做。
 
 ## MVP 待验/未修项（50 项 = 50 勾 / 0 未勾；未完成项即装机清单；2026-11-13 审计发现原头 42/8 与实数 43/7 漂移，本头按实数+Toast 改未勾重算）
 
