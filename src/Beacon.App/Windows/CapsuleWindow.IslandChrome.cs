@@ -277,30 +277,24 @@ public sealed partial class CapsuleWindow
     /// <summary>落定探针剩余高频拍数（ISLAND-DWM-1128 v3，nightly 46100389053 AH5d-B 三红实证）：
     /// v2 单发拍 150ms 早于塌缩落定时早退，此后本场景再无调用去量新 offset——键含 offset 也无人
     /// 触发，stale region 挂到门读。20 拍 ×150ms ≈3s 覆盖合成器迟落定。</summary>
-    /// <summary>v5（nightly 46123715536 AH5d-B 第五红定谳）：高频段耗尽后探针不再停——降频
+    /// <summary>v5（nightly 46123715536 AH5d-B 第五红）：高频段耗尽后探针不再停——降频
     /// 2s 一拍转 ProbeRegionHealth 常备（岛态存续期跟随，经典切回 RestoreWindowRegion 停）。
-    /// 第四/第五红读数逐字节相同（Left=14 Top=3 Bottom=35 offX=3,3）证明 v4 FRAMECHANGED 无效
-    /// 且第五红门读时 trace 最后 region ok=offset 3,3、settle 已 stable——OS region 在探针死后
-    /// 被系统侧改写（塌缩回弹期把 region 裁成回弹客户区交集：Left=14=回弹后客户区左缘，几何唯一
-    /// 自洽解释）。3s 窗一死错位挂到门读=「错位后本场景内再无重建拍」复发，健康拍补的就是这块。</summary>
+    /// 当时把读数 Left=14 解读为「系统侧改写成回弹客户区交集」——v12 证伪：14=offsetX 3 + 11，
+    /// 11 是喇叭肩光栅首行内缩（像素中心采样），读数从未变过，变的是判据。</summary>
     private int _regionSettleTicksLeft;
 
-    /// <summary>v9/v10 健康拍连续失配计数（≥2 触发一次指纹探针）与指纹探针状态：一次直写直读
-    /// (20,0)-(40,10) 微矩形判写入/回读层诚实性——verbatim=写入生效且回读诚实（存储面真内缩=
-    /// 真回归，门照红不洗白）；读回不动=写入全死（CI 疑似系统派生 region）；其余=回读被旧帧∩
-    /// 裁剪（存储面无罪）。探针烧过即 _regionReadbackProbeDone 置位、健康拍对失配静默停转
-    /// （v10：三态任一判定后重建路径徒劳性已定，继续重建只烧 CPU；判语由 sticky 旁路文件
-    /// 保全——46198811374 实证主 trace 64KB 删档轮转会丢早期判语，门侧空判）。</summary>
+    /// <summary>健康拍连续失配计数：存储盒≠写入盒（<see cref="_lastRegionBox"/>）连续 ≥3 拍即
+    /// 判「重建徒劳」静默停转（只烧 CPU 不改判），键变化或一次匹配后清零重新计数。</summary>
     private int _regionHealthMismatchStreak;
-    private bool _regionReadbackProbeDone;
 
-    /// <summary>v11 探针相位机：0=未烧 1=双矩形已写（待 150ms 延迟读） 2=真 region 已还原
-    /// （待延迟读） 3=毕。v10 指纹 verdict=honest 被证伪为竞速假判——46208427755 trace：
-    /// 矩形 (20,0)-(40,10) 写后 1ms 读回 verbatim（含 Top=0，未∩裁剪），而 3ms 前后两窗口的
-    /// polygon 写入读回盒恒=写入多边形∩塌缩前客户区（339 窗 (14,3)-(332,35)=∩(14,3)-(331,35)
-    /// Right 331+1 精确；206 窗 (14,3)-(199,35)=∩(14,3)-(198,35) 同）——裁剪异步毫秒级落地，
-    /// 立即读回赢竞速=假 honest。相位 1/2 拆两拍取 150ms 延迟读对照锁死定律。</summary>
-    private int _regionProbePhase;
+    /// <summary>v12（2026-12-01，nightly 46432956967 v11 trace + 46208427755 v10 trace 定谳）：最近
+    /// 一次成功写入的多边形在 CreatePolygonRgn 后立即 GetRgnBox 的真值（窗相对）。此前十三红把
+    /// 读回盒 Left=14 当「系统异步裁剪/首设独占/P1∩建窗帧」全是误判：喇叭肩顶缘 (0,0)→(w,0) 的
+    /// 楔尖零面积，GDI 多边形光栅按像素中心（y+0.5）采样，首扫描行起点=肩上弧在 y=0.5 处的 x
+    /// ≈10.3→11（v10 trace 实证 polygon 写后 3ms 读回即 (14,3)-(332,35)，与写入同步、从未被改写；
+    /// 206 窗与 339 窗左右内缩恒 11/10、与塌缩前 offset 8,31 或 14,3 无关——纯几何）。健康拍
+    /// 以本盒对照存储盒：相等=存储面与写入面逐像素一致，不等=真被改写才重建。</summary>
+    private (int Left, int Top, int Right, int Bottom) _lastRegionBox;
 
     /// <summary>岛边缘 alpha 边带窗（spike/island-alpha-edge）：ULW 逐像素 alpha 环带盖住 region
     /// 硬切边。仅岛态存在，经典态隐藏；失败静默退场不扰岛体（IslandEdgeBandWindow）。</summary>
@@ -341,13 +335,11 @@ public sealed partial class CapsuleWindow
             // DWM 关断先于几何测量（ISLAND-DWM-1128，nightly 46078004182 AH5d-B 实证）：
             // NCRENDERING DISABLED 塌缩窗框——客户区原点在窗内平移（CI 实测 offset 14,3→3,3）。
             // 旧序在 SetWindowRgn 之后才关断，region 已按旧框坐标建好且本场景内再无重建拍 →
-            // 整体错位 11px（左右两缘裁进客户区，CI 暗桌面黑对黑不可见，浅壁纸真机必现）。
-            // 先关断后量几何，offset 落在终帧上。
-            // v6（nightly 46154272071 AH5d-B 七连红定谳）：稳定拍不再无条件写 DWM 属性——
-            // CI 软件渲染下每拍 SetWindowAttribute 触发 NC 重算，系统异步把 region 裁回塌缩前
-            // 客户区交集（Left=14=塌缩前 offset，宽 318=塌缩前客户宽），重建→被回写间隙空转。
-            // 首建/漂移恢复拍（键不命中）保留 FRAMECHANGED + ApplyIslandDwm 强制塌缩同步；
-            // 稳定拍（键命中）直接返回，不碰 DWM 属性，region 保持重建结果不被回写。
+            // stale 几何挂到门读。先关断后量几何，offset 落在终帧上。
+            // v6（nightly 46154272071 AH5d-B 七连红）：稳定拍不再无条件写 DWM 属性——每拍
+            // SetWindowAttribute 触发 NC 重算纯属 churn（当时以为的「系统异步回写 region」v12 证伪，
+            // 见 _lastRegionBox）。首建/漂移恢复拍（键不命中）保留 FRAMECHANGED + ApplyIslandDwm
+            // 强制塌缩同步；稳定拍（键命中）直接返回，不碰 DWM 属性。
             var (chromeWidth, chromeHeight) = NativeMethods.ChromeSizePx(_hwnd);
             var windowSize = _appWindow.Size;
             var origin = new NativeMethods.POINT { X = 0, Y = 0 };
@@ -396,12 +388,11 @@ public sealed partial class CapsuleWindow
                 }
                 if (chromeWidth > 12)
                 {
-                    // v8（4bbdc0d nightly 46177544929 第九红定谳）：CI（Basic Display Adapter 软件
-                    // 合成）对本窗只吃第一次 SetWindowRgn——后续调用返回成功但存储 region 不变
-                    //（v7 已去尽重建拍 NC churn 循环依旧：rebuild → region ok → 下拍仍读 P1，
-                    // 八连重建零收敛）。唯一能落地的首设必须按终帧几何建：塌缩未落定不应用
-                    // region，留探针拍等塌缩后首建（首建即终帧，永无第二次）。老系统属性写入
-                    // 失败塌缩永不落=矩形窗（既有失败口径，region 本就是尽力而为的视觉裁剪）。
+                    // v8（4bbdc0d nightly 46177544929 第九红）：塌缩未落定不应用 region——首建必须
+                    // 按终帧几何建，留探针拍等塌缩后首建（首建即终帧）。（当时据此推断的「CI 只吃
+                    // 第一次 SetWindowRgn」v12 证伪：存储 region 从未被改写，重建每次都生效。）
+                    // 老系统属性写入失败塌缩永不落=矩形窗（既有失败口径，region 本就是尽力而为的
+                    // 视觉裁剪）。
                     IslandTrace($"region deferred collapse pending chrome={chromeWidth}x{chromeHeight} offset={offsetX},{offsetY}");
                     ArmRegionSettleProbe();
                     return;
@@ -444,13 +435,17 @@ public sealed partial class CapsuleWindow
                 IslandTrace("region skipped CreatePolygonRgn failed");
                 return;
             }
+            // 写前读源 region 光栅真值（v12）：GDI 像素中心采样，喇叭肩楔尖零面积 → 首行起点内缩
+            // ≈11px，Left≠offsetX 是几何不是裁剪；此盒即健康拍/CI 门的对照真值（写后归系统仍可读）。
+            NativeMethods.GetRgnBox(region, out var rgnBox);
             if (NativeMethods.SetWindowRgn(_hwnd, region, true) == 0)
             {
                 IslandTrace($"region SetWindowRgn FAILED points={points.Count}");
                 NativeMethods.DeleteObject(region); // 失败自持清理（成功后 region 归系统，不可再删）
                 return;
             }
-            IslandTrace($"region ok points={points.Count} client={clientWidthDips:0.#}x{clientHeightDips:0.#} offset={offsetX},{offsetY}");
+            _lastRegionBox = (rgnBox.Left, rgnBox.Top, rgnBox.Right, rgnBox.Bottom);
+            IslandTrace($"region ok points={points.Count} client={clientWidthDips:0.#}x{clientHeightDips:0.#} offset={offsetX},{offsetY} rgnbox={rgnBox.Left},{rgnBox.Top}-{rgnBox.Right},{rgnBox.Bottom}");
             _lastRegionKey = key;
             EnsureTopmostBand();
             // 关断塌缩异步落定防御：region 应用后回测 frame（chrome+客户区原点），漂移即清键重入
@@ -536,12 +531,12 @@ public sealed partial class CapsuleWindow
         _regionSettleTimer.Start();
     }
 
-    /// <summary>region 健康常备拍（ISLAND-DWM-1128 v5，nightly 46123715536 AH5d-B 第五红定谳）：
-    /// 高频落定段（20×150ms）耗尽后以 2s 一拍常备。直读 OS region 包围盒对照当帧客户区口径
-    /// （AH5d-B 门同款判据：Left/Top=客户区偏移、Bottom≤偏移+客户区高）——系统侧把 region 裁成
-    /// 回弹客户区交集（第五红：trace 最后 region ok=offset 3,3 且 settle stable，门读 Left=14=
-    /// 回弹后客户区左缘，唯一自洽解释）或键漂移（offset/chrome 变）任一成立即清键重建。空转
-    /// 静默（2s 一拍若打 trace 会加速 island-trace.txt 的 64KB 轮转淹掉取证窗口）。</summary>
+    /// <summary>region 健康常备拍（ISLAND-DWM-1128 v5 → v12）：直读 OS 存储盒对照最近一次写入盒
+    /// （<see cref="_lastRegionBox"/>，源 region 写前 GetRgnBox 真值）+键（尺寸/chrome/offset）——
+    /// 任一不等=存储面被改写或几何漂移，清键重建；相等=健康静默。旧判据「Left/Top=客户区偏移」
+    /// 是十三红误判根因（喇叭肩楔尖零面积 + GDI 像素中心采样 → 首行起点恒内缩 ≈11px，Left 永不
+    /// =offsetX），每 150ms 永久重建环（真机同几何必踩）。同键下连续失配 ≥3 拍判重建徒劳静默
+    /// 停转；键漂移是本拍该重建的不计入，一次匹配后清零。</summary>
     private void ProbeRegionHealth()
     {
         if (_hwnd == IntPtr.Zero || _appWindow is null)
@@ -558,146 +553,34 @@ public sealed partial class CapsuleWindow
             var offsetX = origin.X - window.Left;
             var offsetY = origin.Y - window.Top;
             var key = (windowSize.Width, windowSize.Height, chromeWidth, chromeHeight, offsetX, offsetY);
-            var clientHeightPx = windowSize.Height - chromeHeight;
             var box = RegionBoundingBox();
             if (box.Left == 0 && box.Top == 0 && box.Right == 0 && box.Bottom == 0)
             {
                 return; // v8：region 未应用（塌缩延后期）或读失败——tick 的 ApplyIslandRegion 负责重试
             }
-            var mismatch = key != _lastRegionKey
-                || box.Left != offsetX
-                || box.Top != offsetY
-                || box.Bottom > offsetY + clientHeightPx;
-            if (!mismatch)
+            var keyDrift = key != _lastRegionKey;
+            var boxDrift = box != _lastRegionBox;
+            if (!keyDrift && !boxDrift)
             {
                 _regionHealthMismatchStreak = 0;
                 return;
             }
+            if (keyDrift)
+            {
+                _regionHealthMismatchStreak = 0;
+            }
+            else if (_regionHealthMismatchStreak >= 3)
+            {
+                return; // 同键下存储盒连续≠写入盒：重建徒劳（系统侧改写），静默停转
+            }
             _regionHealthMismatchStreak++;
-            if (_regionProbePhase >= 3)
-            {
-                return; // v10/v11：探针矩阵已毕（三态任一）——重建徒劳性已定，静默停转（判语由 sticky 保全）
-            }
-            if (_regionProbePhase == 2)
-            {
-                var delayedBox = RegionBoundingBox();
-                IslandTraceSticky($"region restored delayed box=({delayedBox.Left},{delayedBox.Top})-({delayedBox.Right},{delayedBox.Bottom})");
-                _regionProbePhase = 3;
-                _regionReadbackProbeDone = true;
-                return;
-            }
-            if (_regionProbePhase == 1)
-            {
-                var delayedBox = RegionBoundingBox();
-                IslandTraceSticky($"region probe delayed box=({delayedBox.Left},{delayedBox.Top})-({delayedBox.Right},{delayedBox.Bottom})");
-                _lastRegionKey = default;
-                ApplyIslandRegion(); // 还原真 region，下一拍再取其延迟读
-                _regionProbePhase = 2;
-                return;
-            }
-            if (_regionHealthMismatchStreak >= 2)
-            {
-                RunRegionReadbackFingerprintProbe();
-            }
-            IslandTrace($"region health rebuild box=({box.Left},{box.Top})-({box.Right},{box.Bottom}) expected L={offsetX} T={offsetY} B<={offsetY + clientHeightPx} offset={offsetX},{offsetY}");
+            IslandTrace($"region health rebuild box=({box.Left},{box.Top})-({box.Right},{box.Bottom}) applied=({_lastRegionBox.Left},{_lastRegionBox.Top})-({_lastRegionBox.Right},{_lastRegionBox.Bottom}) offset={offsetX},{offsetY} keyDrift={keyDrift}");
             _lastRegionKey = default;
             ApplyIslandRegion();
         }
         catch (Exception ex)
         {
             IslandTrace($"region health probe FAILED\n{ex}");
-        }
-    }
-
-    /// <summary>v9/v10/v11 一次指纹探针矩阵（ISLAND-DWM-1128 十一连红定谳实验）：v10 的单矩形
-    /// verdict=honest 被证伪为竞速假判（写后 1ms 读回 verbatim，polygon 写后 3ms 读回即被裁）——
-    /// 本版双矩形同拍写、各自立即读回，150ms 后下一拍取延迟读：帧内矩形 (30,10)-(60,20) 若
-    /// 「异步∩legacy 帧」定律真则延迟读仍 verbatim（∩ 无效果）；帧外角矩形 (0,0)-(10,10) 若定律
-    /// 真则延迟读变空 region（∩ 后空集）。立即 verbatim + 延迟被裁 = 定律坐实。判语双写 sticky
-    /// 旁路文件（64KB 轮转免疫，46198811374 教训）；两拍后还原真 region。CI 可见扰动 ~300ms，
-    /// imac 收敛路径永不触发。</summary>
-    private void RunRegionReadbackFingerprintProbe()
-    {
-        _regionProbePhase = 1;
-        IslandTraceStickyClear();
-        try
-        {
-            var before = RegionBoundingBox();
-            IslandTraceSticky($"region probe before box=({before.Left},{before.Top})-({before.Right},{before.Bottom})");
-            var inside = NativeMethods.CreateRectRgn(30, 10, 60, 20);
-            if (inside == IntPtr.Zero)
-            {
-                IslandTraceSticky("region probe skipped CreateRectRgn failed");
-                _regionProbePhase = 3;
-                _regionReadbackProbeDone = true;
-                return;
-            }
-            if (NativeMethods.SetWindowRgn(_hwnd, inside, true) == 0)
-            {
-                NativeMethods.DeleteObject(inside); // 失败自持清理（成功后归系统，不可再删）
-                IslandTraceSticky("region probe SetWindowRgn FAILED");
-                _regionProbePhase = 3;
-                _regionReadbackProbeDone = true;
-                return;
-            }
-            var insideBox = RegionBoundingBox();
-            IslandTraceSticky($"region probe inside-legacy immediate box=({insideBox.Left},{insideBox.Top})-({insideBox.Right},{insideBox.Bottom})");
-            var corner = NativeMethods.CreateRectRgn(0, 0, 10, 10);
-            if (corner == IntPtr.Zero)
-            {
-                IslandTraceSticky("region probe skipped corner CreateRectRgn failed");
-                _regionProbePhase = 3;
-                _regionReadbackProbeDone = true;
-                return;
-            }
-            if (NativeMethods.SetWindowRgn(_hwnd, corner, true) == 0)
-            {
-                NativeMethods.DeleteObject(corner);
-                IslandTraceSticky("region probe corner SetWindowRgn FAILED");
-                _regionProbePhase = 3;
-                _regionReadbackProbeDone = true;
-                return;
-            }
-            var cornerBox = RegionBoundingBox();
-            IslandTraceSticky($"region probe outside-legacy immediate box=({cornerBox.Left},{cornerBox.Top})-({cornerBox.Right},{cornerBox.Bottom})");
-        }
-        catch (Exception ex)
-        {
-            IslandTraceSticky($"region probe FAILED\n{ex}");
-            _regionProbePhase = 3;
-            _regionReadbackProbeDone = true;
-        }
-    }
-
-    /// <summary>v10 判语旁路（轮转免疫）：指纹判语双写 island-trace-sticky.txt（只追加不轮转，
-    /// 每次探针先清档防跨岛态累积）——主 island-trace.txt 的 64KB 删档轮转在 150ms 死写循环下
-    /// 约 10s 就滚掉一屏，循环早期烧掉的判语到门读时已不在档（46198811374 实证）。写失败静默。</summary>
-    private static void IslandTraceStickyClear()
-    {
-        try
-        {
-            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Beacon", "logs");
-            Directory.CreateDirectory(dir);
-            File.Delete(System.IO.Path.Combine(dir, "island-trace-sticky.txt"));
-        }
-        catch
-        {
-            // 旁路清档失败不影响主痕迹
-        }
-    }
-
-    private static void IslandTraceSticky(string message)
-    {
-        IslandTrace(message);
-        try
-        {
-            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Beacon", "logs");
-            Directory.CreateDirectory(dir);
-            File.AppendAllText(System.IO.Path.Combine(dir, "island-trace-sticky.txt"), $"{DateTimeOffset.Now:HH:mm:ss.fff} {message}\n");
-        }
-        catch
-        {
-            // 旁路写失败不影响主痕迹
         }
     }
 
@@ -880,9 +763,8 @@ public sealed partial class CapsuleWindow
             _lastBandSegs = []; // 缓存一并清零：经典态残留 segs 会让 SyncEdgeBandPosition 用旧岛轮廓
                                 // 走重钉（ISLAND-BOTTOM-1 经典态复现面）；Count=0 即无事可做
             _lastRegionKey = default; // 同几何再切回岛也须重设（region 已被摘，去重键不能拦）
-            _regionHealthMismatchStreak = 0; // 指纹状态一并复位：再入岛态须重测（NCRENDERING
-            _regionReadbackProbeDone = false; // 关断/回场翻转后回读层诚实性可能变化，不带旧判）
-            _regionProbePhase = 0;
+            _lastRegionBox = default; // 写入盒对照一并清零：再入岛态首建重新取真值
+            _regionHealthMismatchStreak = 0;
             EnsureTopmostBand();
         }
         catch (Exception ex)
