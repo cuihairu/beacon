@@ -63,11 +63,13 @@ internal sealed partial class SettingsWindow
             PlaceholderText = "浏览器 F12 → 应用 → Cookies → api-platform_ph 的值",
             Visibility = Visibility.Collapsed,
         };
-        _connGitHubLoginButton = new Button { Content = "使用 GitHub 登录", Visibility = Visibility.Collapsed };
+        _connGitHubLoginButton = new Button { Content = UiStrings.ConnGitHubLogin, Visibility = Visibility.Collapsed };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connGitHubLoginButton, "conn-github-login-button");
         _connGitHubLoginButton.Click += async (_, _) => await RunGitHubDeviceFlowAsync();
-        _connGitHubReposButton = new Button { Content = "选择关注的仓库…", Visibility = Visibility.Collapsed };
+        _connGitHubReposButton = new Button { Content = UiStrings.ConnGitHubRepos, Visibility = Visibility.Collapsed };
         _connGitHubReposButton.Click += (_, _) => PickGitHubRepos();
+        _connMimoLoginButton = new Button { Content = UiStrings.ConnMimoLogin, Visibility = Visibility.Collapsed };
+        _connMimoLoginButton.Click += (_, _) => new MiMoCookieCaptureWindow(_runtime.Secrets, (message, error) => Feedback(_connFeedback, message, error)).Show();
 
         var gitHubRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         gitHubRow.Children.Add(_connGitHubLoginButton);
@@ -86,6 +88,7 @@ internal sealed partial class SettingsWindow
         form.Children.Add(_connTokenBox);
         form.Children.Add(_connConsoleBox);
         form.Children.Add(gitHubRow);
+        form.Children.Add(_connMimoLoginButton);
         SyncUsageBoxVisibility();
         // 病灶 E（BEACON-FIX-1126）：保存/取消贴 form 底部、右对齐——WinUI 惯例主操作居右
         // （「保存连接」最右，「取消编辑」在其左），长表单编辑完不再回找顶部
@@ -491,6 +494,10 @@ internal sealed partial class SettingsWindow
         if (_connGitHubReposButton is { } repos)
         {
             repos.Visibility = type == "github" ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (_connMimoLoginButton is { } mimo)
+        {
+            mimo.Visibility = type == "mimo" ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

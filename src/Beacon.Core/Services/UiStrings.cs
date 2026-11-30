@@ -66,6 +66,12 @@ public static class UiStrings
         ["conn.repoPickerApply"] = "Watch selected",
         ["conn.cancel"] = "Cancel",
         ["conn.repoPickerAdded"] = "{0} repo(s) now watched as CI widgets.",
+        ["conn.mimoLogin"] = "Sign in with browser (captures console cookie)",
+        ["conn.mimoLoginTitle"] = "Xiaomi MiMo sign-in",
+        ["conn.mimoLoginNotice"] = "This window opens only platform.xiaomimimo.com. After you sign in, the console cookie (api-platform_ph) is read and stored encrypted (DPAPI); the window closes itself. Nothing else is read.",
+        ["conn.mimoLoginSucceeded"] = "MiMo console cookie captured — usage card will populate.",
+        ["conn.mimoLoginFailed"] = "MiMo sign-in window failed: {0}",
+        ["conn.mimoLoginTimeout"] = "Sign-in window timed out (10 min). Start again if needed.",
     };
 
     private static readonly Dictionary<string, string> Chinese = new()
@@ -120,6 +126,12 @@ public static class UiStrings
         ["conn.repoPickerApply"] = "关注所选",
         ["conn.cancel"] = "取消",
         ["conn.repoPickerAdded"] = "已关注 {0} 个仓库的 CI 组件。",
+        ["conn.mimoLogin"] = "浏览器登录（自动获取控制台 Cookie）",
+        ["conn.mimoLoginTitle"] = "小米 MiMo 登录",
+        ["conn.mimoLoginNotice"] = "本窗只打开 platform.xiaomimimo.com。登录成功后自动读取控制台 Cookie（api-platform_ph）并加密存储（DPAPI），窗口随即关闭；不读取其他任何内容。",
+        ["conn.mimoLoginSucceeded"] = "MiMo 控制台 Cookie 已获取——套餐用量卡将正常出数。",
+        ["conn.mimoLoginFailed"] = "MiMo 登录窗异常：{0}",
+        ["conn.mimoLoginTimeout"] = "登录窗超时（10 分钟），需要时请重新发起。",
     };
 
     private static IReadOnlyDictionary<string, string> _current = English;
@@ -216,4 +228,10 @@ public static class UiStrings
     public static string ConnRepoPickerApply => Get("conn.repoPickerApply");
     public static string ConnCancel => Get("conn.cancel");
     public static string ConnRepoPickerAdded(int count) => string.Format(CultureInfo.CurrentCulture, Get("conn.repoPickerAdded"), count);
+    public static string ConnMimoLogin => Get("conn.mimoLogin");
+    public static string ConnMimoLoginTitle => Get("conn.mimoLoginTitle");
+    public static string ConnMimoLoginNotice => Get("conn.mimoLoginNotice");
+    public static string ConnMimoLoginSucceeded => Get("conn.mimoLoginSucceeded");
+    public static string ConnMimoLoginFailed(string detail) => string.Format(CultureInfo.CurrentCulture, Get("conn.mimoLoginFailed"), detail);
+    public static string ConnMimoLoginTimeout => Get("conn.mimoLoginTimeout");
 }
