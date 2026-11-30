@@ -36,8 +36,14 @@ internal sealed partial class SettingsWindow
         {
             _widgetTypeBox.SelectedIndex = 0;
         }
-        _widgetTypeBox.SelectionChanged += (_, _) => RebuildWidgetFields();
+        _widgetTypeBox.SelectionChanged += (_, _) =>
+        {
+            RebuildWidgetFields();
+            RefreshActionStep(); // WIZARD-3STEP-1：类型变了动作能力就变了，步骤③随之重建
+            RefreshProviderSteps();
+        };
         _widgetConnectionBox = new ComboBox { Header = "连接", HorizontalAlignment = HorizontalAlignment.Stretch };
+        _widgetConnectionBox.SelectionChanged += (_, _) => RebuildActionList(); // 步骤③列表含连接 DSL 动作，按连接过滤重列
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_widgetConnectionBox, "widget-connection-box"); // UIA 取证：展开截可选项
         // 病灶 D（BEACON-FIX-1126）：硬编码 Width（220/200/180）把「machine · 15 秒（机器状态）」截成省略号——
         // 删固定宽，表头改三列 Grid（类型★/连接★/刷新档 MinWidth 220）随列宽自适应，下拉展开态不受限
@@ -275,6 +281,7 @@ internal sealed partial class SettingsWindow
         {
             _widgetList.Children.Add(Hint("尚无组件——用下方向导添加，字段由组件类型决定。"));
         }
+        RefreshProviderSteps(); // WIZARD-3STEP-1：组件增删改步骤②完成态
     }
     private UIElement MakeWidgetRow(WidgetConfig widget)
     {

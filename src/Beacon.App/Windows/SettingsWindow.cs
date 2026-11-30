@@ -78,8 +78,16 @@ internal sealed partial class SettingsWindow : Window
     private TextBox? _actionCommandBox;
     private TextBox? _actionArgsBox;
     private TextBox? _actionWorkDirBox;
+    private TextBox? _actionWorkflowBox; // gh.workflow_dispatch：工作流（可由组件状态 payload 回落）
+    private TextBox? _actionBranchBox;   // gh.workflow_dispatch：分支（缺省 main）
     private StackPanel? _actionList;
+    private string? _actionListScope; // 动作列表作用域：null=自定义动作页全局库；向导步骤③=当前选中组件类型
     private TextBlock _actionFeedback = null!; // 与 _connFeedback 同风格：页面构建时赋值
+    // WIZARD-3STEP-1：Provider 页三步向导（数据源 → 展示 → 动作）——步骤条节点刷色/刷 ItemStatus，
+    // 步骤③面板随组件类型选择重建；状态随连接测试、组件增删、类型选择刷新
+    private readonly List<Border> _providerStepBars = [];
+    private readonly List<TextBlock> _providerStepLabels = [];
+    private StackPanel? _actionStepPanel;
     private Button _connSaveButton = null!;
     private TextBlock _connFeedback = null!;
     private string? _editingConnectionId;
