@@ -18,7 +18,7 @@
 - 界面类条目走查审计（2026-11-13 任务单 beacon-ui-review）：47 条 UI 已勾项三问逐条复核（证据真伪/原始要求落实/待亲验提前勾），判真证据 27/证据不足 5/虚勾 15；虚勾 15 条改回未勾（Toast 点击激活 BLOCKED 半、P2 与 PANEL-UPGRADE-1 方案 B 后无真机、待派工 8 条装机亲验未发生、ISLAND-D1-D4 只有测试 run 无视觉取证且 island-data/ 目录不存在），计数头逐节重算；重点深查进度展示：多窗格式「5%/5h 7%/w 8%/M」已实现且有 T1e/V1 UIA 文本硬断言（真证据），进度条驱动=2026-10-15 用户令 5h 展示窗（非字面「最小额度」；ark 为最差窗，口径分歧留用户拍板）；结构性发现 nightly 零 island 视觉场景（岛类条目 CI 内无取证通道）；报告 docs/acceptance-evidence/2026-11-13-ui-audit.md。
 - beacon-next 续推处置（2026-11-12 任务单 beacon-next）：todo.md 12 条未勾项逐条核对全部外部阻塞（跨 DPI 拖动/拖放 2 条=双 DPI 真机缺，重启恢复 DPI 1 条=第二显示器+解锁 GUI，Toast 点击 1 条=imac 横幅被系统压制需真人，跨进程穿透 1 条=行 69 已裁定不自加整窗穿透+AC 转用户裁定，RFC §6.2.7 真人操作、视觉观感裁量、真人录屏、B-803 干净 VM、长时稳定观察 5 条=需装机/真人/录屏，真实 GitHub PAT 1 条=凭据待用户，USER-RPT-3=回发确认待用户），无代码可做项故不凑数；本轮转交付同批发现的 nightly 真红（见上 NIGHTLY-AB2，f9580a7）。
 
-## 设置与展示改版（SET-UX，2026-11-23，17 项 = 12 勾 / 5 未勾；2026-11-30 +OAUTH-001 勾 +WIZARD-3STEP-1 未勾）
+## 设置与展示改版（SET-UX，2026-11-23，18 项 = 12 勾 / 6 未勾；2026-11-30 +OAUTH-001 勾 +WIZARD-3STEP-1/I18N-SETTINGS-1 未勾）
 
 目标是让第一次用 Beacon 的人能知道接入了什么数据、在哪里看到、修改后何时生效。2026-11-23 用户看过原型后认可方向，按下列任务推进现有 WinUI 设置页改版。原型使用演示数据，实施状态以各条验收为准。
 
@@ -172,6 +172,11 @@
   - **怎么做** Provider 页重组为显式步骤条（StepIndicator 三节点：数据源/展示/动作）：步骤①=现有连接编辑器+测试（SET-UX-09 推荐区保留）；步骤②=组件向导按已就绪连接过滤可选类型（数据源类型→组件类型映射表，ComponentSourceIndex 已有）；步骤③=该组件类型有 Actions 能力时才显示（GitHub workflow dispatch/rerun/cancel、webhook、local command），直接内嵌动作编辑器（Actions 页逻辑复用），无动作能力的类型显示「此组件无可用动作」而非隐藏整步。已建组件行点开回填三步状态。两步组件=步骤③折叠。
   - **怎么验证** Core：数据源类型→组件类型→动作能力映射表单测；CI：UIA 断言步骤条三节点存在、选不同连接类型时步骤②候选集变化、无动作类型步骤③为折叠态；imac 截图三步各态。
   - **红线** 只改信息架构与页面组织，不改 WidgetConfig/ActionConfig 模型与保存链；现有 UIA 锚（conn-id-box/conn-save-button 等）保留；i18n 走 UiStrings 双键。
+- [ ] **I18N-SETTINGS-1 [P1] 设置页存量硬编码文案迁 UiStrings（2026-11-30 用户令：「你是一点都没有国际化吗？难道不可以切换语言吗？全写死在代码里，真脏」；兑现 UiStrings 注释「设置页存量中文文案未整体迁移（记录在案，后续单）」）**
+  - **问题** 设置窗 SettingsWindow*.cs 共 535 条中文字面量写死（Actions 70 / Widgets 45 / Connections 72 / Navigation 97 / 其余 Pages 等）；仓里本有 UiStrings en/zh 双字典与语言切换（看板/托盘已走），设置页切语言只有新增项会变；SaveLanguage 不重绘设置窗自身，切页才生效。
+  - **怎么做** 按文件四批：批1 Provider 页 + 组件向导 + 组件行 + 通知规则 + 动作/高级页标题（Actions.cs / Widgets.cs / ComponentTree.cs 头）；批2 连接编辑器与状态 chip、测试反馈（Connections.cs，CI Wait-Feedback 断言最多）；批3 导航模块名/副标题/搜索框/窗口标题（Navigation.cs；Find-SettingsWindow 按标题找窗须双语）+ 切语言即时重绘设置窗；批4 常规/桌面/外观/高级页（Pages.cs）+ Core 描述符 DisplayName、RefreshIntervalResolver.Describe、PollIntervalOptions 标签。日志文案不迁。
+  - **怎么验证** Core：UiStrings 键集一致（既有）+ UiStringsProviderTextTests（未登记类型回退默认句 / 按语言解析 / 格式化槽位）；CI：被迁文案的文本断言全部改双语匹配（grep 清单逐条核）；nightly 场景 SH / SI / X3 绿。
+  - **证据** 批1 767df4a：116 键 ×2 语言，Actions/Widgets 两文件 UI 文案清零（余 2 条为日志）；CI 三处文本断言双语化（X3「已钉|pinned」、SH「尚无连接|No connection yet」、SI「刷新继承：|Refresh inheritance:」）；Core 1503/1503；ci 46450480688 绿；nightly 46451085048 待跑（排 v11 后）。
 - [x] **OAUTH-001 GitHub Device Flow + MiMo Cookie 录制（2026-11-30 用户令三条：github 扫码自动登录自动安装 app / xiaomi 模型自动扫码登录 / 登录后随时选关注哪些 repo 的 CI）**
   - Core DeviceFlowStateMachine 纯函数（pending/slow_down/denied/expired/success 五分支 + NextInterval）9 例单测绿；App GitHubDeviceFlowService（device/code → 轮询 access_token 遵守 interval/slow_down/expires_in → token 直写 DPAPI conn:&lt;id&gt; 与手粘 PAT 同链路；client_id 读环境变量 BEACON_GITHUB_CLIENT_ID 未配置明示指引；ListRecentReposAsync 拉 user/repos 按 pushed 排序）；连接编辑器 github 类型出「使用 GitHub 登录」+「选择关注的仓库…」（ContentDialog 多选 → 每仓库 upsert github.actions.runs 组件 ci.yml 默认分支，同 repo 已有跳过，随时重开增减）；MiMoCookieCaptureWindow（WebView2 走 WinUI 默认应用专属用户数据目录 &lt;exe&gt;.WebView2 不碰用户浏览器 profile，只导航 platform.xiaomimimo.com，NavigationCompleted 读 CookieManager 命中 api-platform_ph 即写 DPAPI mimo:console 自动关窗，10 分钟超时，窗内明示只读该域 Cookie）；新文案全部走 UiStrings 双语键（用户同日批评硬编码「真脏」：仓里本有 UiStrings+语言切换但只覆盖看板/托盘，连接编辑器等存量硬编码迁移另立单）。CI 编译门绿 46435401210（d4c2cd6）；MiMo 窗三轮签名修终绿 46438049937（ef6eaa1 两参 CreateAsync CS1501 46436130877 → 3b0717a 三参 CS1501 46436831204 → 6daddc5 参数无关 EnsureCoreWebView2Async 零歧义：WindowsAppSDK 1.6 投影里 CoreWebView2Environment 与独立 WebView2 包同名类型不同程序集，任何 CreateAsync 重载都「不存在」，本机反射探针证独立包有三参=本机探针查不出 CI 投影真相）。真机向导全流程取证（docs/acceptance-evidence/oauth-1/）与用户装机亲验待做。
 
