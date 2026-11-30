@@ -62,6 +62,9 @@ internal sealed partial class SettingsWindow : Window
     private TextBox? _connUsageBox; // qwen 专属：自定义用量端点（官方额度口未开放，网关/代理口可填）
     private PasswordBox? _connConsoleBox; // mimo 专属：控制台登录 cookie（api-platform_ph，录了才显示套餐用量）
     private PasswordBox _connTokenBox = null!;
+    private Button? _connGitHubLoginButton; // github 专属：Device Flow 登录向导（BEACON-OAUTH-001）
+    private Button? _connGitHubReposButton; // github 专属：登录后选择关注仓库 CI（写组件向导 repo 下拉源）
+    private CancellationTokenSource? _deviceFlowCts; // 进行中的 Device Flow 轮询（关窗/取消即停）
 
     // 自定义动作库编辑器（actions.json，高级页）：局域网打包机「触发打包」等用户自建动作
     private ComboBox? _actionTypeBox;

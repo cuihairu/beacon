@@ -49,6 +49,23 @@ public static class UiStrings
         ["feedback.offline"] = "Offline",
         ["feedback.error"] = "Error",
         ["feedback.empty"] = "No details",
+        ["conn.githubLogin"] = "Sign in with GitHub",
+        ["conn.githubRepos"] = "Pick repos to watch…",
+        ["conn.githubLoginCancel"] = "Cancel GitHub sign-in",
+        ["conn.githubRequesting"] = "Requesting a sign-in code from GitHub…",
+        ["conn.githubPrompt"] = "Open {0} in your browser and enter code {1}. Waiting for authorization…",
+        ["conn.githubSucceeded"] = "GitHub sign-in complete — token saved, you can now pick repos to watch.",
+        ["conn.githubDenied"] = "GitHub sign-in was denied.",
+        ["conn.githubExpired"] = "The sign-in code expired. Start again for a new code.",
+        ["conn.githubFailed"] = "GitHub sign-in failed: {0}",
+        ["conn.githubNeedId"] = "Enter a connection name first.",
+        ["conn.githubNeedLogin"] = "Sign in with GitHub first.",
+        ["conn.repoPickerTitle"] = "Pick repos to watch",
+        ["conn.repoPickerHint"] = "One CI widget (default branch, ci.yml) is created per selected repo. Reopen any time to add or remove.",
+        ["conn.repoPickerEmpty"] = "No repositories found for this account.",
+        ["conn.repoPickerApply"] = "Watch selected",
+        ["conn.cancel"] = "Cancel",
+        ["conn.repoPickerAdded"] = "{0} repo(s) now watched as CI widgets.",
     };
 
     private static readonly Dictionary<string, string> Chinese = new()
@@ -86,6 +103,23 @@ public static class UiStrings
         ["feedback.offline"] = "离线",
         ["feedback.error"] = "错误",
         ["feedback.empty"] = "暂无明细",
+        ["conn.githubLogin"] = "使用 GitHub 登录",
+        ["conn.githubRepos"] = "选择关注的仓库…",
+        ["conn.githubLoginCancel"] = "取消 GitHub 登录",
+        ["conn.githubRequesting"] = "正在向 GitHub 申请登录码…",
+        ["conn.githubPrompt"] = "请在浏览器打开 {0} 并输入代码 {1}，等待授权…",
+        ["conn.githubSucceeded"] = "GitHub 登录完成——令牌已保存，现在可以选择关注的仓库了。",
+        ["conn.githubDenied"] = "GitHub 登录被拒绝。",
+        ["conn.githubExpired"] = "登录码已过期，请重新发起获取新码。",
+        ["conn.githubFailed"] = "GitHub 登录失败：{0}",
+        ["conn.githubNeedId"] = "请先填写连接名称。",
+        ["conn.githubNeedLogin"] = "请先完成 GitHub 登录。",
+        ["conn.repoPickerTitle"] = "选择关注的仓库",
+        ["conn.repoPickerHint"] = "每个选中的仓库生成一个 CI 组件（默认分支、ci.yml）；随时可重新打开增减。",
+        ["conn.repoPickerEmpty"] = "该账号下没有可关注的仓库。",
+        ["conn.repoPickerApply"] = "关注所选",
+        ["conn.cancel"] = "取消",
+        ["conn.repoPickerAdded"] = "已关注 {0} 个仓库的 CI 组件。",
     };
 
     private static IReadOnlyDictionary<string, string> _current = English;
@@ -165,4 +199,21 @@ public static class UiStrings
     public static string FeedbackOffline => Get("feedback.offline");
     public static string FeedbackError => Get("feedback.error");
     public static string FeedbackEmpty => Get("feedback.empty");
+    public static string ConnGitHubLogin => Get("conn.githubLogin");
+    public static string ConnGitHubRepos => Get("conn.githubRepos");
+    public static string ConnGitHubLoginCancel => Get("conn.githubLoginCancel");
+    public static string ConnGitHubRequesting => Get("conn.githubRequesting");
+    public static string ConnGitHubPrompt(string verificationUri, string userCode) => string.Format(CultureInfo.CurrentCulture, Get("conn.githubPrompt"), verificationUri, userCode);
+    public static string ConnGitHubSucceeded => Get("conn.githubSucceeded");
+    public static string ConnGitHubDenied => Get("conn.githubDenied");
+    public static string ConnGitHubExpired => Get("conn.githubExpired");
+    public static string ConnGitHubFailed(string detail) => string.Format(CultureInfo.CurrentCulture, Get("conn.githubFailed"), detail);
+    public static string ConnGitHubNeedId => Get("conn.githubNeedId");
+    public static string ConnGitHubNeedLogin => Get("conn.githubNeedLogin");
+    public static string ConnRepoPickerTitle => Get("conn.repoPickerTitle");
+    public static string ConnRepoPickerHint => Get("conn.repoPickerHint");
+    public static string ConnRepoPickerEmpty => Get("conn.repoPickerEmpty");
+    public static string ConnRepoPickerApply => Get("conn.repoPickerApply");
+    public static string ConnCancel => Get("conn.cancel");
+    public static string ConnRepoPickerAdded(int count) => string.Format(CultureInfo.CurrentCulture, Get("conn.repoPickerAdded"), count);
 }

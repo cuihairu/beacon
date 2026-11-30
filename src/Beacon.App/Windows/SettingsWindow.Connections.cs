@@ -63,6 +63,15 @@ internal sealed partial class SettingsWindow
             PlaceholderText = "浏览器 F12 → 应用 → Cookies → api-platform_ph 的值",
             Visibility = Visibility.Collapsed,
         };
+        _connGitHubLoginButton = new Button { Content = "使用 GitHub 登录", Visibility = Visibility.Collapsed };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connGitHubLoginButton, "conn-github-login-button");
+        _connGitHubLoginButton.Click += async (_, _) => await RunGitHubDeviceFlowAsync();
+        _connGitHubReposButton = new Button { Content = "选择关注的仓库…", Visibility = Visibility.Collapsed };
+        _connGitHubReposButton.Click += (_, _) => PickGitHubRepos();
+
+        var gitHubRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        gitHubRow.Children.Add(_connGitHubLoginButton);
+        gitHubRow.Children.Add(_connGitHubReposButton);
 
         _connSaveButton = new Button { Content = "保存连接" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connSaveButton, "conn-save-button");
@@ -76,6 +85,7 @@ internal sealed partial class SettingsWindow
         form.Children.Add(_connUsageBox);
         form.Children.Add(_connTokenBox);
         form.Children.Add(_connConsoleBox);
+        form.Children.Add(gitHubRow);
         SyncUsageBoxVisibility();
         // 病灶 E（BEACON-FIX-1126）：保存/取消贴 form 底部、右对齐——WinUI 惯例主操作居右
         // （「保存连接」最右，「取消编辑」在其左），长表单编辑完不再回找顶部
@@ -94,6 +104,175 @@ internal sealed partial class SettingsWindow
             Background = new SolidColorBrush(SeverityPalette.Rgb(30, 31, 38, 40)),
             Child = form,
         };
+    }
+
+    /// <summary>GitHub Device Flow 登录向导（BEACON-OAUTH-001）：申请 device/user code → 浏览器
+    /// 授权页 → 轮询 access_token → 自动写 DPAPI（conn:&lt;id&gt; credentialRef，与手粘 PAT 同链路）
+    /// + 回填 Id 框（锁定编辑态跳过）。client_id 未配置时给出明确指引。取消/超时干净退出。</summary>
+    /// <summary>GitHub Device Flow 登录向导（BEACON-OAUTH-001）：申请 device/user code → 浏览器
+    /// 授权页 → 轮询 access_token → 自动写 DPAPI（conn:&lt;id&gt; credentialRef，与手粘 PAT 同链路）。
+    /// client_id 未配置时给出明确指引。进行中再点=取消；关窗由 OnClosed 取消。</summary>
+    private async Task RunGitHubDeviceFlowAsync()
+    {
+        if (_deviceFlowCts is not null)
+        {
+            _deviceFlowCts.Cancel();
+            return; // 取消后由 await 处收尾（文案复位在 finally）
+        }
+        var id = _connIdBox.Text.Trim();
+        if (id.Length == 0)
+        {
+            Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubNeedId}", error: true);
+            return;
+        }
+        _deviceFlowCts = new CancellationTokenSource();
+        var cts = _deviceFlowCts;
+        try
+        {
+            Feedback(_connFeedback, UiStrings.ConnGitHubRequesting, error: false);
+            if (_connGitHubLoginButton is { } pending)
+            {
+                pending.Content = UiStrings.ConnGitHubLoginCancel;
+            }
+            GitHubDeviceFlowService.DeviceCodeResult code;
+            try
+            {
+                code = await GitHubDeviceFlowService.RequestDeviceCodeAsync(cts.Token);
+            }
+            catch (Exception exception)
+            {
+                Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubFailed(exception.Message)}", error: true);
+                return;
+            }
+            Feedback(_connFeedback, UiStrings.ConnGitHubPrompt(code.VerificationUri, code.UserCode), error: false);
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(code.VerificationUri) { UseShellExecute = true });
+            }
+            catch (Exception)
+            {
+                // 打不开浏览器不阻断：用户可手输 verification_uri
+            }
+            var result = await GitHubDeviceFlowService.PollUntilDoneAsync(code, cts.Token);
+            switch (result.State)
+            {
+                case DeviceFlowState.Succeeded:
+                    var credentialRef = $"conn:{id}";
+                    await _runtime.Secrets.SetAsync(credentialRef, result.AccessToken!);
+                    _connTokenBox.Password = result.AccessToken!; // 保存连接时按既有链路入柜（Id 已填即直接走 Save）
+                    Feedback(_connFeedback, UiStrings.ConnGitHubSucceeded, error: false);
+                    if (_connGitHubReposButton is { } repos)
+                    {
+                        repos.Visibility = Visibility.Visible;
+                    }
+                    break;
+                case DeviceFlowState.Denied:
+                    Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubDenied}", error: true);
+                    break;
+                case DeviceFlowState.Expired:
+                    Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubExpired}", error: true);
+                    break;
+                default:
+                    Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubFailed(result.ErrorDescription ?? result.State.ToString())}", error: true);
+                    break;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            Feedback(_connFeedback, UiStrings.ConnGitHubLoginCancel, error: false);
+        }
+        finally
+        {
+            cts.Dispose();
+            _deviceFlowCts = null;
+            if (_connGitHubLoginButton is { } button)
+            {
+                button.Content = UiStrings.ConnGitHubLogin;
+            }
+        }
+    }
+
+    /// <summary>登录后随时选关注仓库（用户令 2026-11-30「登录之后应该随时可以选择关注哪些 repo 的 CI」）：
+    /// 拉账号仓库列表 → ContentDialog 多选 → 每个选中仓库 upsert 一个 CI 组件（github.actions.runs，
+    /// 默认分支、ci.yml；已存在同 repo 组件跳过不重复建）。</summary>
+    private async void PickGitHubRepos()
+    {
+        var connectionId = _connIdBox.Text.Trim();
+        if (connectionId.Length == 0 || _runtime.Config.Connections.All(c => c.Id != connectionId))
+        {
+            Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubNeedLogin}", error: true);
+            return;
+        }
+        var credentialRef = _runtime.Config.Connections.First(c => c.Id == connectionId).CredentialRef;
+        var token = credentialRef is null ? null : await _runtime.Secrets.GetAsync(credentialRef!);
+        if (token is null)
+        {
+            Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubNeedLogin}", error: true);
+            return;
+        }
+        _connGitHubReposButton!.IsEnabled = false;
+        try
+        {
+            var repos = await GitHubDeviceFlowService.ListRecentReposAsync(token, CancellationToken.None);
+            var list = new ListView { SelectionMode = ListViewSelectionMode.Multiple, Height = 360 };
+            foreach (var repo in repos)
+            {
+                list.Items.Add(repo);
+            }
+            var dialogContent = repos.Count == 0
+                ? new TextBlock { Text = UiStrings.ConnRepoPickerHint + " " + UiStrings.ConnRepoPickerEmpty, TextWrapping = TextWrapping.Wrap }
+                : new StackPanel { Spacing = 8, Children = { new TextBlock { Text = UiStrings.ConnRepoPickerHint, TextWrapping = TextWrapping.Wrap }, list } };
+            var dialog = new ContentDialog
+            {
+                Title = UiStrings.ConnRepoPickerTitle,
+                Content = dialogContent,
+                PrimaryButtonText = UiStrings.ConnRepoPickerApply,
+                CloseButtonText = UiStrings.ConnCancel,
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = _settingsRoot.XamlRoot,
+            };
+            if (repos.Count == 0)
+            {
+                dialog.IsPrimaryButtonEnabled = false;
+            }
+            var picked = await dialog.ShowAsync();
+            if (picked == ContentDialogResult.Primary)
+            {
+                var selected = list.SelectedItems.Cast<string>().ToList();
+                var existingRepos = _runtime.Config.Widgets.Where(w => w.Type == GitHubWidgetDescriptors.ActionsRunsType && w.ConnectionId == connectionId)
+                    .Select(w => w.Config.GetValueOrDefault("repo", "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var added = 0;
+                foreach (var repo in selected)
+                {
+                    if (existingRepos.Contains(repo))
+                    {
+                        continue;
+                    }
+                    _runtime.Config.UpsertWidget(new WidgetConfig
+                    {
+                        Id = $"ci-{connectionId}-{repo.Replace('/', '-')}",
+                        Type = GitHubWidgetDescriptors.ActionsRunsType,
+                        ConnectionId = connectionId,
+                        Config = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["repo"] = repo,
+                            ["workflow"] = "ci.yml",
+                        },
+                    });
+                    added++;
+                }
+                Feedback(_connFeedback, $"✓ {UiStrings.ConnRepoPickerAdded(added)}", error: false);
+                SettingsApplied?.Invoke();
+            }
+        }
+        catch (Exception exception)
+        {
+            Feedback(_connFeedback, $"✗ {exception.Message}", error: true);
+        }
+        finally
+        {
+            _connGitHubReposButton!.IsEnabled = true;
+        }
     }
 
     private async Task SaveConnectionAsync()
@@ -304,6 +483,14 @@ internal sealed partial class SettingsWindow
         if (_connConsoleBox is { } console)
         {
             console.Visibility = type == "mimo" ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (_connGitHubLoginButton is { } login)
+        {
+            login.Visibility = type == "github" ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (_connGitHubReposButton is { } repos)
+        {
+            repos.Visibility = type == "github" ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
