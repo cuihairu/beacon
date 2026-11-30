@@ -7,10 +7,10 @@ using Microsoft.Web.WebView2.Core;
 
 namespace Beacon.App.Services;
 
-/// <summary>小米 MiMo 控制台 Cookie 录制窗（BEACON-OAUTH-001 §2）：独立 WebView2 用户数据目录
-/// （%LOCALAPPDATA%\Beacon\webview-mimo，不污染用户日常浏览器 profile），只导航
-/// platform.xiaomimimo.com；每次导航完成读 CookieManager，命中 api-platform_ph 即写 DPAPI
-/// 并自动关窗。10 分钟超时自动关。窗口标题明示只读 xiaomimimo.com 的 Cookie。</summary>
+/// <summary>小米 MiMo 控制台 Cookie 录制窗（BEACON-OAUTH-001 §2）：WinUI WebView2 默认用户数据目录
+/// （应用专属 &lt;exe&gt;.WebView2，不碰用户浏览器 profile），只导航 platform.xiaomimimo.com；每次导航
+/// 完成读 CookieManager，命中 api-platform_ph 即写 DPAPI 并自动关窗。10 分钟超时自动关。
+/// 窗口标题明示只读 xiaomimimo.com 的 Cookie。</summary>
 internal sealed class MiMoCookieCaptureWindow
 {
     private const string LoginUrl = "https://platform.xiaomimimo.com";
@@ -52,12 +52,9 @@ internal sealed class MiMoCookieCaptureWindow
         root.Children.Add(_web);
         _window.Content = root;
         _window.Closed += (_, _) => Cleanup();
-        var userDataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Beacon", "webview-mimo");
-        Directory.CreateDirectory(userDataFolder);
         try
         {
-            InitializeAsync(userDataFolder);
+            InitializeAsync();
         }
         catch (Exception exception)
         {
@@ -79,12 +76,14 @@ internal sealed class MiMoCookieCaptureWindow
         _window.Activate();
     }
 
-    private async void InitializeAsync(string userDataFolder)
+    private async void InitializeAsync()
     {
         try
         {
-            var environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder, new CoreWebView2EnvironmentOptions());
-            await _web!.EnsureCoreWebView2Async(environment);
+            // 用户数据目录走 WinUI 默认（应用专属 <exe>.WebView2 目录，本就不碰用户浏览器 profile）；
+            // CoreWebView2Environment.CreateAsync 在 WindowsAppSDK 1.6 投影里与独立 WebView2 包同名
+            // 类型冲突（CI 46436130877/46436831204 实证 2/3 参均「无重载」），无参路径零歧义。
+            await _web!.EnsureCoreWebView2Async();
             var core = _web.CoreWebView2;
             core.NavigationCompleted += async (_, args) =>
             {
