@@ -293,6 +293,65 @@ public static class UiStrings
         ["provider.empty.qwen"] = "No connection yet — enter a Bailian Token Plan key (created on the My subscriptions page at bailian.console.aliyun.com, sk-sp- prefix). The official quota REST endpoint is not open (the dedicated key only authorizes model calls), so the card shows the real model catalog; with a gateway/proxy usage endpoint, enter it under \"Usage endpoint\" below (GET + Bearer; a response containing percent/reset shows quota and reset date).",
         ["provider.empty.sensenova"] = "No connection yet — enter a SenseNova console session token (log in at platform.sensenova.cn, then F12 → Network → the Bearer part of any request's Authorization header; it is a session JWT, not an API key, and expires — the card tells you to re-take it). The credit pool endpoint is filled in by default. Multiple accounts = one connection per token.",
         ["provider.empty.default"] = "No connection yet — enter a LAN/internal endpoint (credentials optional); the status vocabulary / quota field mapping is configured in the widget wizard.",
+        // —— 设置页导航壳（I18N-SETTINGS-1 批 3：窗口标题/左栏计数头/搜索框/分组头/读屏名/模块名与副标题）——
+        ["settings.window.title"] = "Beacon Settings",
+        ["nav.header.all"] = "Settings · {0} modules",
+        ["nav.header.filtered"] = "Settings · {0}/{1} modules match \"{2}\"",
+        ["nav.header.fieldHits"] = " · {0} settings",
+        ["nav.search.placeholder"] = "Search settings (modules/fields), Enter to jump",
+        ["nav.search.name"] = "Search settings (modules/fields)",
+        ["nav.splitter.tooltip"] = "Drag to resize the left pane",
+        ["nav.splitter.name"] = "Left pane width splitter",
+        ["nav.icon.name"] = "{0} icon",
+        ["nav.toggle.name"] = "Enable {0}",
+        ["nav.group.sources"] = "Data sources",
+        ["nav.group.advanced"] = "Backup & diagnostics",
+        ["nav.module.general.name"] = "General",
+        ["nav.module.general.subtitle"] = "Hotkey · Startup · Language · Frequency",
+        ["nav.module.desktop.name"] = "Desktop display",
+        ["nav.module.desktop.subtitle"] = "Status bar · Windows & board",
+        ["nav.module.appearance.name"] = "Appearance",
+        ["nav.module.appearance.subtitle"] = "Theme · Colors · Level colors · Motion",
+        ["nav.module.components.name"] = "Component Center",
+        ["nav.module.components.subtitle"] = "All widgets by type · Show/hide",
+        ["nav.module.github.name"] = "GitHub",
+        ["nav.module.github.subtitle"] = "Pull Requests · Actions",
+        ["nav.module.jenkins.name"] = "Jenkins",
+        ["nav.module.jenkins.subtitle"] = "Build status · Open-source standard API",
+        ["nav.module.machine.name"] = "This PC",
+        ["nav.module.machine.subtitle"] = "Local resources · Network · Git · No credentials",
+        ["nav.module.herald.name"] = "Herald",
+        ["nav.module.herald.subtitle"] = "Event ledger · Feeds · Delivery failures",
+        ["nav.module.bigmodel.name"] = "Zhipu GLM",
+        ["nav.module.bigmodel.subtitle"] = "Coding Plan quota",
+        ["nav.module.ark.name"] = "Volcano Ark",
+        ["nav.module.ark.subtitle"] = "Coding Plan Pro quota",
+        ["nav.module.claude.name"] = "Claude Code",
+        ["nav.module.claude.subtitle"] = "Local usage · No credentials",
+        ["nav.module.kimi.name"] = "Kimi For Coding",
+        ["nav.module.kimi.subtitle"] = "Plan balance · 5h/week",
+        ["nav.module.moonshot.name"] = "Moonshot Platform",
+        ["nav.module.moonshot.subtitle"] = "Platform balance · Not shared with Kimi",
+        ["nav.module.deepseek.name"] = "DeepSeek",
+        ["nav.module.deepseek.subtitle"] = "Platform balance",
+        ["nav.module.mimo.name"] = "Xiaomi MiMo",
+        ["nav.module.mimo.subtitle"] = "Model catalog · Usage pending official API",
+        ["nav.module.codex.name"] = "OpenAI Codex",
+        ["nav.module.codex.subtitle"] = "Local session stats · No credentials",
+        ["nav.module.copilot.name"] = "GitHub Copilot",
+        ["nav.module.copilot.subtitle"] = "Plan quota · Premium requests",
+        ["nav.module.opencode.name"] = "OpenCode Go",
+        ["nav.module.opencode.subtitle"] = "Console Budgets · Monthly usage",
+        ["nav.module.qwen.name"] = "Alibaba Qwen",
+        ["nav.module.qwen.subtitle"] = "Bailian Token Plan · Quota/reset",
+        ["nav.module.sensenova.name"] = "SenseTime",
+        ["nav.module.sensenova.subtitle"] = "Token Plan credits · 5h/7d",
+        ["nav.module.http.name"] = "Custom HTTP",
+        ["nav.module.http.subtitle"] = "Any status endpoint · Dot-path mapping",
+        ["nav.module.actions.name"] = "Custom actions",
+        ["nav.module.actions.subtitle"] = "HTTP · Webhook · Local commands",
+        ["nav.module.advanced.name"] = "Advanced",
+        ["nav.module.advanced.subtitle"] = "Diagnostics · Import/export · Notification rules",
     };
 
     private static readonly Dictionary<string, string> Chinese = new()
@@ -574,6 +633,65 @@ public static class UiStrings
         ["provider.empty.qwen"] = "尚无连接——填百炼 Token Plan 专属 Key（bailian.console.aliyun.com 我的订阅页创建，sk-sp- 前缀）。官方额度查询 REST 口未开放（专属 Key 实测只授权模型调用），卡片默认显示模型目录真数据；有网关/代理用量口可在下方「用量端点」填入（GET + Bearer，响应含 percent/reset 即出额度+重置日）。",
         ["provider.empty.sensenova"] = "尚无连接——填商汤控制台会话令牌（platform.sensenova.cn 登录后 F12 → 网络任一请求的 Authorization 头 Bearer 后段，是会话 JWT 不是 API Key；有有效期，过期卡面会提示重取）。积分池额度接口自动带默认端点。多账号 = 建多条连接各填一个令牌。",
         ["provider.empty.default"] = "尚无连接——填局域网/内部接口地址（可空凭据）；状态词表/额度字段映射在组件向导里配。",
+        // —— 设置页导航壳（I18N-SETTINGS-1 批 3：窗口标题/左栏计数头/搜索框/分组头/读屏名/模块名与副标题）——
+        ["settings.window.title"] = "Beacon 设置",
+        ["nav.header.all"] = "配置中心 · {0} 个模块",
+        ["nav.header.filtered"] = "配置中心 · {0}/{1} 个模块匹配「{2}」",
+        ["nav.header.fieldHits"] = " · {0} 设置项",
+        ["nav.search.placeholder"] = "搜索设置（模块/字段），回车跳转",
+        ["nav.search.name"] = "搜索设置（模块/字段）",
+        ["nav.splitter.tooltip"] = "拖拽调整左栏宽度",
+        ["nav.splitter.name"] = "左栏宽度分隔条",
+        ["nav.icon.name"] = "{0} 图标",
+        ["nav.toggle.name"] = "{0} 启用",
+        ["nav.group.sources"] = "数据来源",
+        ["nav.group.advanced"] = "备份与诊断",
+        ["nav.module.general.name"] = "常规",
+        ["nav.module.general.subtitle"] = "热键 · 自启 · 语言 · 频率",
+        ["nav.module.desktop.name"] = "桌面显示",
+        ["nav.module.desktop.subtitle"] = "状态条 · 窗口与看板",
+        ["nav.module.appearance.name"] = "外观",
+        ["nav.module.appearance.subtitle"] = "主题 · 配色 · 级别色 · 动效",
+        ["nav.module.components.name"] = "组件中心",
+        ["nav.module.components.subtitle"] = "全部组件按类型分组 · 勾选显隐",
+        ["nav.module.github.name"] = "GitHub",
+        ["nav.module.github.subtitle"] = "Pull Requests · Actions",
+        ["nav.module.jenkins.name"] = "Jenkins",
+        ["nav.module.jenkins.subtitle"] = "构建状态 · 开源标准 API",
+        ["nav.module.machine.name"] = "本机",
+        ["nav.module.machine.subtitle"] = "本机资源 · 网络 · Git · 零凭据",
+        ["nav.module.herald.name"] = "Herald",
+        ["nav.module.herald.subtitle"] = "事件台账 · 订阅源 · 投递失败",
+        ["nav.module.bigmodel.name"] = "智谱 GLM",
+        ["nav.module.bigmodel.subtitle"] = "Coding Plan 额度",
+        ["nav.module.ark.name"] = "火山方舟",
+        ["nav.module.ark.subtitle"] = "Coding Plan Pro 额度",
+        ["nav.module.claude.name"] = "Claude Code",
+        ["nav.module.claude.subtitle"] = "本机用量 · 零凭据",
+        ["nav.module.kimi.name"] = "Kimi For Coding",
+        ["nav.module.kimi.subtitle"] = "套餐余量 · 5h/周",
+        ["nav.module.moonshot.name"] = "Moonshot 开放平台",
+        ["nav.module.moonshot.subtitle"] = "开放平台余额 · 与 Kimi 不通用",
+        ["nav.module.deepseek.name"] = "DeepSeek",
+        ["nav.module.deepseek.subtitle"] = "开放平台余额",
+        ["nav.module.mimo.name"] = "小米 MiMo",
+        ["nav.module.mimo.subtitle"] = "模型目录 · 用量待官方开放",
+        ["nav.module.codex.name"] = "OpenAI Codex",
+        ["nav.module.codex.subtitle"] = "本机会话统计 · 零凭据",
+        ["nav.module.copilot.name"] = "GitHub Copilot",
+        ["nav.module.copilot.subtitle"] = "套餐配额 · 高级请求",
+        ["nav.module.opencode.name"] = "OpenCode Go",
+        ["nav.module.opencode.subtitle"] = "Console Budgets · 月度用量",
+        ["nav.module.qwen.name"] = "阿里千问",
+        ["nav.module.qwen.subtitle"] = "百炼 Token Plan · 额度/重置",
+        ["nav.module.sensenova.name"] = "商汤",
+        ["nav.module.sensenova.subtitle"] = "Token Plan 积分池 · 5h/7d",
+        ["nav.module.http.name"] = "自定义 HTTP",
+        ["nav.module.http.subtitle"] = "任意状态接口 · 点路径映射",
+        ["nav.module.actions.name"] = "自定义动作",
+        ["nav.module.actions.subtitle"] = "HTTP · Webhook · 本机命令",
+        ["nav.module.advanced.name"] = "高级",
+        ["nav.module.advanced.subtitle"] = "诊断 · 导入导出 · 通知规则",
     };
 
     private static IReadOnlyDictionary<string, string> _current = English;
@@ -831,5 +949,25 @@ public static class UiStrings
     /// <summary>空态句（provider.empty.{type}）；未登记类型退 default 句（不露键名）。</summary>
     public static string ProviderEmptyHintText(string type)
         => Get($"provider.empty.{type}") is { } text && !text.StartsWith("provider.empty.", StringComparison.Ordinal) ? text : Get("provider.empty.default");
+
+    // —— 设置页导航壳（I18N-SETTINGS-1 批 3：窗口标题/左栏计数头/搜索框/分组头/读屏名/模块名与副标题）——
+    public static string SettingsWindowTitle => Get("settings.window.title");
+    public static string NavHeaderAll(int count) => Format("nav.header.all", count);
+    public static string NavHeaderFiltered(int hits, int total, string query) => Format("nav.header.filtered", hits, total, query);
+    public static string NavHeaderFieldHits(int count) => Format("nav.header.fieldHits", count);
+    public static string NavSearchPlaceholder => Get("nav.search.placeholder");
+    public static string NavSearchName => Get("nav.search.name");
+    public static string NavSplitterTooltip => Get("nav.splitter.tooltip");
+    public static string NavSplitterName => Get("nav.splitter.name");
+    public static string NavIconName(string module) => Format("nav.icon.name", module);
+    public static string NavToggleName(string module) => Format("nav.toggle.name", module);
+    public static string NavGroupSources => Get("nav.group.sources");
+    public static string NavGroupAdvanced => Get("nav.group.advanced");
+    /// <summary>左栏模块名（nav.module.{key}.name）；未登记键退键名本身（不露键名）。</summary>
+    public static string NavModuleName(string key)
+        => Get($"nav.module.{key}.name") is { } text && !text.StartsWith("nav.module.", StringComparison.Ordinal) ? text : key;
+    /// <summary>左栏模块副标题（nav.module.{key}.subtitle）；未登记键退空串。</summary>
+    public static string NavModuleSubtitle(string key)
+        => Get($"nav.module.{key}.subtitle") is { } text && !text.StartsWith("nav.module.", StringComparison.Ordinal) ? text : "";
     private static string Format(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, Get(key), args);
 }

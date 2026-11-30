@@ -29,8 +29,13 @@ namespace Beacon.App.Windows;
 /// </summary>
 internal sealed partial class SettingsWindow : Window
 {
-    /// <summary>配置中心模块行（PowerToys 形态）：Provider 模块 ConnectionType 非空 → 带启用开关。</summary>
-    private sealed record ModuleDef(string Key, string DisplayName, string Subtitle, string Glyph, string? ConnectionType);
+    /// <summary>配置中心模块行（PowerToys 形态）：Provider 模块 ConnectionType 非空 → 带启用开关。
+    /// 显示名/副标题按当前语言取词（I18N-SETTINGS-1 批 3：nav.module.{key}.name/subtitle），语言切换时左栏整体重建。</summary>
+    private sealed record ModuleDef(string Key, string Glyph, string? ConnectionType)
+    {
+        public string DisplayName => UiStrings.NavModuleName(Key);
+        public string Subtitle => UiStrings.NavModuleSubtitle(Key);
+    }
 
     private readonly BeaconRuntime _runtime;
     private readonly MotionEngine _motion;
@@ -142,7 +147,7 @@ internal sealed partial class SettingsWindow : Window
     {
         _runtime = runtime;
         _motion = new MotionEngine(runtime.Config); // 预览与运行时同引擎：设置改档即刻反映到预览
-        Title = "Beacon 设置";
+        Title = UiStrings.SettingsWindowTitle;
         Content = BuildRoot();
         // 两栏目录形态需要比默认更宽：WinUI Window 没有 Width/Height，走 AppWindow（物理像素 × DPI）。
         // 2026-10-10 用户令「窗口本身可调整大小并记住尺寸」：config 记忆上次的窗口 DIP 尺寸，
@@ -166,7 +171,25 @@ internal sealed partial class SettingsWindow : Window
         // created per open, so the subscription must die with it (Closed unsubscribes).
         ThemeColors.ApplyRootTheme((FrameworkElement)Content, _runtime.Config.App.Theme);
         ThemeRuntime.Changed += OnThemeChanged;
-        Closed += (_, _) => ThemeRuntime.Changed -= OnThemeChanged;
+        UiStrings.LanguageChanged += OnLanguageChanged; // I18N-SETTINGS-1 批 3：语言切换即时重画导航壳（同 OnThemeChanged 口径，随窗关闭退订）
+        Closed += (_, _) =>
+        {
+            ThemeRuntime.Changed -= OnThemeChanged;
+            UiStrings.LanguageChanged -= OnLanguageChanged;
+        };
+    }
+
+    /// <summary>I18N-SETTINGS-1 批 3：语言切换即时重画——窗口标题 + 左栏行（模块名/副标题/分组头/计数头/读屏名
+    /// 全经 UiStrings 取词）+ 右栏当前页（复用 OnThemeChanged 的根背板刷 + 当前页重建）。延一拍派发：切语言的
+    /// SelectionChanged 仍在栈上时同步重建会拆掉发事件的 ComboBox 本身（旧实例弹层收合/模式查询撞上已离树 peer）。</summary>
+    private void OnLanguageChanged()
+    {
+        DispatcherQueue.TryEnqueue(() => DispatcherQueueGuard.RunGuarded(() =>
+        {
+            Title = UiStrings.SettingsWindowTitle;
+            RebuildModuleRows();
+            OnThemeChanged();
+        }));
     }
 
     /// <summary>BEACON-THEME-001: live theme flip repaint — SelectModule rebuilds the right pane
@@ -186,29 +209,30 @@ internal sealed partial class SettingsWindow : Window
     {
         _modules =
         [
-            new ModuleDef("general", "常规", "热键 · 自启 · 语言 · 频率", "\ue713", null),
-            new ModuleDef("desktop", "桌面显示", "状态条 · 窗口与看板", "\ue7f4", null), // TVMonitor 字形（SET-UX-02/03 桌面显示统一入口）
-            new ModuleDef("appearance", "外观", "主题 · 配色 · 级别色 · 动效", "\ue790", null),
-            new ModuleDef("components", "组件中心", "全部组件按类型分组 · 勾选显隐", "\ue71d", null),
-            new ModuleDef("github", "GitHub", "Pull Requests · Actions", "\ue943", "github"),
-            new ModuleDef("jenkins", "Jenkins", "构建状态 · 开源标准 API", "\ue9d5", "jenkins"),
-            new ModuleDef("machine", "本机", "本机资源 · 网络 · Git · 零凭据", "\ue772", "machine"),
-            new ModuleDef("herald", "Herald", "事件台账 · 订阅源 · 投递失败", "\ue7be", "herald"),
-            new ModuleDef("bigmodel", "智谱 GLM", "Coding Plan 额度", "\ue945", "bigmodel"),
-            new ModuleDef("ark", "火山方舟", "Coding Plan Pro 额度", "\uE7C3", "ark"),
-            new ModuleDef("claude", "Claude Code", "本机用量 · 零凭据", "\ue8bd", "claude"),
-            new ModuleDef("kimi", "Kimi For Coding", "套餐余量 · 5h/周", "\ue823", "kimi"),
-            new ModuleDef("moonshot", "Moonshot 开放平台", "开放平台余额 · 与 Kimi 不通用", "\ue8c7", "moonshot"),
-            new ModuleDef("deepseek", "DeepSeek", "开放平台余额", "\ue7bf", "deepseek"),
-            new ModuleDef("mimo", "小米 MiMo", "模型目录 · 用量待官方开放", "\uE7F8", "mimo"),
-            new ModuleDef("codex", "OpenAI Codex", "本机会话统计 · 零凭据", "\uE99A", "codex"),
-            new ModuleDef("copilot", "GitHub Copilot", "套餐配额 · 高级请求", "\uE99B", "copilot"),
-            new ModuleDef("opencode", "OpenCode Go", "Console Budgets · 月度用量", "\uEA8F", "opencode"),
-            new ModuleDef("qwen", "阿里千问", "百炼 Token Plan · 额度/重置", "\uE753", "qwen"),
-            new ModuleDef("sensenova", "商汤", "Token Plan 积分池 · 5h/7d", "\uE706", "sensenova"),
-            new ModuleDef("http", "自定义 HTTP", "任意状态接口 · 点路径映射", "\ue774", "http"),
-            new ModuleDef("actions", "自定义动作", "HTTP · Webhook · 本机命令", "\ue945", null), // UI/UX 审计：原与诊断/导入导出/通知规则堆一页，动作编辑器占首屏把后半压到视口外
-            new ModuleDef("advanced", "高级", "诊断 · 导入导出 · 通知规则", "\ue90f", null),
+            // 显示名/副标题走 UiStrings nav.module.{key}.*（I18N-SETTINGS-1 批 3），此处只留键/字形/连接类型
+            new ModuleDef("general", "\ue713", null),
+            new ModuleDef("desktop", "\ue7f4", null), // TVMonitor 字形（SET-UX-02/03 桌面显示统一入口）
+            new ModuleDef("appearance", "\ue790", null),
+            new ModuleDef("components", "\ue71d", null),
+            new ModuleDef("github", "\ue943", "github"),
+            new ModuleDef("jenkins", "\ue9d5", "jenkins"),
+            new ModuleDef("machine", "\ue772", "machine"),
+            new ModuleDef("herald", "\ue7be", "herald"),
+            new ModuleDef("bigmodel", "\ue945", "bigmodel"),
+            new ModuleDef("ark", "\uE7C3", "ark"),
+            new ModuleDef("claude", "\ue8bd", "claude"),
+            new ModuleDef("kimi", "\ue823", "kimi"),
+            new ModuleDef("moonshot", "\ue8c7", "moonshot"),
+            new ModuleDef("deepseek", "\ue7bf", "deepseek"),
+            new ModuleDef("mimo", "\uE7F8", "mimo"),
+            new ModuleDef("codex", "\uE99A", "codex"),
+            new ModuleDef("copilot", "\uE99B", "copilot"),
+            new ModuleDef("opencode", "\uEA8F", "opencode"),
+            new ModuleDef("qwen", "\uE753", "qwen"),
+            new ModuleDef("sensenova", "\uE706", "sensenova"),
+            new ModuleDef("http", "\ue774", "http"),
+            new ModuleDef("actions", "\ue945", null), // UI/UX 审计：原与诊断/导入导出/通知规则堆一页，动作编辑器占首屏把后半压到视口外
+            new ModuleDef("advanced", "\ue90f", null),
         ];
 
         // 2026-10-10 修：模块列表包 ScrollViewer（16 项在 640 高窗口必溢出，此前直接被裁掉看不见）
@@ -227,13 +251,13 @@ internal sealed partial class SettingsWindow : Window
         // 过滤改行 Visibility（不重建），计数标题同步「N/M」；左栏纵向堆叠 = 搜索框(自适高) + 列表(撑满)
         _searchBox = new TextBox
         {
-            PlaceholderText = "搜索设置（模块/字段），回车跳转",
+            PlaceholderText = UiStrings.NavSearchPlaceholder,
             FontSize = DesignTokens.FontBody,
             Margin = new Thickness(0, 0, 0, 8),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_searchBox, "settings-search");
         // 可访问性（Phase 5 行 5）：占位文本输入后消失且不作 Name，屏幕阅读器只念「编辑」——补显式 Name
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_searchBox, "搜索设置（模块/字段）");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_searchBox, UiStrings.NavSearchName);
         _searchBox.TextChanged += (_, _) => ApplyModuleFilter();
         _searchBox.KeyDown += (sender, e) =>
         {

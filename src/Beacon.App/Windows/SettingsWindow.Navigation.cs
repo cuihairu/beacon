@@ -55,50 +55,52 @@ internal sealed partial class SettingsWindow
     private sealed record SettingSearchEntry(string ModuleKey, string AnchorId, string[] Keywords);
 
     /// <summary>SET-UX-08 搜索索引：覆盖实际设置词与旧名（悬浮形态/悬浮框/检查频率/检测间隔…）。
-    /// 匹配双向 Contains（词命中关键字或关键字命中词，忽略大小写）；回车按首个命中进页并聚焦控件。</summary>
+    /// 匹配双向 Contains（词命中关键字或关键字命中词，忽略大小写）；回车按首个命中进页并聚焦控件。
+    /// I18N-SETTINGS-1 批 3：每条补英文关键字（索引语言无关，中文界面输英文/英文界面输中文都能命中；
+    /// 顺序即优先级——同词多命中取首条，通用词不重复登记）。</summary>
     private static readonly SettingSearchEntry[] SearchEntries =
     [
-        new("general", "poll-interval-box", ["检查频率", "刷新频率", "默认刷新间隔", "刷新间隔", "检测间隔", "轮询间隔"]),
-        new("general", "hotkey-box", ["热键", "快捷键", "全局热键"]),
-        new("general", "startup-toggle", ["开机自启", "自启动", "开机启动"]),
+        new("general", "poll-interval-box", ["检查频率", "刷新频率", "默认刷新间隔", "刷新间隔", "检测间隔", "轮询间隔", "poll interval", "refresh interval", "frequency"]),
+        new("general", "hotkey-box", ["热键", "快捷键", "全局热键", "hotkey", "shortcut"]),
+        new("general", "startup-toggle", ["开机自启", "自启动", "开机启动", "startup", "autostart"]),
         // BEACON-THEME-002：主题入口迁「外观」页（theme-box 锚随卡片容器迁移）；
         // 卡片与色卡直接可搜（卡片 AutomationId theme-card-*）。
-        new("appearance", "theme-box", ["主题", "深色", "浅色"]),
-        new("appearance", "theme-card-dark", ["深色模式", "暗色"]),
-        new("appearance", "theme-card-light", ["浅色模式", "亮色"]),
-        new("general", "language-box", ["语言", "翻译"]),
-        new("desktop", "desktop-layout-box", ["桌面组件布局", "组件布局", "悬浮形态", "集中面板", "独立显示"]),
-        new("desktop", "numeric-floating-toggle", ["数值和额度", "悬浮框", "数值悬浮框", "在桌面显示数值"]),
-        new("desktop", "board-toggle", ["允许打开看板", "看板入口", "看板"]),
-        new("desktop", "desktop-opacity-slider", ["透明度", "不透明度"]),
-        new("desktop", "edge-collapse-toggle", ["贴边收起", "贴边", "收起"]),
-        new("desktop", "status-bar-island", ["悬浮岛", "状态条", "顶部悬浮岛"]),
-        new("desktop", "status-bar-capsule", ["胶囊", "右下角胶囊"]),
-        new("appearance", "appearance-motion-mode-box", ["动效", "动画"]),
-        new("appearance", "appearance-motion-intensity", ["动效强度", "动画强度"]),
-        new("appearance", "appearance-color-info", ["级别色", "状态颜色", "颜色覆盖"]),
-        new("appearance", "appearance-density-box", ["密度"]),
-        new("appearance", "appearance-progress-style-box", ["额度显示方式", "进度条", "圆池", "注水桶", "水桶"]),
-        new("components", "", ["组件中心", "显隐", "上岛", "传统渲染", "组件树"]),
-        new("actions", "", ["自定义动作", "动作", "打包", "webhook"]),
-        new("advanced", "", ["导入", "导出", "备份", "诊断", "日志", "通知规则"]),
-        new("github", "conn-save-button", ["GitHub", "仓库", "拉取请求"]),
-        new("jenkins", "conn-save-button", ["Jenkins"]),
-        new("machine", "conn-save-button", ["本机", "CPU", "内存", "Git"]),
-        new("herald", "conn-save-button", ["Herald", "事件台账"]),
-        new("bigmodel", "conn-save-button", ["智谱", "GLM", "额度"]),
-        new("ark", "conn-save-button", ["火山方舟", "火山", "方舟"]),
+        new("appearance", "theme-box", ["主题", "深色", "浅色", "theme", "dark", "light"]),
+        new("appearance", "theme-card-dark", ["深色模式", "暗色", "dark mode"]),
+        new("appearance", "theme-card-light", ["浅色模式", "亮色", "light mode"]),
+        new("general", "language-box", ["语言", "翻译", "language", "english"]),
+        new("desktop", "desktop-layout-box", ["桌面组件布局", "组件布局", "悬浮形态", "集中面板", "独立显示", "layout", "floating", "panel"]),
+        new("desktop", "numeric-floating-toggle", ["数值和额度", "悬浮框", "数值悬浮框", "在桌面显示数值", "numeric"]),
+        new("desktop", "board-toggle", ["允许打开看板", "看板入口", "看板", "board"]),
+        new("desktop", "desktop-opacity-slider", ["透明度", "不透明度", "opacity"]),
+        new("desktop", "edge-collapse-toggle", ["贴边收起", "贴边", "收起", "edge collapse"]),
+        new("desktop", "status-bar-island", ["悬浮岛", "状态条", "顶部悬浮岛", "island", "status bar"]),
+        new("desktop", "status-bar-capsule", ["胶囊", "右下角胶囊", "capsule"]),
+        new("appearance", "appearance-motion-mode-box", ["动效", "动画", "motion", "animation"]),
+        new("appearance", "appearance-motion-intensity", ["动效强度", "动画强度", "motion intensity"]),
+        new("appearance", "appearance-color-info", ["级别色", "状态颜色", "颜色覆盖", "level colors", "color override"]),
+        new("appearance", "appearance-density-box", ["密度", "density"]),
+        new("appearance", "appearance-progress-style-box", ["额度显示方式", "进度条", "圆池", "注水桶", "水桶", "progress style", "progress bar"]),
+        new("components", "", ["组件中心", "显隐", "上岛", "传统渲染", "组件树", "components"]),
+        new("actions", "", ["自定义动作", "动作", "打包", "webhook", "actions"]),
+        new("advanced", "", ["导入", "导出", "备份", "诊断", "日志", "通知规则", "import", "export", "backup", "diagnostics", "notification rules"]),
+        new("github", "conn-save-button", ["GitHub", "仓库", "拉取请求", "repos", "pull request"]),
+        new("jenkins", "conn-save-button", ["Jenkins", "build status"]),
+        new("machine", "conn-save-button", ["本机", "CPU", "内存", "Git", "memory", "network"]),
+        new("herald", "conn-save-button", ["Herald", "事件台账", "event ledger"]),
+        new("bigmodel", "conn-save-button", ["智谱", "GLM", "额度", "quota"]),
+        new("ark", "conn-save-button", ["火山方舟", "火山", "方舟", "Ark"]),
         new("claude", "conn-save-button", ["Claude"]),
         new("kimi", "conn-save-button", ["Kimi"]),
         new("moonshot", "conn-save-button", ["Moonshot"]),
         new("deepseek", "conn-save-button", ["DeepSeek"]),
-        new("mimo", "conn-save-button", ["小米", "MiMo"]),
+        new("mimo", "conn-save-button", ["小米", "MiMo", "Xiaomi"]),
         new("codex", "conn-save-button", ["Codex", "OpenAI"]),
         new("copilot", "conn-save-button", ["Copilot"]),
         new("opencode", "conn-save-button", ["OpenCode"]),
-        new("qwen", "conn-save-button", ["千问", "百炼", "通义"]),
-        new("sensenova", "conn-save-button", ["商汤", "SenseNova"]),
-        new("http", "conn-save-button", ["HTTP", "自定义接口", "状态接口"]),
+        new("qwen", "conn-save-button", ["千问", "百炼", "通义", "Qwen"]),
+        new("sensenova", "conn-save-button", ["商汤", "SenseNova", "SenseTime"]),
+        new("http", "conn-save-button", ["HTTP", "自定义接口", "状态接口", "custom endpoint"]),
     ];
 
     /// <summary>左栏分组（SET-UX-08）：Provider 模块归「数据来源」，动作/高级归「备份与诊断」；
@@ -127,7 +129,7 @@ internal sealed partial class SettingsWindow
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), // 扩大命中区
             Child = grip,
         };
-        ToolTipService.SetToolTip(splitter, "拖拽调整左栏宽度"); // 附加属性不能进对象初始化器（C# 语法）
+        ToolTipService.SetToolTip(splitter, UiStrings.NavSplitterTooltip); // 附加属性不能进对象初始化器（C# 语法）
         // 用户令：悬停变品牌色（#60A5FA 蓝），3px 抓握点一眼可辨
         splitter.PointerEntered += (_, _) => grip.Fill = new SolidColorBrush(SeverityPalette.Rgb(255, 96, 165, 250));
         splitter.PointerExited += (_, _) => grip.Fill = new SolidColorBrush(ThemeColors.TextSecondary());
@@ -156,7 +158,7 @@ internal sealed partial class SettingsWindow
         };
         // UIA 取证入口：Border 非 Control 无自带 peer，只设 AutomationId 不进 UIA 树（CI 38043812483 实证
         // 「未找到 settings-left-splitter」）——Name 强制创建 FrameworkElementAutomationPeer
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(splitter, "左栏宽度分隔条");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(splitter, UiStrings.NavSplitterName);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(splitter, "settings-left-splitter");
         return splitter;
     }
@@ -195,7 +197,8 @@ internal sealed partial class SettingsWindow
 
     /// <summary>设置搜索（用户令兜底③ + SET-UX-08）：词命中模块 DisplayName/Subtitle/Key 任一即留行，
     /// 其余收起；字段索引（SearchEntries）另算命中数供回车跳控件；分组头在成员全被滤掉时隐藏；
-    /// 标题计数「N/M 个模块 · K 设置项」，首个命中记 _firstFilterHit/_firstFieldHit；空词全显复位。</summary>
+    /// 标题计数「N/M 个模块 · K 设置项」（I18N-SETTINGS-1 批 3：三模板走 UiStrings nav.header.*），
+    /// 首个命中记 _firstFilterHit/_firstFieldHit；空词全显复位。</summary>
     private void ApplyModuleFilter()
     {
         var query = _searchBox.Text.Trim();
@@ -239,9 +242,9 @@ internal sealed partial class SettingsWindow
             header.Visibility = query.Length == 0 || anyVisible ? Visibility.Visible : Visibility.Collapsed;
         }
         _moduleHeader.Text = query.Length == 0
-            ? $"配置中心 · {_modules.Count} 个模块"
-            : $"配置中心 · {hits}/{_modules.Count} 个模块匹配「{query}」"
-              + (fieldHits > 0 ? $" · {fieldHits} 设置项" : "");
+            ? UiStrings.NavHeaderAll(_modules.Count)
+            : UiStrings.NavHeaderFiltered(hits, _modules.Count, query)
+              + (fieldHits > 0 ? UiStrings.NavHeaderFieldHits(fieldHits) : "");
     }
 
     /// <summary>SET-UX-08 搜索跳转：切到命中模块页，再按锚聚焦控件。空锚只切页。</summary>
@@ -409,7 +412,7 @@ internal sealed partial class SettingsWindow
         _leftPanel.Children.Add(_moduleHeader = new TextBlock
         {
             // 2026-10-10 修：可见计数——用户要求列表条数一眼可见，不靠滚动到底确认
-            Text = $"配置中心 · {_modules.Count} 个模块",
+            Text = UiStrings.NavHeaderAll(_modules.Count),
             FontSize = DesignTokens.FontBody,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
@@ -428,7 +431,7 @@ internal sealed partial class SettingsWindow
             icon.VerticalAlignment = VerticalAlignment.Center; // 列宽 Auto，纵轴不拉伸（色块高度不变）
             // UIA 取证/CI 入口（BEACON-FIX-1126 病灶 C 间距断言）：Border 只设 AutomationId 不进 UIA 树，
             // SetName 强制造 peer（38138106644 教训同口径）——间距门按 icon 右缘→文字左缘直读
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(icon, $"{module.DisplayName} 图标");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(icon, UiStrings.NavIconName(module.DisplayName));
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(icon, $"module-icon-{module.Key}");
             Grid.SetColumn(icon, 0);
             content.Children.Add(icon);
@@ -475,7 +478,7 @@ internal sealed partial class SettingsWindow
                 };
                 _moduleToggles[type] = toggle;
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(toggle, $"module-toggle-{module.Key}"); // UIA 取证/CI 入口（SET-UX-ROW-1 开关列对齐断言锚）
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, $"{module.DisplayName} 启用"); // SET-UX-11 读屏名：On/OffContent 均为空时 Name 是读屏唯一播报源（ux11 取证 17 个匿名开关）
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, UiStrings.NavToggleName(module.DisplayName)); // SET-UX-11 读屏名：On/OffContent 均为空时 Name 是读屏唯一播报源（ux11 取证 17 个匿名开关）
                 Grid.SetColumn(toggle, 2); // 开关列 Auto 右贴：行右缘锚点统一
                 content.Children.Add(toggle);
             }
@@ -487,7 +490,7 @@ internal sealed partial class SettingsWindow
                 {
                     header = new TextBlock
                     {
-                        Text = group == "sources" ? "数据来源" : "备份与诊断",
+                        Text = group == "sources" ? UiStrings.NavGroupSources : UiStrings.NavGroupAdvanced,
                         FontSize = DesignTokens.FontFootnote,
                         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                         Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
