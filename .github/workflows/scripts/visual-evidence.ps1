@@ -7578,12 +7578,16 @@ try
     $wCli5d = $cliRgn5d.Right - $cliRgn5d.Left
     $hCli5d = $cliRgn5d.Bottom - $cliRgn5d.Top
     $rgnKind5d = [WinEnum]::WindowRgnKind($islandH5d)
-    # v6 门侧落定等待（46154272071 七连红定谳）：app 侧健康拍 150ms 级 bbox 复查+重建，但最后一轮
-    # 收敛与门读存在竞速——七连红门读全落在「重建→系统回写→下次健康拍」的空窗（trace 实证 27.629
-    # region ok offset=3,3 后门读仍 Left=14）。轮询 bbox 至 Left=offX 或 4s 超时（500ms×8；正常首拍
-    # 即中，app 侧恢复 ≤150ms 远早于超时），超时带末值走下方断言 throw。等待前取 rgnKind 同理兜底。
+    # v6 门侧落定等待（46154272071 七连红）：app 侧健康拍 150ms 级复查+重建，末轮收敛与门读存在
+    # 竞速。轮询 bbox 至顶缘贴顶（Top=offX 的纵向：贴顶铁律）或 4s 超时（500ms×8；v12 后首拍即中，
+    # 正常零轮询），超时带末值走下方断言 throw。等待前取 rgnKind 同理兜底。
+    # v12（2026-12-01，nightly 46432956967 v11 + 46208427755 v10 trace 定谳）：旧循环等 Left=offX
+    # 永不命中——喇叭肩顶缘 (0,0)→(w,0) 楔尖零面积，GDI 多边形光栅按像素中心（y+0.5）采样，首扫描
+    # 行起点=肩上弧在 y=0.5 处的 x≈10.3→11，包围盒 Left 恒=offX+11（206 窗/339 窗左右内缩同为
+    # 11/10，与塌缩前 offset 8,31 或 14,3 无关）。此前十三红的「系统异步裁剪/首设独占/P1∩建窗帧」
+    # 全是把这个几何真值误读成裁剪：v10 trace 实证 polygon 写后 3ms 读回即 (14,3)-(332,35)。
     $rgnBoxPoll5d = [WinEnum]::WindowRgnBox($islandH5d)
-    for ($poll5d = 0; $poll5d -lt 8 -and $rgnBoxPoll5d.Left -ne $offX5d; $poll5d++)
+    for ($poll5d = 0; $poll5d -lt 8 -and $rgnBoxPoll5d.Top -ne $offY5d; $poll5d++)
     {
         Start-Sleep -Milliseconds 500
         $rgnBoxPoll5d = [WinEnum]::WindowRgnBox($islandH5d)
@@ -7591,7 +7595,7 @@ try
     }
     if ($poll5d -gt 0)
     {
-        Write-Host ("AH5d-B region settle wait: {0} polls, final box L={1} T={2} B={3} (offset {4},{5})" -f $poll5d, $rgnBoxPoll5d.Left, $rgnBoxPoll5d.Top, $rgnBoxPoll5d.Bottom, $offX5d, $offY5d)
+        Write-Host ("AH5d-B region settle wait: {0} polls, final box L={1} T={2} R={3} B={4} (offset {5},{6})" -f $poll5d, $rgnBoxPoll5d.Left, $rgnBoxPoll5d.Top, $rgnBoxPoll5d.Right, $rgnBoxPoll5d.Bottom, $offX5d, $offY5d)
     }
     # island-trace 同步入档（46115015469 观测缺口：AH5d-B throw 路径此前不落 trace——
     # region 重建史与塌缩落定时序只有 trace 能裁；绿跑也留档供塌缩时序定标）
@@ -7601,28 +7605,24 @@ try
         Copy-Item $trace5d (Join-Path $evidence "AH5d-island-trace.txt") -Force
         Get-Content $trace5d -Tail 30 | ForEach-Object { Write-Host "trace: $_" }
     }
-    # v9 指纹接受分支（ISLAND-DWM-1128 十连红定谳实验）：app 侧指纹探针以已知微矩形直写直读
-    # 证回读层被建窗期旧帧∩裁剪（46188412338 实证 26 连 region ok offset=3,3 而读回冻结
-    # (14,3)-(332,35)=P2∩建窗帧）时，GetWindowRgn 盒不可作存储面判据——接受条件=指纹证据在案
-    # +盒⊆客户区跨度+Top/Bottom 不破（下方断言分支），形状真值由十探针（采样点在裁剪帧两侧
-    # 分布与全宽帧等价）+AH5d③ 像素曲线门把守视觉位置。无指纹证据的内缩盒照红（真实内缩回归
-    # 不洗白：指纹判 honest 时无此分支、throw 照走）。
-    $fpClipped5d = $false
-    $sticky5d = Join-Path $env:APPDATA "Beacon\logs\island-trace-sticky.txt"
+    # v12 存储==写入对照（2026-12-01，nightly 46432956967 v11 + 46208427755 v10 trace 定谳）：app 侧
+    # region ok 行带 rgnbox=（源多边形 CreatePolygonRgn 后立即 GetRgnBox 的光栅真值）。门读
+    # GetWindowRgn 盒与之逐值相等 = 存储 region 从未被系统改写（十三红期间一直相等，旧判据却拿
+    # Left 比 offX）。rgnbox 取 trace 末条 region ok（最后一次写入）；旧版 app 无此字段则跳过对照
+    # （不影响下方几何断言）。sticky 旁路文件 v12 已停写，在档只归档。
+    $rgnBoxApplied5d = $null
     if (Test-Path $trace5d)
     {
-        $fpClipped5d = @(Select-String -LiteralPath $trace5d -Pattern 'region readback fingerprint: clipped' -SimpleMatch).Count -gt 0
+        $okLine5d = Get-Content $trace5d -Encoding UTF8 | Where-Object { $_ -match ' region ok .* rgnbox=(\d+),(\d+)-(\d+),(\d+)' } | Select-Object -Last 1
+        if ($okLine5d -and $okLine5d -match ' rgnbox=(\d+),(\d+)-(\d+),(\d+)')
+        {
+            $rgnBoxApplied5d = @{ Left = [int]$Matches[1]; Top = [int]$Matches[2]; Right = [int]$Matches[3]; Bottom = [int]$Matches[4] }
+        }
     }
-    # v10：判语以 sticky 旁路文件为准（主 trace 64KB 轮转会滚掉循环早期判语，46198811374 实证
-    # 门侧空判）——sticky 在档则归档进证据+日志直出判语全文，任何指纹判语都留档可裁。
+    $sticky5d = Join-Path $env:APPDATA "Beacon\logs\island-trace-sticky.txt"
     if (Test-Path $sticky5d)
     {
         Copy-Item $sticky5d (Join-Path $evidence "AH5d-island-trace-sticky.txt") -Force
-        Get-Content $sticky5d -Encoding UTF8 | ForEach-Object { Write-Host "sticky: $_" }
-        if (@(Select-String -LiteralPath $sticky5d -Pattern 'region readback fingerprint: clipped' -SimpleMatch).Count -gt 0)
-        {
-            $fpClipped5d = $true
-        }
     }
     if ($rgnKind5d -le 1)
     {
@@ -7630,22 +7630,28 @@ try
     }
     $rgnBox5d = $rgnBoxPoll5d
     # GDI 包围盒约定：Left/Top 含（region 最左/最上像素）、Right/Bottom 排（最右/最下像素 +1）。
-    # 中心线口径：顶缘起点 (0,0) 全宽贴屏 → 最左列=0（Left=offX）、底角弧终点 y=h → 多边形内部
-    # 最低扫描行 h-1 → Bottom=offY+h（扫描行 h-1 +1）。
+    # 光栅真值口径：顶缘 (0,0)→(w,0) 贴屏 → 首扫描行 y=0 在 region 内（Top=offY 贴顶铁律），但该行
+    # 起点=肩上弧在 y+0.5 的 x≈11（楔尖零面积），左右内缩各 ≈11/10；底角弧终点 y=h → 最低扫描行
+    # h-1 → Bottom=offY+h。内缩上界 shoulder-4=12：首行缺失时 Left 落到第二行起点 ≥13、肩退化为
+    # 方角时内缩 0、缺肩时 16、stale 偏移 region 内缩 ≥shoulder——都在界外照红。
     if ($rgnBox5d.Top -ne $offY5d)
     {
         throw "断言失败（AH5d-B）：region 包围盒 Top=$($rgnBox5d.Top)（期望 $offY5d）——顶缘离开屏幕顶（贴顶铁律破）"
     }
-    $honestBox5d = ($rgnBox5d.Left -eq $offX5d) -and ($rgnBox5d.Bottom -le ($offY5d + $hCli5d))
-    $clipBox5d = $fpClipped5d -and ($rgnBox5d.Left -ge $offX5d) -and ($rgnBox5d.Right -le ($offX5d + $wCli5d + 1))
-    if (-not $honestBox5d -and -not $clipBox5d)
+    $insetL5d = $rgnBox5d.Left - $offX5d
+    $insetR5d = ($offX5d + $wCli5d) - $rgnBox5d.Right
+    $insetMax5d = [int][Math]::Ceiling(16 * $scale5d) - 4
+    if ($rgnBox5d.Bottom -gt ($offY5d + $hCli5d) -or $insetL5d -lt 0 -or $insetR5d -lt 0 -or $insetL5d -gt $insetMax5d -or $insetR5d -gt $insetMax5d)
     {
-        throw "断言失败（AH5d-B）：region 包围盒 Left=$($rgnBox5d.Left) Bottom=$($rgnBox5d.Bottom) 客户区=$($wCli5d)x$($hCli5d) 偏移=$offX5d,$offY5d（期望 Left=$offX5d、Bottom≤$($offY5d + $hCli5d)）——region 未沿轮廓中心线（顶缘全宽应贴到窗左缘 0，旧内缩口径回归；指纹=$fpClipped5d）"
+        throw "断言失败（AH5d-B）：region 包围盒 L=$($rgnBox5d.Left) T=$($rgnBox5d.Top) R=$($rgnBox5d.Right) B=$($rgnBox5d.Bottom) 客户区=$($wCli5d)x$hCli5d 偏移=$offX5d,$offY5d（期望 T=$offY5d、B≤$($offY5d + $hCli5d)、左右内缩 0..$insetMax5d 实得 $insetL5d/$insetR5d）——首扫描行不在肩弧起点（缺行/缺肩/stale 偏移）"
     }
-    if ($clipBox5d)
+    if ($rgnBoxApplied5d -and ($rgnBoxApplied5d.Left -ne $rgnBox5d.Left -or $rgnBoxApplied5d.Top -ne $rgnBox5d.Top -or $rgnBoxApplied5d.Right -ne $rgnBox5d.Right -or $rgnBoxApplied5d.Bottom -ne $rgnBox5d.Bottom))
     {
-        Write-Host ("AH5d-B region readback legacy-clip accepted: fingerprint clipped, box L={0} T={1} R={2} B={3} within client span (stored geometry judged by shape probes + AH5d3 pixel gates)" -f $rgnBox5d.Left, $rgnBox5d.Top, $rgnBox5d.Right, $rgnBox5d.Bottom)
+        throw "断言失败（AH5d-B）：存储 region 盒 L=$($rgnBox5d.Left) T=$($rgnBox5d.Top) R=$($rgnBox5d.Right) B=$($rgnBox5d.Bottom) ≠ 写入 rgnbox=$($rgnBoxApplied5d.Left),$($rgnBoxApplied5d.Top)-$($rgnBoxApplied5d.Right),$($rgnBoxApplied5d.Bottom)——存储面被系统改写（健康拍应已重建，见 trace region health rebuild）"
     }
+    $rgnNote5d = ", rgnbox not in trace (old app build)"
+    if ($rgnBoxApplied5d) { $rgnNote5d = ", stored == applied rgnbox" }
+    Write-Host ("AH5d-B region box: stored L={0} T={1} R={2} B={3} insets {4}/{5} (shoulder raster first-row inset, expected ~11/10){6}" -f $rgnBox5d.Left, $rgnBox5d.Top, $rgnBox5d.Right, $rgnBox5d.Bottom, $insetL5d, $insetR5d, $rgnNote5d)
     # 四角出 region（底角弧 + 顶角在喇叭肩曲率起点内，窗相对坐标=客户区偏移后取角内 1px）；
     # 半径下界 12px（1x）保证角内 1px 点距弧心恒大于半径。顶/底缘中点在 region 内（边未破）。
     # 肩形探针（2026-11-28 恢复 BrimDeck 喇叭肩）：肩深 7 DIP 之下主体内收 16 DIP——肩下通道两点
@@ -7675,14 +7681,7 @@ try
             throw "断言失败（AH5d-B region 门）：窗坐标 ($($rc5d.X),$($rc5d.Y)) $($rc5d.Label) PtInRegion=$hitRgn5d（期望 $($rc5d.Inside)）——角弧/肩形/中心线几何回归"
         }
     }
-    if ($clipBox5d)
-    {
-        Write-Host "场景 AH5d-B 通过：region 直读（回读层旧帧∩裁剪已由指纹探针定谳，盒判据降为跨度包含）——四角+肩形十探针全中（底角弧/顶角肩曲率出 region、肩下通道出、肩内主体在），顶缘 Top=$($rgnBox5d.Top) 贴顶铁律保持，视觉位置由 AH5d③ 像素曲线门把守"
-    }
-    else
-    {
-        Write-Host "场景 AH5d-B 通过：region 直读——四角+肩形十探针全中（底角弧/顶角肩曲率出 region、肩下通道出、肩内主体在、包围盒贴轮廓中心线 Left=0/Bottom=h），顶缘 Top=$($rgnBox5d.Top) 贴顶铁律保持"
-    }
+    Write-Host "场景 AH5d-B 通过：region 直读——包围盒=喇叭肩光栅真值（首扫描行起点=肩弧在 y+0.5 的 x，左右内缩 $insetL5d/$insetR5d，楔尖零面积 Left≠offX 是几何）且存储==写入 rgnbox，四角+肩形十探针全中（底角弧/顶角肩曲率出 region、肩下通道出、肩内主体在），顶缘 Top=$($rgnBox5d.Top) 贴顶铁律保持，Bottom=$($rgnBox5d.Bottom)≤$($offY5d + $hCli5d)"
     # ② 底缘过渡带剖面：x=底边中点列，从黑面到窗外逐行采色分类（surface/bg/GRAY）
     # 背景参照=剖面末行（dy=+3，region 裁剪保证已出窗）同列取样：44250272756 桌面有横向结构
     # （浏览器顶缘 y≈27 起的 51,51,51 横带 + 右侧浮层面板），跨列取参照会把异色混进来误判灰带。
