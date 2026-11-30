@@ -1411,7 +1411,11 @@ function Assert-ProviderSteps([System.Windows.Automation.AutomationElement] $roo
 
 function Find-SettingsWindow([int] $timeoutSec = 30)
 {
-    $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon 设置")
+    # 窗口标题走 UiStrings settings.window.title（I18N-SETTINGS-1 批 3）：CI 英文态=「Beacon Settings」、中文态=「Beacon 设置」，
+    # 两个 Name 条件 Or 起来按当前语言命中其一（W2 切语言后同一 HWND 标题即时翻）
+    $titleZh = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon 设置")
+    $titleEn = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon Settings")
+    $condition = New-Object System.Windows.Automation.OrCondition($titleZh, $titleEn) # 双参数重载，与 PropertyCondition 同款实参形式
     $deadline = (Get-Date).AddSeconds($timeoutSec)
     while ((Get-Date) -lt $deadline)
     {
@@ -8358,12 +8362,12 @@ try
     Start-Sleep -Milliseconds 600
     if (!(Find-UiaById $settings "module-advanced" 6)) { throw "断言失败（场景 SG）：清词后 module-advanced 未回树——过滤复位回归" }
     $sgCleared = Get-WindowUiaTexts ([IntPtr]$settings.Current.NativeWindowHandle)
-    if (!($sgCleared | Where-Object { $_ -match '^配置中心 · \d+ 个模块$' })) { Save-FullScreenshot "SG-FAIL-clear-header.png"; throw "断言失败（场景 SG）：清词后头行未回「N 个模块」非过滤形态——计数头回归" }
+    if (!($sgCleared | Where-Object { $_ -match '^(配置中心 · \d+ 个模块|Settings · \d+ modules)$' })) { Save-FullScreenshot "SG-FAIL-clear-header.png"; throw "断言失败（场景 SG）：清词后头行未回「N 个模块」非过滤形态——计数头回归" }
     Write-Host "场景 SG 清词复原通过：module-advanced 回树 + 头行回非过滤形态"
     ($sgBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("绝不匹配的设置词XYZQ")
     Start-Sleep -Milliseconds 900
     $sgNoHit = Get-WindowUiaTexts ([IntPtr]$settings.Current.NativeWindowHandle)
-    if (!($sgNoHit | Where-Object { $_ -match '^配置中心 · 0/\d+ 个模块匹配' })) { Save-FullScreenshot "SG-FAIL-no-result-header.png"; throw "断言失败（场景 SG）：无结果档头行未见「0/N 个模块匹配」——过滤计数回归" }
+    if (!($sgNoHit | Where-Object { $_ -match '^(配置中心 · 0/\d+ 个模块匹配|Settings · 0/\d+ modules match)' })) { Save-FullScreenshot "SG-FAIL-no-result-header.png"; throw "断言失败（场景 SG）：无结果档头行未见「0/N 个模块匹配」——过滤计数回归" }
     if (Find-UiaById $settings "module-github" 3) { Save-FullScreenshot "SG-FAIL-no-result-row.png"; throw "断言失败（场景 SG）：无结果档 module-github 仍在树——模块行未滤除" }
     Save-FullScreenshot "SG-no-result.png"
     Write-Host "场景 SG 无结果档通过：0/N 匹配头行 + 模块行全滤除"
@@ -8377,10 +8381,11 @@ try
     if (!$sgNarrowBox) { Save-FullScreenshot "SG-FAIL-narrow-no-search.png"; throw "断言失败（场景 SG）：窄窗 600px 下 settings-search 不在树——窄窗搜索链断裂" }
     # 搜索词必须同时命中模块名与字段索引：头行计数是模块命中数，字段命中只追加「· K 设置项」。
     # 「透明度」只在字段索引里（模块 DisplayName/Subtitle/Key 均无此词）→ 头行恒 0/N，不能当模块过滤判据。
-    ($sgNarrowBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("看板")
+    # 「GitHub」两种语言都是模块名本词（I18N-SETTINGS-1 批 3 后模块名随语言取词，「看板」在英文态只命中字段索引、头行 0/N）。
+    ($sgNarrowBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("GitHub")
     Start-Sleep -Milliseconds 900
     $sgNarrowTexts = Get-WindowUiaTexts ([IntPtr]$settings.Current.NativeWindowHandle)
-    if (!($sgNarrowTexts | Where-Object { $_ -match '^配置中心 · [1-9]\d*/\d+ 个模块匹配' })) { Save-FullScreenshot "SG-FAIL-narrow-header.png"; throw "断言失败（场景 SG）：窄窗下过滤计数头未见 N/M 命中（N≥1）——窄窗过滤链回归" }
+    if (!($sgNarrowTexts | Where-Object { $_ -match '^(配置中心 · [1-9]\d*/\d+ 个模块匹配|Settings · [1-9]\d*/\d+ modules match)' })) { Save-FullScreenshot "SG-FAIL-narrow-header.png"; throw "断言失败（场景 SG）：窄窗下过滤计数头未见 N/M 命中（N≥1）——窄窗过滤链回归" }
     if (Find-UiaById $settings "module-advanced" 3) { Save-FullScreenshot "SG-FAIL-narrow-row.png"; throw "断言失败（场景 SG）：窄窗过滤下未命中模块 module-advanced 仍在树——窄窗行滤除回归" }
     ($sgNarrowBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("")
     Start-Sleep -Milliseconds 600
