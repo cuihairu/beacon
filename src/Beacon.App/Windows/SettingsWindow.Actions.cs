@@ -28,7 +28,7 @@ internal sealed partial class SettingsWindow
     private UIElement BuildActionsPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle("自定义动作"));
+        page.Children.Add(SectionTitle(UiStrings.ProviderActions));
         page.Children.Add(BuildActionEditorSection());
         return page;
     }
@@ -38,11 +38,11 @@ internal sealed partial class SettingsWindow
     private UIElement BuildAdvancedPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle("诊断"));
-        page.Children.Add(Hint($"逐跳诊断日志：%APPDATA%\\Beacon\\logs\\beacon-*.log（每跳一行：一键添加→拉取→字段映射→渲染；组件不出数先看这里最新一份）。"));
-        page.Children.Add(SectionTitle("导入导出"));
+        page.Children.Add(SectionTitle(UiStrings.ProviderDiagnose));
+        page.Children.Add(Hint(UiStrings.ProviderDiagnoseHint));
+        page.Children.Add(SectionTitle(UiStrings.ProviderImportExport));
         page.Children.Add(BuildImportExportSection());
-        page.Children.Add(SectionTitle("通知规则"));
+        page.Children.Add(SectionTitle(UiStrings.ProviderNotificationRules));
         page.Children.Add(new TextBlock
         {
             FontSize = DesignTokens.FontBody,
@@ -54,7 +54,7 @@ internal sealed partial class SettingsWindow
         {
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            Text = "规则经 config.json 的 notificationRules 自定义；留空使用内置默认。",
+            Text = UiStrings.ProviderRulesHint,
             TextWrapping = TextWrapping.Wrap,
         });
         return page;
@@ -356,14 +356,14 @@ internal sealed partial class SettingsWindow
         }
         if (widgets.Count == 0)
         {
-            _widgetList.Children.Add(Hint("尚无组件——用下方向导添加，字段由组件类型决定。"));
+            _widgetList.Children.Add(Hint(UiStrings.WidgetEmpty));
         }
         page.Children.Add(_widgetList);
         page.Children.Add(BuildWidgetEditor());
         if (type == "bigmodel")
         {
             // 绑定流捷径（验收反馈：连上 GLM 却无组件可展示）——一条按钮从「连接就绪」直达「上板」
-            var quick = new Button { Content = "一键添加 GLM 额度组件（示例）", HorizontalAlignment = HorizontalAlignment.Left };
+            var quick = new Button { Content = UiStrings.ProviderQuickGlm, HorizontalAlignment = HorizontalAlignment.Left };
             quick.Click += (_, _) => AddGlmQuotaExample();
             page.Children.Add(quick);
         }
@@ -375,7 +375,7 @@ internal sealed partial class SettingsWindow
         // SET-UX-09：组件树编辑器收进折叠区（高级语义；编辑器无既有 UIA 锚，折叠不影响取证）
         page.Children.Add(new Expander
         {
-            Header = "组件树（高级 · 声明式编辑）",
+            Header = UiStrings.ProviderTreeExpander,
             Content = BuildComponentTreeEditor(),
             IsExpanded = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -506,28 +506,8 @@ internal sealed partial class SettingsWindow
         _actionStepPanel.Children.Add(BuildActionEditorSection(capability.Configurable, selectedType));
     }
 
-    /// <summary>SET-UX-09：类型能力一句话（这页能读到什么数据），页头下方直给。</summary>
-    private static string ProviderReads(string type) => type switch
-    {
-        "github" => "能读到：Pull Requests 列表与检查状态、Actions 运行记录。",
-        "jenkins" => "能读到：Jenkins 任务最近构建状态与进度。",
-        "machine" => "能读到：本机 CPU/内存/网络、Git 仓库状态（零凭据零网络）。",
-        "herald" => "能读到：Herald 事件台账、订阅源健康与投递失败。",
-        "bigmodel" => "能读到：GLM Coding Plan 额度余量与 5h/周/月重置窗口。",
-        "ark" => "能读到：火山方舟 Coding Plan Pro 额度余量。",
-        "claude" => "能读到：本机 Claude Code 会话统计（零凭据）。",
-        "kimi" => "能读到：Kimi For Coding 套餐余量（5h/周窗口）。",
-        "moonshot" => "能读到：Moonshot 开放平台余额。",
-        "deepseek" => "能读到：DeepSeek 开放平台余额。",
-        "mimo" => "能读到：小米 MiMo 模型目录（官方用量口未开放）。",
-        "codex" => "能读到：本机 OpenAI Codex 会话统计（零凭据）。",
-        "copilot" => "能读到：Copilot 套餐配额与高级请求用量。",
-        "opencode" => "能读到：OpenCode Console Budgets 月度用量。",
-        "qwen" => "能读到：百炼 Token Plan 额度（需网关用量口）或模型目录。",
-        "sensenova" => "能读到：商汤 Token Plan 积分池余量（5h/7d）。",
-        "http" => "能读到：任意状态接口（状态词表/字段映射在组件向导里配）。",
-        _ => "能读到：连接对应的数据。",
-    };
+    /// <summary>SET-UX-09：类型能力一句话（这页能读到什么数据），页头下方直给。文案在 UiStrings provider.reads.*。</summary>
+    private static string ProviderReads(string type) => UiStrings.ProviderReadsText(type);
 
     /// <summary>SET-UX-09：数据来源「下一步」推荐区，按会话测试状态重组。未验证→引导点测试；
     /// 失败→引导重试；通过/降级→快速添加（该类型首个免必填字段的组件 + 位置单选 + 上板）。
@@ -548,7 +528,7 @@ internal sealed partial class SettingsWindow
         var connections = _runtime.Config.Connections.Where(c => c.Type == type).ToList();
         if (connections.Count == 0)
         {
-            _sourceRecommend.Children.Add(Hint("下一步：在下方表单添加连接，保存后点行内「测试」验证。"));
+            _sourceRecommend.Children.Add(Hint(UiStrings.ProviderRecEmpty));
             return;
         }
         var untested = connections.Where(c => _connectionTestStates.GetValueOrDefault(c.Id).State is not "ok" and not "degraded" and not "failed")
@@ -558,8 +538,8 @@ internal sealed partial class SettingsWindow
         if (usable.Count == 0)
         {
             _sourceRecommend.Children.Add(Hint(failed.Count > 0
-                ? $"下一步：连接 {string.Join("、", failed)} 测试未通过——检查凭据/端点后点行内「测试」重试。"
-                : $"下一步：点连接行「测试」验证（{string.Join("、", untested)}），通过后可直接快速添加组件。"));
+                ? UiStrings.ProviderRecFailed(string.Join(UiStrings.CommonListSep, failed))
+                : UiStrings.ProviderRecUntested(string.Join(UiStrings.CommonListSep, untested))));
             return;
         }
         var descriptor = _scopeDescriptors?.FirstOrDefault(d => d.Fields.All(f => !f.Required));
@@ -567,19 +547,19 @@ internal sealed partial class SettingsWindow
         var islandOn = StatusBarMode.Read(app) == StatusBarMode.Island;
         if (descriptor is null || (!descriptor.PinSupported && !islandOn))
         {
-            _sourceRecommend.Children.Add(Hint("✓ 连接已验证——该来源的组件用下方组件向导添加（需必填字段或当前无可放位置）。"));
+            _sourceRecommend.Children.Add(Hint(UiStrings.ProviderRecVerifiedManual));
             return;
         }
         var connection = usable[0];
         _sourceRecommend.Children.Add(new TextBlock
         {
-            Text = $"快速添加「{descriptor.DisplayName}」（连接 {connection.Id} 已验证）：",
+            Text = UiStrings.ProviderRecQuickAdd(descriptor.DisplayName, connection.Id),
             FontSize = DesignTokens.FontBody,
             TextWrapping = TextWrapping.Wrap,
         });
         var desktopRadio = new Microsoft.UI.Xaml.Controls.RadioButton
         {
-            Content = descriptor.PinSupported ? "钉到桌面" : "钉到桌面（该组件不支持钉选）",
+            Content = descriptor.PinSupported ? UiStrings.ProviderRecPinDesktop : UiStrings.ProviderRecPinDesktopUnsupported,
             IsEnabled = descriptor.PinSupported,
             IsChecked = descriptor.PinSupported,
             GroupName = "source-position",
@@ -587,7 +567,7 @@ internal sealed partial class SettingsWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(desktopRadio, "source-pos-desktop");
         var islandRadio = new Microsoft.UI.Xaml.Controls.RadioButton
         {
-            Content = islandOn ? "加入顶部悬浮岛" : "加入顶部悬浮岛（状态条当前未选悬浮岛）",
+            Content = islandOn ? UiStrings.ProviderRecIsland : UiStrings.ProviderRecIslandUnavailable,
             IsEnabled = islandOn,
             GroupName = "source-position",
         };
@@ -602,7 +582,7 @@ internal sealed partial class SettingsWindow
             Spacing = 12,
             Children = { desktopRadio, islandRadio },
         });
-        var addButton = new Button { Content = $"添加 {descriptor.DisplayName}", HorizontalAlignment = HorizontalAlignment.Left };
+        var addButton = new Button { Content = UiStrings.ProviderRecAdd(descriptor.DisplayName), HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(addButton, "source-add-button");
         var recommendFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap };
         addButton.Click += (_, _) =>
@@ -637,10 +617,10 @@ internal sealed partial class SettingsWindow
             _runtime.Logger?.LogInformation("快速添加：组件 {Id}（连接 {ConnectionId}，{Placement}）。", id, connection.Id, toIsland ? "悬浮岛" : "桌面钉选");
             RebuildWidgets();
             Feedback(recommendFeedback, toIsland
-                ? $"✓ 组件 {id} 已加入悬浮岛，正在拉取（几秒内出数）。"
-                : $"✓ 组件 {id} 已钉到桌面，正在拉取（几秒内出数）。", error: false);
+                ? UiStrings.ProviderRecSavedIsland(id)
+                : UiStrings.ProviderRecSavedDesktop(id), error: false);
             PinsChanged?.Invoke();
-            var gotoPlacement = new Button { Content = "查看去向（组件中心）", HorizontalAlignment = HorizontalAlignment.Left };
+            var gotoPlacement = new Button { Content = UiStrings.ProviderRecGotoPlacement, HorizontalAlignment = HorizontalAlignment.Left };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(gotoPlacement, "source-goto-placement");
             gotoPlacement.Click += (_, _) =>
             {
@@ -660,7 +640,7 @@ internal sealed partial class SettingsWindow
         var connection = _runtime.Config.Connections.FirstOrDefault(c => c.Type == "bigmodel");
         if (connection is null)
         {
-            Feedback(_widgetFeedback, "✗ 先在上方添加并测试一个智谱 GLM 连接（bigmodel 类型）。", error: true);
+            Feedback(_widgetFeedback, UiStrings.ProviderQuickNoConnection, error: true);
             return;
         }
         var id = "bigmodel.usage:GLM";
@@ -680,7 +660,7 @@ internal sealed partial class SettingsWindow
         _runtime.Logger?.LogInformation("一键示例：组件 {Id} 已创建并钉选（连接 {ConnectionId}，端点 {Endpoint}）。", id, connection.Id, connection.Endpoint);
         _runtime.ReloadWidgets([id]); // 挂载即拉数：不等组循环，事件到达自动重渲
         RebuildWidgets();
-        Feedback(_widgetFeedback, $"✓ GLM 额度组件 {id} 已上板（连接 {connection.Id}）——正在拉取，几秒内出数；若持续空白看日志 %APPDATA%\\Beacon\\logs。", error: false);
+        Feedback(_widgetFeedback, UiStrings.ProviderQuickSaved(id, connection.Id), error: false);
         PinsChanged?.Invoke();
     }
 
@@ -688,31 +668,14 @@ internal sealed partial class SettingsWindow
     {
         if (connections.Count == 0)
         {
-            return "未配置——填下方连接后即启用。";
+            return UiStrings.ProviderStatusEmpty;
         }
         var enabled = connections.Count(c => c.Enabled);
-        var state = enabled == 0 ? "已停用" : enabled == connections.Count ? "运行中" : $"部分启用（{enabled}/{connections.Count}）";
-        return $"{state} · {connections.Count} 连接 · {widgetCount} 组件";
+        var state = enabled == 0 ? UiStrings.ProviderStatusDisabled
+            : enabled == connections.Count ? UiStrings.ProviderStatusRunning
+            : UiStrings.ProviderStatusPartial($"{enabled}/{connections.Count}");
+        return UiStrings.ProviderStatusSummary(state, connections.Count, widgetCount);
     }
 
-    private static string ProviderEmptyHint(string type) => type switch
-    {
-        "github" => "尚无连接——填一个 GitHub PAT（需要 repo / workflow 读权限）。",
-        "jenkins" => "尚无连接——填 Jenkins 实例基址（如 https://jenkins.example.com）。匿名可读实例免凭据；受限实例填 user:apiToken（Manage Jenkins → Users → API Token）。",
-        "bigmodel" => "尚无连接——填智谱 API Key（open.bigmodel.cn 控制台获取，监控接口自动带默认端点；Z.AI 填国际站 Endpoint）。",
-        "ark" => "尚无连接——火山控制台「API 访问密钥」创建 AK/SK（ArkReadOnlyAccess 权限即可），Token 框一次粘贴 AccessKey:SecretKey；推理用 ARK_API_KEY 调不了额度口（管控面实测 400 拒绝）。",
-        "claude" => "无需连接配置——直接读本机 ~/.claude/projects 会话记录；名称随意填（如 claude-local），Endpoint 可空。",
-        "machine" => "无需连接配置——本机数据（资源/网络/Git 仓库），零凭据零网络；名称随意填（如 machine-local），Endpoint 留空。",
-        "herald" => "尚无连接——填 Herald 基址（如 http://127.0.0.1:8080）；Herald 开启 auth.enabled 时录 API Key（config.yaml auth.api_keys），未开 auth 匿名可用。",
-        "kimi" => "尚无连接——填 Kimi Code 控制台 Key（sk-kimi-*，与 Moonshot 开放平台不通用；用量接口自动带默认端点）。",
-        "moonshot" => "尚无连接——填 Moonshot 开放平台 Key（platform.moonshot.cn → API Key 管理）。与 Kimi For Coding 套餐是两套账号体系（Key 不通用）；余额接口自动带默认端点。",
-        "deepseek" => "尚无连接——填 DeepSeek 开放平台 API Key（platform.deepseek.com；余额接口自动带默认端点）。",
-        "mimo" => "尚无连接——填小米开放平台 API Key（platform.xiaomimimo.com，实测推理域可用）。官方未开放用量接口（推理域 /usage 实测 404），卡片显示模型目录真数据；日后开放可在连接 Settings 填 usage_endpoint。",
-        "codex" => "无需连接配置——直接读本机 ~/.codex/sessions 会话记录；名称随意填（如 codex-local），Endpoint 可空。官方用量口需 ChatGPT OAuth（不同凭据体系），卡片为本地统计口径。",
-        "copilot" => "尚无连接——填 GitHub PAT（github.com/settings/tokens 创建并勾选 copilot scope，官方扩展同款配额端点自动带默认地址）。卡片直读套餐配额（Pro 1500 高级请求/月、聊天/补全无限）与额度重置日；续费信息在 github.com/settings/copilot 查看。",
-        "opencode" => "尚无连接——填 OpenCode Key（oc_sk，opencode.ai Console Keys 创建；读 Budgets 需 All 权限，inference-only Key 读不了）。卡片直读官方 Console Budgets 用量（本月消费/月度上限/重置日）。",
-        "qwen" => "尚无连接——填百炼 Token Plan 专属 Key（bailian.console.aliyun.com 我的订阅页创建，sk-sp- 前缀）。官方额度查询 REST 口未开放（专属 Key 实测只授权模型调用），卡片默认显示模型目录真数据；有网关/代理用量口可在下方「用量端点」填入（GET + Bearer，响应含 percent/reset 即出额度+重置日）。",
-        "sensenova" => "尚无连接——填商汤控制台会话令牌（platform.sensenova.cn 登录后 F12 → 网络任一请求的 Authorization 头 Bearer 后段，是会话 JWT 不是 API Key；有有效期，过期卡面会提示重取）。积分池额度接口自动带默认端点。多账号 = 建多条连接各填一个令牌。",
-        _ => "尚无连接——填局域网/内部接口地址（可空凭据）；状态词表/额度字段映射在组件向导里配。",
-    };
+    private static string ProviderEmptyHint(string type) => UiStrings.ProviderEmptyHintText(type);
 }

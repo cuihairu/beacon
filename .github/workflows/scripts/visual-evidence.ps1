@@ -5536,7 +5536,7 @@ try
     {
         $texts = $settings.FindAll([System.Windows.Automation.TreeScope]::Descendants,
             (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)))
-        $glmLabel = @($texts) | Where-Object { $_.Current.Name -match 'bigmodel.usage:GLM' -and $_.Current.Name -match '已钉' } | Select-Object -First 1
+        $glmLabel = @($texts) | Where-Object { $_.Current.Name -match 'bigmodel.usage:GLM' -and $_.Current.Name -match '已钉|pinned' } | Select-Object -First 1 # 行标「已钉」走 UiStrings（CI invariant→英文 pinned）
         if ($glmLabel) { break }
         Start-Sleep -Milliseconds 500
     }
@@ -8518,7 +8518,7 @@ try
     Invoke-Uia (Find-UiaById $shEmpty "module-http" 10)
     Start-Sleep -Seconds 2
     $shEmptyTexts = @(Get-WindowUiaTexts ([IntPtr]$shEmpty.Current.NativeWindowHandle))
-    if (@($shEmptyTexts | Where-Object { $_ -like "*尚无连接*" }).Count -lt 1) { Save-FullScreenshot "SH-FAIL-no-empty-hint.png"; throw "断言失败（场景 SH 空态档）：http 页未见「尚无连接」空态 hint；实际：$($shEmptyTexts -join ' | ')" }
+    if (@($shEmptyTexts | Where-Object { $_ -match '尚无连接|No connection yet' }).Count -lt 1) { Save-FullScreenshot "SH-FAIL-no-empty-hint.png"; throw "断言失败（场景 SH 空态档）：http 页未见「尚无连接」空态 hint；实际：$($shEmptyTexts -join ' | ')" }
     if (Find-UiaById $shEmpty "conn-state-zhipu" 3) { Save-FullScreenshot "SH-FAIL-empty-has-chip.png"; throw "断言失败（场景 SH 空态档）：连接清空后仍见 conn-state-zhipu——空态渲染泄漏" }
     if (Find-UiaById $shEmpty "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-empty-add.png"; throw "断言失败（场景 SH 空态档）：无连接却出快速添加按钮——状态门回归" }
     Save-FullScreenshot "SH-empty-hint.png"
@@ -8632,7 +8632,7 @@ try
         Save-FullScreenshot "SI-FAIL-ovr-label.png"
         throw "断言失败（场景 SI）：OVR 行标签未见「每 2 分钟 · 此组件刷新频率」（组件级 120s 覆盖）——覆盖口径回归"
     }
-    if (@($siTexts | Where-Object { $_ -like "*刷新继承：*" }).Count -eq 0)
+    if (@($siTexts | Where-Object { $_ -match '刷新继承：|Refresh inheritance:' }).Count -eq 0) # 向导继承链 hint 走 UiStrings（CI 英文）
     {
         Save-FullScreenshot "SI-FAIL-no-editor-hint.png"
         throw "断言失败（场景 SI）：向导未见「刷新继承：」链路 hint——继承链不可读回归"

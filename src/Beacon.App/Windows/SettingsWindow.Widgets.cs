@@ -26,7 +26,7 @@ internal sealed partial class SettingsWindow
 
     private UIElement BuildWidgetEditor()
     {
-        _widgetTypeBox = new ComboBox { Header = "类型", HorizontalAlignment = HorizontalAlignment.Stretch };
+        _widgetTypeBox = new ComboBox { Header = UiStrings.WidgetType, HorizontalAlignment = HorizontalAlignment.Stretch };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_widgetTypeBox, "widget-type-box"); // UIA 取证：类型下拉非空断言（小米类型空回归）
         foreach (var descriptor in _scopeDescriptors ?? AllWidgetDescriptors())
         {
@@ -42,43 +42,34 @@ internal sealed partial class SettingsWindow
             RefreshActionStep(); // WIZARD-3STEP-1：类型变了动作能力就变了，步骤③随之重建
             RefreshProviderSteps();
         };
-        _widgetConnectionBox = new ComboBox { Header = "连接", HorizontalAlignment = HorizontalAlignment.Stretch };
+        _widgetConnectionBox = new ComboBox { Header = UiStrings.WidgetConnection, HorizontalAlignment = HorizontalAlignment.Stretch };
         _widgetConnectionBox.SelectionChanged += (_, _) => RebuildActionList(); // 步骤③列表含连接 DSL 动作，按连接过滤重列
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_widgetConnectionBox, "widget-connection-box"); // UIA 取证：展开截可选项
         // 病灶 D（BEACON-FIX-1126）：硬编码 Width（220/200/180）把「machine · 15 秒（机器状态）」截成省略号——
         // 删固定宽，表头改三列 Grid（类型★/连接★/刷新档 MinWidth 220）随列宽自适应，下拉展开态不受限
-        _widgetTierBox = new ComboBox { Header = "刷新档", MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _widgetTierBox = new ComboBox { Header = UiStrings.WidgetTier, MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Stretch };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_widgetTierBox, "widget-tier-box"); // UIA 取证/CI 入口（BEACON-FIX-1126 病灶 D 宽度断言锚）
-        // UI/UX 审计：下拉里是原始英文 tag（pr/ci/…），含义与频率要用户猜——中文标签带刷新秒数，Tag 仍存档位名
-        foreach (var (tier, label) in new[]
+        // UI/UX 审计：下拉里是原始英文 tag（pr/ci/…），含义与频率要用户猜——标签带刷新秒数，Tag 仍存档位名
+        foreach (var tier in new[] { RefreshTiers.Pr, RefreshTiers.Ci, RefreshTiers.Machine, RefreshTiers.Agent, RefreshTiers.Workflow, RefreshTiers.Static, RefreshTiers.Default })
         {
-            (RefreshTiers.Pr, "pr · 60 秒（PR 轮询）"),
-            (RefreshTiers.Ci, "ci · 15 秒（CI 检查）"),
-            (RefreshTiers.Machine, "machine · 15 秒（机器状态）"),
-            (RefreshTiers.Agent, "agent · 10 秒（Agent 会话）"),
-            (RefreshTiers.Workflow, "workflow · 10 秒（工作流）"),
-            (RefreshTiers.Static, "static · 手动刷新"),
-            (RefreshTiers.Default, "default · 60 秒（通用默认）"),
-        })
-        {
-            _widgetTierBox.Items.Add(new ComboBoxItem { Content = label, Tag = tier });
+            _widgetTierBox.Items.Add(new ComboBoxItem { Content = UiStrings.WidgetTierLabel(tier), Tag = tier });
         }
         // 检测间隔覆盖（拍板：频率要可设）——不选=按刷新档默认；秒数落 WidgetConfig.RefreshIntervalSeconds
         // SET-UX-10 正名：「检测间隔」→「此组件刷新频率」（继承链组件级一环，组件行标签同名展示）。
-        _widgetIntervalBox = new ComboBox { Header = "此组件刷新频率（不选=按继承）", HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (var (tag, label) in new[] { ("", "跟随刷新档"), ("30", "30 秒"), ("60", "1 分钟"), ("120", "2 分钟"), ("300", "5 分钟"), ("900", "15 分钟"), ("3600", "1 小时") })
+        _widgetIntervalBox = new ComboBox { Header = UiStrings.WidgetInterval, HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var seconds in new[] { "", "30", "60", "120", "300", "900", "3600" })
         {
-            var item = new ComboBoxItem { Content = label, Tag = tag };
+            var item = new ComboBoxItem { Content = seconds.Length == 0 ? UiStrings.WidgetIntervalInherit : UiStrings.WidgetIntervalLabel(seconds), Tag = seconds };
             _widgetIntervalBox.Items.Add(item);
         }
         _widgetIntervalBox.SelectedIndex = 0;
 
         _widgetFields = new StackPanel { Spacing = 8 };
-        _widgetColorBox = new TextBox { Header = "颜色覆盖（可选 #RRGGBB，作用于状态灯）", PlaceholderText = "#3fb950", Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
+        _widgetColorBox = new TextBox { Header = UiStrings.WidgetColor, PlaceholderText = "#3fb950", Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
         // 验收反馈：向导保存即上板——默认勾选钉到桌面，避免「加了组件板面却空白」（同白板三连根因收口）
-        _widgetPinBox = new ToggleSwitch { Header = "添加到桌面（钉选）", IsOn = true };
+        _widgetPinBox = new ToggleSwitch { Header = UiStrings.WidgetPin, IsOn = true };
 
-        var save = new Button { Content = "添加组件" };
+        var save = new Button { Content = UiStrings.WidgetAdd };
         save.Click += (_, _) => SaveWidget();
 
         var form = new StackPanel { Spacing = 8, Padding = new Thickness(0, 4, 0, 0) };
@@ -97,8 +88,7 @@ internal sealed partial class SettingsWindow
         form.Children.Add(metaRow);
         form.Children.Add(_widgetIntervalBox);
         // SET-UX-10：继承链与「手动刷新 vs 运行期退避」写进向导（文案与 RefreshIntervalResolver/调度一致）
-        form.Children.Add(Hint("刷新继承：此组件刷新频率 > 全局默认刷新间隔（常规页） > 刷新档；「手动刷新」档只在你点刷新时拉取。" +
-            "拉取连续失败时运行期会指数退避重试，恢复后回到配置节拍——退避不是配置频率。"));
+        form.Children.Add(Hint(UiStrings.WidgetInheritHint));
         form.Children.Add(_widgetFields);
         form.Children.Add(_widgetColorBox);
         form.Children.Add(_widgetPinBox);
@@ -135,7 +125,7 @@ internal sealed partial class SettingsWindow
                     Width = 280,
                     HorizontalAlignment = HorizontalAlignment.Left,
                 };
-                picker.Items.Add(new ComboBoxItem { Content = field.Placeholder ?? "默认", Tag = "" });
+                picker.Items.Add(new ComboBoxItem { Content = field.Placeholder ?? UiStrings.WidgetFieldDefault, Tag = "" });
                 foreach (var choice in choices)
                 {
                     picker.Items.Add(new ComboBoxItem { Content = choice, Tag = choice });
@@ -146,7 +136,7 @@ internal sealed partial class SettingsWindow
             }
             _widgetFields.Children.Add(new TextBox
             {
-                Header = field.DisplayName + (field.Required ? "（必填）" : ""),
+                Header = field.DisplayName + (field.Required ? UiStrings.WidgetFieldRequired : ""),
                 PlaceholderText = field.Placeholder ?? "",
                 Tag = field.Key,
                 Width = 280,
@@ -183,12 +173,12 @@ internal sealed partial class SettingsWindow
         var descriptor = SelectedWidgetDescriptor();
         if (descriptor is null)
         {
-            Feedback(_widgetFeedback, "✗ 请选择组件类型。", error: true);
+            Feedback(_widgetFeedback, UiStrings.WidgetErrNoType, error: true);
             return;
         }
         if (_widgetConnectionBox.SelectedItem is null)
         {
-            Feedback(_widgetFeedback, "✗ 请先添加一个连接。", error: true);
+            Feedback(_widgetFeedback, UiStrings.WidgetErrNoConnection, error: true);
             return;
         }
 
@@ -212,7 +202,7 @@ internal sealed partial class SettingsWindow
         {
             if (!config.ContainsKey(field.Key))
             {
-                Feedback(_widgetFeedback, $"✗ {field.DisplayName} 为必填。", error: true);
+                Feedback(_widgetFeedback, UiStrings.WidgetErrFieldRequired(field.DisplayName), error: true);
                 return;
             }
         }
@@ -223,7 +213,7 @@ internal sealed partial class SettingsWindow
             var normalized = colorText.StartsWith('#') ? colorText : "#" + colorText;
             if (!PaletteResolver.TryParseHex(normalized, out _))
             {
-                Feedback(_widgetFeedback, "✗ 颜色覆盖格式无效（#RRGGBB 或 #AARRGGBB）。", error: true);
+                Feedback(_widgetFeedback, UiStrings.WidgetErrColor, error: true);
                 return;
             }
             colorOverride = normalized;
@@ -256,8 +246,8 @@ internal sealed partial class SettingsWindow
         RebuildWidgets();
         RefreshWidgetConnectionOptions();
         Feedback(_widgetFeedback, widget.Pinned
-            ? $"✓ 组件 {id} 已添加并钉到桌面，正在拉取（几秒内出数）。"
-            : $"✓ 组件 {id} 已添加（未钉选，可在上方组件行开启「钉」上板）。", error: false);
+            ? UiStrings.WidgetSavedPinned(id)
+            : UiStrings.WidgetSavedUnpinned(id), error: false);
         PinsChanged?.Invoke();
     }
 
@@ -279,7 +269,7 @@ internal sealed partial class SettingsWindow
         }
         if (!_runtime.Config.Widgets.Any(w => _scopeDescriptors is null || _scopeDescriptors.Any(d => d.Type == w.Type)))
         {
-            _widgetList.Children.Add(Hint("尚无组件——用下方向导添加，字段由组件类型决定。"));
+            _widgetList.Children.Add(Hint(UiStrings.WidgetEmpty));
         }
         RefreshProviderSteps(); // WIZARD-3STEP-1：组件增删改步骤②完成态
     }
@@ -291,9 +281,9 @@ internal sealed partial class SettingsWindow
         {
             // SET-UX-10：行标签展示继承结论（来源+周期人话），与 RefreshIntervalResolver/调度同实现
             Text = $"{widget.Id} · {RefreshIntervalResolver.Describe(widget.RefreshIntervalSeconds, _runtime.Config.App.PollIntervalSeconds, widget.RefreshTier)}"
-                   + (widget.Pinned ? " · 已钉" : "")
-                   + (widget.ColorOverride is { } color ? $" · 覆盖 {color}" : "")
-                   + (missingConnection ? " · 连接缺失" : ""),
+                   + (widget.Pinned ? UiStrings.WidgetRowPinned : "")
+                   + (widget.ColorOverride is { } color ? UiStrings.WidgetRowColorOverride(color) : "")
+                   + (missingConnection ? UiStrings.WidgetRowMissingConnection : ""),
             FontSize = DesignTokens.FontSubtitle,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -301,7 +291,7 @@ internal sealed partial class SettingsWindow
 
         if (descriptor is { PinSupported: true })
         {
-            var pin = new ToggleSwitch { OnContent = "钉", OffContent = "钉", IsOn = widget.Pinned, Margin = new Thickness(0, 0, 0, 0) };
+            var pin = new ToggleSwitch { OnContent = UiStrings.WidgetRowPin, OffContent = UiStrings.WidgetRowPin, IsOn = widget.Pinned, Margin = new Thickness(0, 0, 0, 0) };
             // UIA 取证/CI 入口（B-702 两入口一致性取证）：ToggleSwitch 自带 peer，AutomationId 即可达——
             // 与 appearance-color-success 同口径（Control 不需要 Border 那样的 SetName 补 peer）。
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(pin, $"pin-toggle-{widget.Id}");
@@ -315,7 +305,7 @@ internal sealed partial class SettingsWindow
             row.Children.Add(pin);
         }
 
-        var delete = new Button { Content = "删除" };
+        var delete = new Button { Content = UiStrings.CommonDelete };
         // UIA 取证/CI 入口（行 193 订阅重建链）：删除走注销链（Invalidate+Remove+Reload 防幽灵刷新）
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(delete, $"widget-delete-{widget.Id}");
         delete.Click += (_, _) =>
@@ -326,16 +316,16 @@ internal sealed partial class SettingsWindow
             if (_componentEditTarget?.Id == widget.Id)
             {
                 _componentEditTarget = null; // 防已删组件经编辑器 upsert 复活
-                _componentEditHeader.Text = "组件实例面（点组件行「组件树」载入）";
+                _componentEditHeader.Text = UiStrings.WidgetInstanceHeader;
             }
             RebuildWidgets();
             PinsChanged?.Invoke();
         };
         // 组件树编辑入口（Phase 5 行 4）：载入该组件的声明式树到下方 JSON 编辑器
-        var treeButton = new Button { Content = "组件树" };
+        var treeButton = new Button { Content = UiStrings.WidgetTree };
         treeButton.Click += (_, _) => OpenComponentTreeEditor(widget);
         // 展示样式入口（2026-10-18 外部评审 P0）：定向打开组件中心，自动带入该组件真实状态
-        var styleButton = new Button { Content = "展示样式" };
+        var styleButton = new Button { Content = UiStrings.WidgetStyle };
         // UIA 取证/CI 入口（评审场景 AE）：每行样式入口稳定锚（与 widget-delete-{id} 同排布）
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(styleButton, $"style-button-{widget.Id}");
         styleButton.Click += (_, _) => OpenComponentStyleCenter(widget);
@@ -355,11 +345,11 @@ internal sealed partial class SettingsWindow
             : DefaultNotificationRules.All;
         if (rules.Count == 0)
         {
-            return "（无规则）";
+            return UiStrings.RulesNone;
         }
         return string.Join("\n", rules.Select(rule =>
             $"· {(rule.WidgetType ?? "*")} ≥{rule.SeverityAtLeast}{(rule.SeverityAtMost is { } atMost ? $" ≤{atMost}" : "")}"
-            + $"{(rule.Toast ? " · Toast" : "")}{(rule.Sound ? " · 声音" : "")}"
-            + (rule.Cooldown is { } cooldown ? $" · 冷却 {cooldown.TotalMinutes:F0}min" : " · 每阈值一次")));
+            + $"{(rule.Toast ? " · Toast" : "")}{(rule.Sound ? UiStrings.RulesSound : "")}"
+            + (rule.Cooldown is { } cooldown ? UiStrings.RulesCooldown(cooldown.TotalMinutes) : UiStrings.RulesPerThreshold)));
     }
 }

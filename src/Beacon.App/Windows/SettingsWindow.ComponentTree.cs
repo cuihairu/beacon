@@ -33,7 +33,7 @@ internal sealed partial class SettingsWindow
     {
         _componentEditHeader = new TextBlock
         {
-            Text = "组件实例面（点组件行「组件树」载入）",
+            Text = UiStrings.WidgetInstanceHeader,
             FontSize = DesignTokens.FontSubtitle,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         };
@@ -178,7 +178,7 @@ internal sealed partial class SettingsWindow
             return; // 非组件页（常规/外观/高级）无编辑器，理论不可达（行钮只在组件页），空守卫防 NRE
         }
         _componentEditTarget = widget;
-        _componentEditHeader.Text = $"组件实例面 · {widget.Id}";
+        _componentEditHeader.Text = UiStrings.WidgetInstanceHeaderFor(widget.Id);
         _componentJsonBox.Text = widget.Components is { Count: > 0 } components
             ? BeaconJson.Serialize(components, indented: true)
             : "";
