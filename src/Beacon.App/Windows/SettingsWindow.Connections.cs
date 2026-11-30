@@ -219,7 +219,7 @@ internal sealed partial class SettingsWindow
             {
                 list.Items.Add(repo);
             }
-            var dialogContent = repos.Count == 0
+            UIElement dialogContent = repos.Count == 0
                 ? new TextBlock { Text = UiStrings.ConnRepoPickerHint + " " + UiStrings.ConnRepoPickerEmpty, TextWrapping = TextWrapping.Wrap }
                 : new StackPanel { Spacing = 8, Children = { new TextBlock { Text = UiStrings.ConnRepoPickerHint, TextWrapping = TextWrapping.Wrap }, list } };
             var dialog = new ContentDialog
