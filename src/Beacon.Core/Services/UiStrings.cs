@@ -72,6 +72,49 @@ public static class UiStrings
         ["conn.mimoLoginSucceeded"] = "MiMo console cookie captured — usage card will populate.",
         ["conn.mimoLoginFailed"] = "MiMo sign-in window failed: {0}",
         ["conn.mimoLoginTimeout"] = "Sign-in window timed out (10 min). Start again if needed.",
+        ["provider.step.source"] = "1. Data source",
+        ["provider.step.display"] = "2. Display widget",
+        ["provider.step.action"] = "3. Actions",
+        ["provider.step.state.done"] = "done",
+        ["provider.step.state.active"] = "active",
+        ["provider.step.state.pending"] = "pending",
+        ["provider.step.state.skipped"] = "skipped",
+        ["provider.step.pickTypeFirst"] = "Pick a widget type in step 2 first, then configure its actions.",
+        ["provider.step.noActions"] = "This widget type has no actions to configure — it is read-only, so two steps complete it. To attach a trigger anyway, add one on the Actions page scoped to this widget type.",
+        ["provider.step.builtInHeading"] = "Built-in actions (appear in the detail window with state, nothing to configure):",
+        ["provider.step.builtin.retryFailedJobs"] = "Retry failed jobs (when the run carries an id)",
+        ["provider.step.builtin.cancelRun"] = "Cancel run (while running or queued)",
+        ["provider.step.addHeading"] = "Add an action (saved scoped to this widget type)",
+        ["provider.step.existingHeading"] = "Actions that apply to this type (globally scoped ones included):",
+        ["provider.step.existingNone"] = "No actions configured for this type yet.",
+        ["provider.step.scopeAll"] = "all widgets",
+        ["provider.step.scopeType"] = "this type only",
+        ["actions.type"] = "Type",
+        ["actions.type.http"] = "HTTP request (trigger build / deploy)",
+        ["actions.type.webhook"] = "Webhook (signed / with credentials)",
+        ["actions.type.local.command"] = "Local command",
+        ["actions.type.open.url"] = "Open link",
+        ["actions.type.gh.workflow_dispatch"] = "Trigger GitHub workflow",
+        ["actions.name"] = "Button label",
+        ["actions.namePlaceholder"] = "Trigger build",
+        ["actions.confirm"] = "Confirm before running",
+        ["actions.scope"] = "Limit to widget types (empty = all widgets)",
+        ["actions.url"] = "URL",
+        ["actions.method"] = "Method (default GET)",
+        ["actions.body"] = "Body (optional)",
+        ["actions.command"] = "Command",
+        ["actions.args"] = "Arguments (optional)",
+        ["actions.workDir"] = "Working directory (optional)",
+        ["actions.workflow"] = "Workflow (file name or id; optional when the widget state carries it)",
+        ["actions.branch"] = "Branch (default main)",
+        ["actions.save"] = "Save action",
+        ["actions.needName"] = "✗ Enter a button label.",
+        ["actions.needUrl"] = "✗ Enter a URL.",
+        ["actions.needCommand"] = "✗ Enter a command.",
+        ["actions.saved"] = "✓ Action \"{0}\" saved — open a tile's detail window to see the button.",
+        ["actions.needsConfirm"] = "confirm",
+        ["actions.listEmpty"] = "No custom actions yet. Saved actions appear in the ACTIONS section of a widget's detail window.",
+        ["common.delete"] = "Delete",
     };
 
     private static readonly Dictionary<string, string> Chinese = new()
@@ -132,6 +175,49 @@ public static class UiStrings
         ["conn.mimoLoginSucceeded"] = "MiMo 控制台 Cookie 已获取——套餐用量卡将正常出数。",
         ["conn.mimoLoginFailed"] = "MiMo 登录窗异常：{0}",
         ["conn.mimoLoginTimeout"] = "登录窗超时（10 分钟），需要时请重新发起。",
+        ["provider.step.source"] = "1. 数据源",
+        ["provider.step.display"] = "2. 展示组件",
+        ["provider.step.action"] = "3. 动作",
+        ["provider.step.state.done"] = "已完成",
+        ["provider.step.state.active"] = "进行中",
+        ["provider.step.state.pending"] = "待前序完成",
+        ["provider.step.state.skipped"] = "两步组件，无需配置",
+        ["provider.step.pickTypeFirst"] = "先在步骤②选择组件类型，再为其配置动作。",
+        ["provider.step.noActions"] = "此组件类型没有可配置的动作——它是纯读数组件，两步即可完成。如仍想挂触发类动作，可到「自定义动作」页按组件类型添加。",
+        ["provider.step.builtInHeading"] = "内置动作（详情窗随状态自动出现，无需配置）：",
+        ["provider.step.builtin.retryFailedJobs"] = "重试失败的作业（运行记录带 run_id 时）",
+        ["provider.step.builtin.cancelRun"] = "取消运行（运行中/排队中）",
+        ["provider.step.addHeading"] = "添加动作（保存时自动限定到本类型）",
+        ["provider.step.existingHeading"] = "已对本类型生效的动作（全局可见的也列出）：",
+        ["provider.step.existingNone"] = "尚未为本类型配置动作。",
+        ["provider.step.scopeAll"] = "全部组件可见",
+        ["provider.step.scopeType"] = "仅本类型",
+        ["actions.type"] = "类型",
+        ["actions.type.http"] = "HTTP 请求（触发打包 / 部署）",
+        ["actions.type.webhook"] = "Webhook（带签名 / 凭据）",
+        ["actions.type.local.command"] = "本机命令",
+        ["actions.type.open.url"] = "打开链接",
+        ["actions.type.gh.workflow_dispatch"] = "触发 GitHub 工作流",
+        ["actions.name"] = "按钮名",
+        ["actions.namePlaceholder"] = "触发打包",
+        ["actions.confirm"] = "执行前确认",
+        ["actions.scope"] = "限定组件类型（可空 = 全部组件可见）",
+        ["actions.url"] = "URL",
+        ["actions.method"] = "Method（默认 GET）",
+        ["actions.body"] = "Body（可空）",
+        ["actions.command"] = "命令",
+        ["actions.args"] = "参数（可空）",
+        ["actions.workDir"] = "工作目录（可空）",
+        ["actions.workflow"] = "工作流（文件名或 id；组件状态自带时可空）",
+        ["actions.branch"] = "分支（默认 main）",
+        ["actions.save"] = "保存动作",
+        ["actions.needName"] = "✗ 请填写按钮名。",
+        ["actions.needUrl"] = "✗ 请填写 URL。",
+        ["actions.needCommand"] = "✗ 请填写命令。",
+        ["actions.saved"] = "✓ 动作「{0}」已保存——点悬浮 tile 打开详情窗即可看到按钮。",
+        ["actions.needsConfirm"] = "需确认",
+        ["actions.listEmpty"] = "尚无自定义动作。保存后出现在组件详情窗（点悬浮 tile）的 ACTIONS 区。",
+        ["common.delete"] = "删除",
     };
 
     private static IReadOnlyDictionary<string, string> _current = English;
@@ -234,4 +320,47 @@ public static class UiStrings
     public static string ConnMimoLoginSucceeded => Get("conn.mimoLoginSucceeded");
     public static string ConnMimoLoginFailed(string detail) => string.Format(CultureInfo.CurrentCulture, Get("conn.mimoLoginFailed"), detail);
     public static string ConnMimoLoginTimeout => Get("conn.mimoLoginTimeout");
+
+    // —— Provider 三步向导（WIZARD-3STEP-1：数据源 → 展示 → 动作）——
+    public static string ProviderStepSource => Get("provider.step.source");
+    public static string ProviderStepDisplay => Get("provider.step.display");
+    public static string ProviderStepAction => Get("provider.step.action");
+    /// <summary>步骤状态词（done/active/pending/skipped，也作 UIA ItemStatus 供 CI 断言）。</summary>
+    public static string ProviderStepStateText(string stateKey) => Get($"provider.step.state.{stateKey}");
+    public static string ProviderStepPickTypeFirst => Get("provider.step.pickTypeFirst");
+    public static string ProviderStepNoActions => Get("provider.step.noActions");
+    public static string ProviderStepBuiltInHeading => Get("provider.step.builtInHeading");
+    /// <summary>内置动作名：键为 WidgetActionCatalog 的 builtin.* 常量（provider.step.{key}）。</summary>
+    public static string ProviderStepBuiltIn(string key) => Get($"provider.step.{key}");
+    public static string ProviderStepAddHeading => Get("provider.step.addHeading");
+    public static string ProviderStepExistingHeading => Get("provider.step.existingHeading");
+    public static string ProviderStepExistingNone => Get("provider.step.existingNone");
+    public static string ProviderStepScopeAll => Get("provider.step.scopeAll");
+    public static string ProviderStepScopeType => Get("provider.step.scopeType");
+
+    // —— 动作编辑器（自定义动作页与向导步骤③共用）——
+    public static string ActionType => Get("actions.type");
+    /// <summary>动作类型标签；未登记的类型原样返回（不露键名）。</summary>
+    public static string ActionTypeLabel(string type)
+        => Get($"actions.type.{type}") is { } label && !label.StartsWith("actions.type.", StringComparison.Ordinal) ? label : type;
+    public static string ActionsName => Get("actions.name");
+    public static string ActionsNamePlaceholder => Get("actions.namePlaceholder");
+    public static string ActionsConfirm => Get("actions.confirm");
+    public static string ActionsScope => Get("actions.scope");
+    public static string ActionsUrl => Get("actions.url");
+    public static string ActionsMethod => Get("actions.method");
+    public static string ActionsBody => Get("actions.body");
+    public static string ActionsCommand => Get("actions.command");
+    public static string ActionsArgs => Get("actions.args");
+    public static string ActionsWorkDir => Get("actions.workDir");
+    public static string ActionsWorkflow => Get("actions.workflow");
+    public static string ActionsBranch => Get("actions.branch");
+    public static string ActionsSave => Get("actions.save");
+    public static string ActionsNeedName => Get("actions.needName");
+    public static string ActionsNeedUrl => Get("actions.needUrl");
+    public static string ActionsNeedCommand => Get("actions.needCommand");
+    public static string ActionsNeedsConfirm => Get("actions.needsConfirm");
+    public static string ActionsListEmpty => Get("actions.listEmpty");
+    public static string ActionsSaved(string name) => string.Format(CultureInfo.CurrentCulture, Get("actions.saved"), name);
+    public static string CommonDelete => Get("common.delete");
 }
