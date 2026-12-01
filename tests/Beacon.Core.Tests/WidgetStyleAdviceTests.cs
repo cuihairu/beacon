@@ -6,13 +6,20 @@ namespace Beacon.Core.Tests;
 /// <summary>
 /// 样式推荐（SET-UX-05，2026-11-24 原型落地批2）：按类型数据能力给模板候选推荐排序。行为锁：
 /// ① 兼容项在前（注册表序），首个兼容项即推荐档（画廊默认选中位同源）；
-/// ② 不兼容项殿后但保留（不再静默剔除），带 CanApply 同源中文原因——「为什么没有进度样式」要看得见；
+/// ② 不兼容项殿后但保留（不再静默剔除），带 CanApply 同源原因（随语言）——「为什么没有进度样式」要看得见；
 /// ③ 判定与画廊共用 CanApply（能力声明优先，缺声明回退当前值推断旧口径）；
-/// ④ 能力摘要（CapabilityNote）按声明能力给中文说明：进度+窗口 / 仅进度 / 仅窗口 /
+/// ④ 能力摘要（CapabilityNote）按声明能力给一句说明：进度+窗口 / 仅进度 / 仅窗口 /
 ///    仅金额 / 纯状态 / 未声明六种口吻各一句。
+/// I18N-SETTINGS-1 批 5a：原因/摘要/词表全经 UiStrings，本类锁中文态断言（与 UiStrings 同集合串行），
+///    Reasons_AndNotes_FollowLanguage 另锁英文态。
 /// </summary>
-public sealed class WidgetStyleAdviceTests
+[Collection("UiStrings")]
+public sealed class WidgetStyleAdviceTests : IDisposable
 {
+    public WidgetStyleAdviceTests() => UiStrings.SetLanguage("zh"); // 每例归位：断言锁中文句
+
+    public void Dispose() => UiStrings.SetLanguage("en");
+
     private static WidgetState State(double? progress) => new()
     {
         WidgetId = "w",
@@ -114,6 +121,29 @@ public sealed class WidgetStyleAdviceTests
         Assert.Equal("余额金额", DisplayTemplateKinds.Describe(DisplayTemplateKinds.Amount));
         Assert.Equal("状态读数", DisplayTemplateKinds.Describe(DisplayTemplateKinds.Status));
         Assert.Equal("bogus", DisplayTemplateKinds.Describe("bogus")); // 未认词表回原词
+    }
+
+    [Fact]
+    public void Reasons_AndNotes_FollowLanguage()
+    {
+        // 英文态：原因点名缺的能力词、行高预算句、能力摘要与模板名/参数标签全部换词（不漏键名）
+        UiStrings.SetLanguage("en");
+        var advice = WidgetStyleAdvice.List(DisplayTemplateKinds.ProgressOnly, State(null), "row");
+        Assert.Contains("exceeds the board status-row budget", advice[5].Reason!);
+        var status = WidgetStyleAdvice.List(DisplayTemplateKinds.StatusOnly, State(null));
+        Assert.Contains("no percentage data", status.First(row => !row.Ok).Reason!);
+        Assert.Equal("percentage", DisplayTemplateKinds.Describe(DisplayTemplateKinds.Progress));
+        Assert.Equal("multi-window readings", DisplayTemplateKinds.Describe(DisplayTemplateKinds.Windows));
+        Assert.Contains("greyed out", WidgetStyleAdvice.CapabilityNote(DisplayTemplateKinds.WindowsOnly));
+        Assert.Contains("status line is the default", WidgetStyleAdvice.CapabilityNote(DisplayTemplateKinds.StatusOnly));
+        var bar = DisplayTemplates.All.First(t => t.Id == "bar");
+        Assert.Equal("Bar", bar.Name);
+        Assert.Equal("Bar width", bar.Parameters["width"].Label);
+        Assert.Equal("bar.width", bar.Parameters["width"].LabelKey);
+        Assert.Equal("nolabel", new TemplateParameter("k", "nolabel", "text", "d").Label); // 未登记键退键本身
+        UiStrings.SetLanguage("zh");
+        Assert.Equal("横条", bar.Name);
+        Assert.Equal("条宽", bar.Parameters["width"].Label);
     }
 
     // —— SET-UX-ROW-2：切应用位置=清单跟着变（用户报「有些根本不是对应显示方式选项」）——

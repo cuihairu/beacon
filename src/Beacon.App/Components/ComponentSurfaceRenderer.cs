@@ -184,7 +184,7 @@ internal static class ComponentSurfaceRenderer
         {
             var widgetId = instance.Sources.GetValueOrDefault(name, "");
             host.Children.Add(ComponentText.Caption(
-                $"⚠ 缺少数据源：{name}（{widgetId}）",
+                UiStrings.RenderMissingSource(name, widgetId),
                 new SolidColorBrush(ThemeColors.Label())));
         }
         host.Children.Add(content);
@@ -201,7 +201,7 @@ internal static class ComponentSurfaceRenderer
         if (!Registry.TryGetValue(node.Type, out var factory))
         {
             // 未知类型：诊断占位可见可查（P3-01：定位到面的诊断），不静默吞也不炸
-            return ComponentText.Caption($"⚠ 未注册组件类型：{node.Type}", new SolidColorBrush(ThemeColors.Label()));
+            return ComponentText.Caption(UiStrings.RenderUnregisteredType(node.Type), new SolidColorBrush(ThemeColors.Label()));
         }
 
         NodeContext context;
@@ -214,7 +214,7 @@ internal static class ComponentSurfaceRenderer
         catch (Exception)
         {
             // 属性换算/工厂异常按坏节点处理：占位诊断顶住，兄弟节点照常渲染
-            return ComponentText.Caption($"⚠ 组件 {node.Type} 渲染失败", new SolidColorBrush(ThemeColors.Label()));
+            return ComponentText.Caption(UiStrings.RenderRenderFailed(node.Type), new SolidColorBrush(ThemeColors.Label()));
         }
 
         // card 单卡面（契约允许 Children，卡语义单内容）：首子进 Card，其余忽略；
@@ -262,7 +262,7 @@ internal static class ComponentSurfaceRenderer
         if (match is null
             || !ActionVisibility.IsVisible(match.Parameters, context.State?.WidgetType ?? "", context.State?.ConnectionId ?? ""))
         {
-            return ComponentText.Caption($"⚠ 动作不可用：{id}", new SolidColorBrush(ThemeColors.Label()));
+            return ComponentText.Caption(UiStrings.RenderActionUnavailable(id), new SolidColorBrush(ThemeColors.Label()));
         }
         var action = match;
         return ComponentAction.Button(
@@ -296,7 +296,7 @@ internal static class ComponentSurfaceRenderer
     /// <summary>「等待数据」占位（评审 G07 缺失值区分）：绑定在而值缺席的进度位/数值位统一出它，
     /// 与有效 0%（空轨/空环/0% 读数）显式区分。</summary>
     private static FrameworkElement WaitingDataCaption()
-        => ComponentText.Caption("等待数据", new SolidColorBrush(ThemeColors.Label()));
+        => ComponentText.Caption(UiStrings.RenderWaiting, new SolidColorBrush(ThemeColors.Label()));
 
     private enum ProgressSource { Bound, Static, Missing }
 

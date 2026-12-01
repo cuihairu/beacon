@@ -28,6 +28,8 @@ namespace Beacon.App.Windows;
 /// 空状态/首取数前照常定向（列表按类型能力 DataKinds 列全，不把「这次没值」当「不支持」）；
 /// 预览订阅状态事件实时重渲；模板参数滑杆表单（Build(overrides) + 恢复回填）；样式恢复
 /// 反解（Identify）不再默认横条；「恢复传统渲染」兜底；关键控件带 style-* AutomationId（CI）。
+/// I18N-SETTINGS-1 批 5a：窗题/栏头/副题/预览/样式行/表单/下拉选项/按钮/反馈全部经 UiStrings
+/// gallery.* 取词（目录与属性表改计算属性，建窗时按当前语言解析；AutomationId 仍为语言无关稳定键）。
 /// </summary>
 internal sealed class SampleGalleryWindow : Window
 {
@@ -47,68 +49,70 @@ internal sealed class SampleGalleryWindow : Window
 
     private sealed record CatalogEntry(string Type, string Name, string Desc);
 
-    /// <summary>类型目录（键即 ComponentSurfaceRenderer.Registry 词汇，顺序即展示序）。</summary>
-    private static readonly CatalogEntry[] Catalog =
+    /// <summary>类型目录（键即 ComponentSurfaceRenderer.Registry 词汇，顺序即展示序）；名/说明经 UiStrings
+    /// gallery.kind.{type}.* 取词——计算属性，每次访问按当前语言解析（批 5a）。</summary>
+    private static CatalogEntry[] Catalog =>
     [
-        new("text", "文本", "主体或说明文一行；可调字号与色调"),
-        new("sectionlabel", "区块标签", "小节标题（弱化基色）"),
-        new("metric", "指标", "大数字 + 单位，字号可调"),
-        new("keyvalue", "键值对", "左标签右值（配 row 排布）"),
-        new("progress", "进度条", "0..1 归一化，档位色随值"),
-        new("statusdot", "状态灯", "按严重度取色的圆点"),
-        new("badge", "徽标", "计数圆标（未读数口径）"),
-        new("divider", "分隔线", "水平分隔线"),
-        new("actionbutton", "动作按钮", "执行动作；预览恒出诊断占位（动作全集只在真实面接入）"),
-        new("row", "横排", "横向排列子件，间距可调（示例含演示子件）"),
-        new("column", "竖排", "纵向排列子件，间距可调（示例含演示子件）"),
-        new("card", "卡片", "单内容卡面，内边距可调（示例含演示子件）"),
+        new("text", UiStrings.GalleryKindTextName, UiStrings.GalleryKindTextDesc),
+        new("sectionlabel", UiStrings.GalleryKindSectionlabelName, UiStrings.GalleryKindSectionlabelDesc),
+        new("metric", UiStrings.GalleryKindMetricName, UiStrings.GalleryKindMetricDesc),
+        new("keyvalue", UiStrings.GalleryKindKeyvalueName, UiStrings.GalleryKindKeyvalueDesc),
+        new("progress", UiStrings.GalleryKindProgressName, UiStrings.GalleryKindProgressDesc),
+        new("statusdot", UiStrings.GalleryKindStatusdotName, UiStrings.GalleryKindStatusdotDesc),
+        new("badge", UiStrings.GalleryKindBadgeName, UiStrings.GalleryKindBadgeDesc),
+        new("divider", UiStrings.GalleryKindDividerName, UiStrings.GalleryKindDividerDesc),
+        new("actionbutton", UiStrings.GalleryKindActionbuttonName, UiStrings.GalleryKindActionbuttonDesc),
+        new("row", UiStrings.GalleryKindRowName, UiStrings.GalleryKindRowDesc),
+        new("column", UiStrings.GalleryKindColumnName, UiStrings.GalleryKindColumnDesc),
+        new("card", UiStrings.GalleryKindCardName, UiStrings.GalleryKindCardDesc),
     ];
 
-    /// <summary>类型 → 可编辑属性（when 条件对所有类型通用，表单构建时统一追加）。</summary>
-    private static readonly Dictionary<string, PropSpec[]> PropSchema = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>类型 → 可编辑属性（when 条件对所有类型通用，表单构建时统一追加）。标签/样例值经 UiStrings
+    /// gallery.prop.* / gallery.sample.* 取词——计算属性，建表单时按当前语言解析（批 5a）。</summary>
+    private static Dictionary<string, PropSpec[]> PropSchema => new(StringComparer.OrdinalIgnoreCase)
     {
         ["text"] =
         [
-            new("text", "文本", PropKind.Text, "GLM · ¥110.00"),
-            new("size", "字号", PropKind.Size, "body"),
-            new("tone", "色调", PropKind.Tone, ""),
+            new("text", UiStrings.GalleryPropText, PropKind.Text, "GLM · ¥110.00"),
+            new("size", UiStrings.GalleryPropFontSize, PropKind.Size, "body"),
+            new("tone", UiStrings.GalleryPropTone, PropKind.Tone, ""),
         ],
-        ["sectionlabel"] = [new("text", "标签", PropKind.Text, "用量")],
+        ["sectionlabel"] = [new("text", UiStrings.GalleryPropLabel, PropKind.Text, UiStrings.GallerySampleUsage)],
         ["metric"] =
         [
-            new("value", "数值", PropKind.Text, "72"),
-            new("unit", "单位", PropKind.Text, "GB"),
-            new("fontSize", "字号", PropKind.Slider, "20", 12, 40),
+            new("value", UiStrings.GalleryPropValue, PropKind.Text, "72"),
+            new("unit", UiStrings.GalleryPropUnit, PropKind.Text, "GB"),
+            new("fontSize", UiStrings.GalleryPropFontSize, PropKind.Slider, "20", 12, 40),
         ],
         ["keyvalue"] =
         [
-            new("key", "标签", PropKind.Text, "repo"),
-            new("value", "值", PropKind.Text, "cuihairu/beacon"),
+            new("key", UiStrings.GalleryPropLabel, PropKind.Text, "repo"),
+            new("value", UiStrings.GalleryPropPlainValue, PropKind.Text, "cuihairu/beacon"),
         ],
         ["progress"] =
         [
-            new("progress", "进度值", PropKind.Slider, "0.52", 0, 1),
-            new("width", "宽度", PropKind.Slider, "220", 40, 320),
+            new("progress", UiStrings.GalleryPropProgress, PropKind.Slider, "0.52", 0, 1),
+            new("width", UiStrings.GalleryPropWidth, PropKind.Slider, "220", 40, 320),
         ],
         ["statusdot"] =
         [
-            new("severity", "严重度", PropKind.Severity, "success"),
-            new("size", "尺寸", PropKind.Slider, "8", 4, 24),
+            new("severity", UiStrings.GalleryPropSeverity, PropKind.Severity, "success"),
+            new("size", UiStrings.GalleryPropSize, PropKind.Slider, "8", 4, 24),
         ],
         ["badge"] =
         [
-            new("text", "文本", PropKind.Text, "3"),
-            new("tone", "色调", PropKind.Tone, "bad"),
+            new("text", UiStrings.GalleryPropText, PropKind.Text, "3"),
+            new("tone", UiStrings.GalleryPropTone, PropKind.Tone, "bad"),
         ],
         ["divider"] = [],
         ["actionbutton"] =
         [
-            new("text", "按钮文字", PropKind.Text, "打开文档"),
-            new("data-action", "动作 ID", PropKind.Text, "open-quota-doc"),
+            new("text", UiStrings.GalleryPropButtonText, PropKind.Text, UiStrings.GallerySampleOpenDocs),
+            new("data-action", UiStrings.GalleryPropActionId, PropKind.Text, "open-quota-doc"),
         ],
-        ["row"] = [new("gap", "间距", PropKind.Spacing, "md")],
-        ["column"] = [new("gap", "间距", PropKind.Spacing, "md")],
-        ["card"] = [new("pad", "内边距", PropKind.Spacing, "md")],
+        ["row"] = [new("gap", UiStrings.GalleryPropGap, PropKind.Spacing, "md")],
+        ["column"] = [new("gap", UiStrings.GalleryPropGap, PropKind.Spacing, "md")],
+        ["card"] = [new("pad", UiStrings.GalleryPropPadding, PropKind.Spacing, "md")],
     };
 
     private readonly UiPalette _palette;
@@ -153,7 +157,7 @@ internal sealed class SampleGalleryWindow : Window
     /// <param name="targetState">定向模式当前状态（可空：null=等待数据；预览随状态事件刷新）。</param>
     /// <param name="applyTargeted">定向模式应用回调（树根, 面）→ 反馈文案；与 targetWidgetId 成对传入。</param>
     /// <param name="resetTargeted">定向模式「恢复此处默认」回调（面）→ 反馈文案（SET-UX-06：只清选中位置，其余面保留）。</param>
-    /// <param name="surfaceStyleName">定向模式各面已设样式名查询（面 → 模板中文名/「自定义树」，null=未单独设置；SET-UX-06 继承态行）。</param>
+    /// <param name="surfaceStyleName">定向模式各面已设样式名查询（面 → 模板名/「自定义树」——设置页按当前语言取名，null=未单独设置；SET-UX-06 继承态行）。</param>
     /// <param name="openIslandCenter">「打开组件中心对照」回调（岛收起行不走样式树；可空=不显示跳转）。</param>
     /// <param name="restoreTemplateId">样式恢复：当前已存模板 Id（null=按能力筛选首项）。</param>
     /// <param name="restoreSurface">样式恢复：当前已存面（默认 tile）。</param>
@@ -194,7 +198,7 @@ internal sealed class SampleGalleryWindow : Window
         }
         _palette = new UiPalette(runtime.Config); // 档位/状态色同正式窗解析链
 
-        Title = "Beacon · 组件中心";
+        Title = UiStrings.GalleryWindowTitle;
         Content = BuildContent();
         ((FrameworkElement)Content).Loaded += OnContentLoaded;
         // B-601 同款 ESC 键盘关闭：画廊窗此前无任何键盘关闭路径（2026-11-26 imac 键盘走查发现，
@@ -300,7 +304,7 @@ internal sealed class SampleGalleryWindow : Window
         var catalog = new StackPanel { Spacing = 8 };
         catalog.Children.Add(new TextBlock
         {
-            Text = IsTargeted ? "展示样式" : "组件",
+            Text = IsTargeted ? UiStrings.GalleryCatalogStyles : UiStrings.GalleryCatalogComponents,
             FontSize = DesignTokens.FontHeader,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = _heading,
@@ -339,7 +343,7 @@ internal sealed class SampleGalleryWindow : Window
         var preview = new StackPanel { Spacing = 8 };
         preview.Children.Add(new TextBlock
         {
-            Text = "预览",
+            Text = UiStrings.GalleryPreviewTitle,
             FontSize = DesignTokens.FontHeader,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = _heading,
@@ -362,7 +366,7 @@ internal sealed class SampleGalleryWindow : Window
         };
         // Border 只设 AutomationId 不进 UIA 树：必须补 SetName 造 peer（CI 读预览区文本要过它）
         AutomationProperties.SetAutomationId(previewBox, "style-preview");
-        AutomationProperties.SetName(previewBox, "样式预览");
+        AutomationProperties.SetName(previewBox, UiStrings.GalleryPreviewA11yName);
         preview.Children.Add(previewBox);
         _previewCaption = ComponentText.Caption(PreviewCaptionText(), _muted);
         preview.Children.Add(_previewCaption);
@@ -416,7 +420,7 @@ internal sealed class SampleGalleryWindow : Window
 
         var apply = new Button
         {
-            Content = IsTargeted ? $"应用到{SurfaceLabel(_applySurface)}" : "载入组件树编辑器", // SET-UX-06：文案随位置变
+            Content = IsTargeted ? UiStrings.GalleryApplyTo(SurfaceLabel(_applySurface)) : UiStrings.GalleryApplyLoadEditor, // SET-UX-06：文案随位置变
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         AutomationProperties.SetAutomationId(apply, "style-apply"); // CI：应用动作
@@ -428,7 +432,7 @@ internal sealed class SampleGalleryWindow : Window
             // 恢复此处默认（SET-UX-06，评审 P1 兜底收口）：只清当前选中位置，其余位置保留；反馈经 _feedback。
             var reset = new Button
             {
-                Content = "恢复此处默认",
+                Content = UiStrings.GalleryResetHere,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, DesignTokens.Space6, 0, 0),
             };
@@ -437,9 +441,7 @@ internal sealed class SampleGalleryWindow : Window
             editor.Children.Add(reset);
         }
         editor.Children.Add(ComponentText.Caption(
-            IsTargeted
-                ? "应用即校验落盘并按该组件最新状态即时重渲（不取数）；高级组合仍可回设置页「组件树」编辑器。"
-                : "载入后回设置页「组件」标签点「保存组件树」落盘（单一保存链）；JSON 框可选中复制。",
+            IsTargeted ? UiStrings.GalleryNoteTargeted : UiStrings.GalleryNoteGeneric,
             _muted));
         Grid.SetColumn(editor, 4);
         root.Children.Add(editor);
@@ -508,7 +510,7 @@ internal sealed class SampleGalleryWindow : Window
     {
         if (_resetTargeted is null)
         {
-            Feedback("✗ 本窗未接入设置页（请从组件行「展示样式」进入）。", error: true);
+            Feedback(UiStrings.GalleryFeedbackNotWiredTargeted, error: true);
             return;
         }
         var message = _resetTargeted(_applySurface);
@@ -520,26 +522,26 @@ internal sealed class SampleGalleryWindow : Window
     {
         if (!IsTargeted)
         {
-            return "12 个声明式组件类型（渲染注册表词汇）。";
+            return UiStrings.GalleryCaptionGeneric;
         }
         // SET-UX-05：能力摘要单源（WidgetStyleAdvice.CapabilityNote）——按类型声明能力给一句说明，
         // 置灰原因在条目行内直显，副题不再复述「有没有百分比」的二分口径。
         var capability = _targetState is null
-            ? $"{WidgetStyleAdvice.CapabilityNote(_dataKinds)}（当前等待数据，样式先应用、数据到了即显。）"
+            ? UiStrings.GalleryCaptionWaiting(WidgetStyleAdvice.CapabilityNote(_dataKinds))
             : WidgetStyleAdvice.CapabilityNote(_dataKinds);
         // SET-UX-ROW-2：清单是「能力 + 应用面」双维度筛选，副题把面口径也讲明（切位置=清单跟着变）
-        return $"{capability} 清单按「{SurfaceLabel(_applySurface)}」适用性过滤——超出该面高度预算的样式置灰并给原因。";
+        return UiStrings.GalleryCaptionFiltered(capability, SurfaceLabel(_applySurface));
     }
 
     private string PreviewCaptionText()
     {
         if (!IsTargeted)
         {
-            return "预览样例状态：severity=warning、progress=0.52、summary=GLM · ¥110.00（when 条件按此求值）。";
+            return UiStrings.GalleryPreviewCaptionGeneric;
         }
         return _targetState is null
-            ? "等待数据（首次取数前）：样式树已就绪，进度位呈「等待数据」占位，数据到了即显。"
-            : "预览即该组件最新真实状态；状态更新随事件实时重渲（实时预览）。";
+            ? UiStrings.GalleryPreviewCaptionWaiting
+            : UiStrings.GalleryPreviewCaptionLive;
     }
 
     private void UpdatePreviewCaption()
@@ -570,12 +572,12 @@ internal sealed class SampleGalleryWindow : Window
         _catalogList.Items.Clear();
         foreach (var advice in WidgetStyleAdvice.List(_dataKinds, _targetState, surface))
         {
-            var title = advice.Recommended ? $"{advice.Name} · 推荐" : advice.Name;
+            var title = advice.Recommended ? UiStrings.GalleryStyleRecommended(advice.Name) : advice.Name;
             var line = new StackPanel { Spacing = 1 };
             line.Children.Add(new TextBlock { Text = title, FontSize = DesignTokens.FontBody, Foreground = _body });
             line.Children.Add(new TextBlock
             {
-                Text = advice.Ok ? advice.Desc : $"不可用：{advice.Reason}",
+                Text = advice.Ok ? advice.Desc : UiStrings.GalleryStyleUnavailable(advice.Reason ?? ""),
                 FontSize = DesignTokens.FontCaption,
                 Foreground = _muted,
                 TextWrapping = TextWrapping.Wrap,
@@ -621,10 +623,10 @@ internal sealed class SampleGalleryWindow : Window
         if (IsTargeted)
         {
             var template = TemplateOf(_templateId);
-            _formHeader.Text = $"样式 · {template.Name}";
+            _formHeader.Text = UiStrings.GalleryFormStyleHeader(template.Name);
             // SET-UX-06 位置优先（2026-11-24 原型落地批2）：应用位置置顶（桌面/看板状态行/详情各面
             // 独立设置），继承态紧随其下——先选「改哪里」，再看「当前是不是默认」。
-            _formHost.Children.Add(ComponentText.Caption("应用位置（各面独立设置）：", _muted));
+            _formHost.Children.Add(ComponentText.Caption(UiStrings.GalleryFormSurfaceHeader, _muted));
             _formHost.Children.Add(SurfacePicker());
             _inheritanceCaption = ComponentText.Caption(InheritanceText(_applySurface), _muted);
             _formHost.Children.Add(_inheritanceCaption);
@@ -651,13 +653,12 @@ internal sealed class SampleGalleryWindow : Window
                 row.Children.Add(control);
                 _formHost.Children.Add(row);
             }
-            _formHost.Children.Add(ComponentText.Caption(
-                "应用只改所选位置，其余位置保留；自由组合回设置页「组件树」编辑器。", _muted));
+            _formHost.Children.Add(ComponentText.Caption(UiStrings.GalleryFormSurfaceNote, _muted));
             if (_openIslandCenter is not null)
             {
                 var islandLink = new HyperlinkButton
                 {
-                    Content = "悬浮岛收起行不走样式树（读摘要+级别）——打开组件中心对照",
+                    Content = UiStrings.GalleryFormIslandLink,
                     Padding = new Thickness(0),
                 };
                 islandLink.Click += (_, _) => _openIslandCenter();
@@ -668,7 +669,7 @@ internal sealed class SampleGalleryWindow : Window
 
         var entry = Catalog.FirstOrDefault(item => string.Equals(item.Type, _selectedType, StringComparison.Ordinal))
             ?? Catalog[0];
-        _formHeader.Text = $"参数 · {entry.Name}（{entry.Type}）";
+        _formHeader.Text = UiStrings.GalleryFormParamHeader(entry.Name, entry.Type);
         _values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         var specs = new List<PropSpec>();
@@ -676,7 +677,7 @@ internal sealed class SampleGalleryWindow : Window
         {
             specs.AddRange(declared);
         }
-        specs.Add(new PropSpec("when", "条件", PropKind.Text, ""));
+        specs.Add(new PropSpec("when", UiStrings.GalleryPropWhen, PropKind.Text, ""));
 
         foreach (var spec in specs)
         {
@@ -705,10 +706,10 @@ internal sealed class SampleGalleryWindow : Window
     {
         return spec.Kind switch
         {
-            PropKind.Size => BuildCombo(spec, [("正文", "body"), ("说明文", "caption")]),
-            PropKind.Tone => BuildCombo(spec, [("默认", ""), ("信息", "info"), ("正常", "ok"), ("警告", "warn"), ("错误", "bad")]),
-            PropKind.Severity => BuildCombo(spec, [("信息", "info"), ("成功", "success"), ("警告", "warning"), ("错误", "error"), ("严重", "critical")]),
-            PropKind.Spacing => BuildCombo(spec, [("默认", ""), ("紧凑", "sm"), ("标准", "md"), ("宽松", "lg")]),
+            PropKind.Size => BuildCombo(spec, [(UiStrings.GalleryOptBody, "body"), (UiStrings.GalleryOptCaption, "caption")]),
+            PropKind.Tone => BuildCombo(spec, [(UiStrings.GalleryOptDefault, ""), (UiStrings.GalleryOptInfo, "info"), (UiStrings.GalleryOptOk, "ok"), (UiStrings.GalleryOptWarn, "warn"), (UiStrings.GalleryOptBad, "bad")]),
+            PropKind.Severity => BuildCombo(spec, [(UiStrings.GalleryOptInfo, "info"), (UiStrings.GalleryOptSuccess, "success"), (UiStrings.GalleryOptWarn, "warning"), (UiStrings.GalleryOptError, "error"), (UiStrings.GalleryOptCritical, "critical")]),
+            PropKind.Spacing => BuildCombo(spec, [(UiStrings.GalleryOptDefault, ""), (UiStrings.GalleryOptSm, "sm"), (UiStrings.GalleryOptMd, "md"), (UiStrings.GalleryOptLg, "lg")]),
             PropKind.Slider => BuildSlider(spec),
             _ => BuildTextBox(spec),
         };
@@ -808,7 +809,7 @@ internal sealed class SampleGalleryWindow : Window
     {
         var combo = new ComboBox { MinWidth = 150 };
         AutomationProperties.SetAutomationId(combo, "style-surface-box"); // CI：应用面选择
-        foreach (var (label, value) in new[] { ("桌面 tile", "tile"), ("看板状态行 row", "row"), ("详情 detail", "detail") })
+        foreach (var (label, value) in new[] { (UiStrings.GallerySurfaceOptionTile, "tile"), (UiStrings.GallerySurfaceOptionRow, "row"), (UiStrings.GallerySurfaceOptionDetail, "detail") })
         {
             var item = new ComboBoxItem { Content = label, Tag = value };
             AutomationProperties.SetAutomationId(item, $"style-surface-{value}"); // CI：Select-ComboItemById 候选锚
@@ -835,17 +836,17 @@ internal sealed class SampleGalleryWindow : Window
     /// <summary>位置词汇的 UI 名（封闭三面直配）。</summary>
     private static string SurfaceLabel(string surface) => surface switch
     {
-        "row" => "看板状态行",
-        "detail" => "详情",
-        _ => "桌面",
+        "row" => UiStrings.GallerySurfaceRow,
+        "detail" => UiStrings.GallerySurfaceDetail,
+        _ => UiStrings.GallerySurfaceTile,
     };
 
     /// <summary>继承态行文案（SET-UX-06）：该位置已单独设置 → 「此处已单独设置 · 模板名/自定义树」；
     /// 未设置 → 「跟随默认样式」。样式名经设置页单源查询（Identify 反解）。</summary>
     private string InheritanceText(string surface)
         => _surfaceStyleName?.Invoke(surface) is { } name
-            ? $"此处已单独设置 · {name}"
-            : "跟随默认样式";
+            ? UiStrings.GalleryInheritSet(name)
+            : UiStrings.GalleryInheritFollow;
 
     private void RefreshInheritanceCaption()
     {
@@ -861,7 +862,7 @@ internal sealed class SampleGalleryWindow : Window
     {
         if (IsTargeted && _applyButton is not null)
         {
-            _applyButton.Content = $"应用到{SurfaceLabel(_applySurface)}";
+            _applyButton.Content = UiStrings.GalleryApplyTo(SurfaceLabel(_applySurface));
         }
     }
 
@@ -887,7 +888,7 @@ internal sealed class SampleGalleryWindow : Window
         _previewHost.Children.Clear();
         _previewHost.Children.Add(ComponentSurfaceRenderer.Render(instance, previewState, _palette));
 
-        _jsonHeader.Text = $"JSON（{surface} 面）";
+        _jsonHeader.Text = UiStrings.GalleryJsonHeader(surface);
         _jsonBox.Text = BeaconJson.Serialize(
             new Dictionary<string, ComponentDescriptor>(StringComparer.OrdinalIgnoreCase) { [surface] = rootDescriptor },
             indented: true);
@@ -924,7 +925,7 @@ internal sealed class SampleGalleryWindow : Window
                     Type = "text",
                     Props = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                     {
-                        ["text"] = "卡面演示子件（落盘后可在树编辑器删改）",
+                        ["text"] = UiStrings.GallerySampleCardChild,
                     },
                 },
             ];
@@ -942,7 +943,7 @@ internal sealed class SampleGalleryWindow : Window
                 Type = "text",
                 Props = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["text"] = "子件一",
+                    ["text"] = UiStrings.GallerySampleChild1,
                     ["tone"] = "ok",
                 },
             },
@@ -974,7 +975,7 @@ internal sealed class SampleGalleryWindow : Window
         {
             if (_applyTargeted is null)
             {
-                Feedback("✗ 本窗未接入设置页（请从组件行「展示样式」进入）。", error: true);
+                Feedback(UiStrings.GalleryFeedbackNotWiredTargeted, error: true);
                 return;
             }
             // 参数覆盖随应用落盘（表单值即生成器覆盖键；Build 内部再钳 slider 到声明区间）
@@ -987,7 +988,7 @@ internal sealed class SampleGalleryWindow : Window
         }
         if (_applyToSettings is null)
         {
-            Feedback("✗ 本窗未接入设置页（请从设置「关于」区的「组件中心」进入）。", error: true);
+            Feedback(UiStrings.GalleryFeedbackNotWiredGeneric, error: true);
             return;
         }
         var message = _applyToSettings(BuildDescriptor());

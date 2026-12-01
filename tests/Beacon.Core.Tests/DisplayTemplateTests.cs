@@ -11,9 +11,15 @@ namespace Beacon.Core.Tests;
 /// 2026-10-27 评审 P0/P1 能力闭环升级：能力级筛选（dataKinds）不把「这次没值」等同
 /// 「不支持进度」；模板身份反解（Identify）供样式恢复；参数覆盖（Build(overrides)）
 /// 供实时参数表单；数字卡去双百分号（percent 选择器自带 %）。
+/// I18N-SETTINGS-1 批 5a：CanApply 原因/模板名经 UiStrings 随语言——中文原因断言锁 zh 态（与 UiStrings 同集合串行）。
 /// </summary>
-public sealed class DisplayTemplateTests
+[Collection("UiStrings")]
+public sealed class DisplayTemplateTests : IDisposable
 {
+    public DisplayTemplateTests() => UiStrings.SetLanguage("zh");
+
+    public void Dispose() => UiStrings.SetLanguage("en");
+
     private static WidgetState State(double? progress) => new()
     {
         WidgetId = "w1",

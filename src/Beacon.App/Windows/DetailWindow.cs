@@ -299,11 +299,11 @@ internal sealed class DetailWindow : Window
             // ——dispatch 响应不携带 run id，不猜测最近一次 run；新 run 出现后随状态刷新自动接上。
             if (runId is not null)
             {
-                root.Children.Add(ComponentText.Caption($"run 关联：{runId}", muted));
+                root.Children.Add(ComponentText.Caption(UiStrings.DetailRunLinked(runId), muted));
             }
             else if (_state.Payload.ContainsKey("repo") && _state.Payload.ContainsKey("workflow"))
             {
-                root.Children.Add(ComponentText.Caption("run 关联：尚未关联（状态未携带 run id，不猜测最近一次 run）", muted));
+                root.Children.Add(ComponentText.Caption(UiStrings.DetailRunUnlinked, muted));
             }
             root.Children.Add(actions);
         }
@@ -321,7 +321,7 @@ internal sealed class DetailWindow : Window
 
     private async Task RetryAsync(WidgetConfig widget, string runId)
     {
-        if (!await ConfirmAsync($"重跑 {widget.Config.GetValueOrDefault("repo")} 的 run {runId} 失败 job？"))
+        if (!await ConfirmAsync(UiStrings.DetailConfirmRerun(runId, widget.Config.GetValueOrDefault("repo") ?? "")))
         {
             return;
         }
@@ -336,7 +336,7 @@ internal sealed class DetailWindow : Window
 
     private async Task CancelAsync(WidgetConfig widget, string runId)
     {
-        if (!await ConfirmAsync($"取消 {widget.Config.GetValueOrDefault("repo")} 的 run {runId}？"))
+        if (!await ConfirmAsync(UiStrings.DetailConfirmCancelRun(runId, widget.Config.GetValueOrDefault("repo") ?? "")))
         {
             return;
         }
@@ -353,7 +353,7 @@ internal sealed class DetailWindow : Window
     private async Task RunCustomAsync(ActionConfig action)
     {
         if (action.RequireConfirmation
-            && !await ConfirmAsync($"执行「{action.Name ?? action.Id}」（{action.Type}）？"))
+            && !await ConfirmAsync(UiStrings.DetailConfirmAction(action.Name ?? action.Id, action.Type)))
         {
             return;
         }
@@ -381,7 +381,7 @@ internal sealed class DetailWindow : Window
         }
         _actionRunning = true;
         SetActionsEnabled(false);
-        _resultText.Text = "执行中…";
+        _resultText.Text = UiStrings.DetailExecuting;
         try
         {
             var result = await _runtime.Actions.ExecuteAsync(action, new ActionExecutionContext { SourceState = _state });
@@ -424,10 +424,10 @@ internal sealed class DetailWindow : Window
         var dialog = new ContentDialog
         {
             XamlRoot = Content.XamlRoot,
-            Title = "确认操作",
+            Title = UiStrings.DetailDialogTitle,
             Content = message,
-            PrimaryButtonText = "确认",
-            CloseButtonText = "取消",
+            PrimaryButtonText = UiStrings.DetailDialogOk,
+            CloseButtonText = UiStrings.DetailDialogCancel,
             DefaultButton = ContentDialogButton.Close,
         };
         _dialogOpen = true; // 对话框打开期间 ApplyState 跳过整树重建（XamlRoot 不可被换树）

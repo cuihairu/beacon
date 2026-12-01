@@ -158,7 +158,7 @@ public sealed class EdgeSurfaceCoverageTests
         Assert.Equal(2, field.Choices!.Count);
 
         var template = new DisplayTemplates.DisplayTemplate(
-            "id", "n", "d", new HashSet<string>(), new Dictionary<string, TemplateParameter>(), 24, _ => null!);
+            "id", new HashSet<string>(), new Dictionary<string, TemplateParameter>(), 24, _ => null!);
         Assert.Equal("id", template.Id);
         Assert.False(template.RequiresProgress);
     }

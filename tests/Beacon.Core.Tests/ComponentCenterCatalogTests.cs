@@ -139,7 +139,12 @@ public sealed class ComponentCenterCatalogTests
 
     [Fact]
     public void ItemLabel_NoLabel_FallsBackToTypeShortName()
-        => Assert.Equal("火山方舟", ComponentCenterCatalog.ItemLabel(Widget("w-1", "ark.usage")));
+    {
+        Assert.Equal("Volcano Ark", ComponentCenterCatalog.ItemLabel(Widget("w-1", "ark.usage"))); // 批 5a：类型短名随语言
+        UiStrings.SetLanguage("zh");
+        Assert.Equal("火山方舟", ComponentCenterCatalog.ItemLabel(Widget("w-1", "ark.usage")));
+        UiStrings.SetLanguage("en"); // 收尾复位
+    }
 
     // —— 显隐判定与写入（缺省=可见、幂等） ——
 

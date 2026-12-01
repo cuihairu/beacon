@@ -7,6 +7,7 @@ namespace Beacon.Core.Tests;
 /// <summary>
 /// PANEL-UPGRADE-1 看板事件动态（TimelineEntries.Board）：来源过滤（QuickPanelFilter 同口径）、
 /// 时刻降序、截断保留最新、字段逐行映射。通知时间线 Of 既有口径在 ComponentDataTests。
+/// 批 5a：来源位=SourceLabel 显示名（随语言，断言经同一函数取期望，不写死中文）；过滤键=稳定键。
 /// </summary>
 public class TimelineEntriesTests
 {
@@ -24,7 +25,7 @@ public class TimelineEntriesTests
         => new(
             new DateTimeOffset(2026, 11, 5, 10, 0, second, TimeSpan.Zero),
             State(widgetId, widgetType, severity, summary),
-            QuickPanelFilter.SourceKey(widgetType));
+            QuickPanelFilter.SourceLabel(widgetType));
 
     [Fact]
     public void Board_EmptyEvents_ReturnsEmpty()
@@ -85,7 +86,7 @@ public class TimelineEntriesTests
             Event(3, "w-usage", "bigmodel.usage", Severity.Error, "quota"),
         ];
 
-        var rows = TimelineEntries.Board(events, activeSource: "CI");
+        var rows = TimelineEntries.Board(events, activeSource: QuickPanelFilter.CiSourceKey);
 
         var row = Assert.Single(rows);
         Assert.Equal("ci ok", row.Summary);
@@ -128,7 +129,7 @@ public class TimelineEntriesTests
         Assert.Matches(@"^\d{2}:\d{2}:\d{2}$", row.Time);
         Assert.Equal(at.ToLocalTime().ToString("HH:mm:ss"), row.Time);
         Assert.Equal(Severity.Error, row.Severity);
-        Assert.Equal("智谱", row.Source);
+        Assert.Equal(evt.Source, row.Source); // 来源位=事件自带显示名（面板侧 SourceLabel 算好传入，Board 原样透传）
         Assert.Equal("quota 95%", row.Summary);
         Assert.Equal("w-1", row.WidgetId);
         Assert.Same(evt.State, row.State); // 事件时点快照随行（RECENT 单击进 L3 用）

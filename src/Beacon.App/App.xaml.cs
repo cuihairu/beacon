@@ -158,7 +158,7 @@ public partial class App : Application
         }
 
         guard.OnActivate(() => Dispatcher.EnqueueGuarded(() =>
-            Services.GetRequiredService<TrayIconService>().ShowBalloon("Beacon", "Beacon 已在运行。")));
+            Services.GetRequiredService<TrayIconService>().ShowBalloon("Beacon", UiStrings.AppBalloonAlreadyRunning)));
 
         // B-504/B-602：运行时先行装配，L2 Quick Panel 直接消费事件流（缓存优先，打开零等待）
         var runtime = BeaconRuntime.Start(toast, _logger);
@@ -203,12 +203,12 @@ public partial class App : Application
         tray.ExitRequested += () => Dispatcher.EnqueueGuarded(ShutdownApp);
         tray.Initialize();
         // 托盘常驻无主窗口：启动即给可见反馈，避免被当成「点了没反应」
-        tray.ShowBalloon("Beacon", "已启动并常驻托盘——状态胶囊在屏幕右下角，点胶囊或托盘图标打开面板。");
+        tray.ShowBalloon("Beacon", UiStrings.AppBalloonStarted);
         // 配置读取失败的一次性托盘警示放最后发（覆盖启动气泡，警示是用户更需要看到的）
         if (runtime.Config.LoadErrors.Count > 0)
         {
             tray.ShowBalloon("Beacon",
-                $"有 {runtime.Config.LoadErrors.Count} 个配置文件读取失败（已尝试 .bak 备份恢复，损坏原件留档 *.corrupt），详见日志。",
+                UiStrings.AppBalloonConfigFailed(runtime.Config.LoadErrors.Count),
                 Infrastructure.NativeMethods.NIIF_WARNING);
         }
 
@@ -357,7 +357,7 @@ public partial class App : Application
         hotkey.Triggered += ToggleBoard; // 看板载体开关：关=不可唤起、已开即收
         if (!hotkey.Register(string.IsNullOrWhiteSpace(config.Hotkey) ? "Ctrl+Alt+B" : config.Hotkey))
         {
-            tray.ShowBalloon("Beacon", $"热键 {config.Hotkey} 注册失败（可能被占用），可在设置中更换。", Infrastructure.NativeMethods.NIIF_WARNING);
+            tray.ShowBalloon("Beacon", UiStrings.AppBalloonHotkeyFailed(config.Hotkey), Infrastructure.NativeMethods.NIIF_WARNING);
         }
 
         // B-801：Settings 窗口（托盘入口，单例）。常规项落库即存 config.json，经 ApplySettingsEffects
@@ -381,7 +381,7 @@ public partial class App : Application
                         appConfig.Hotkey = hotkey.Current;
                         runtime.Config.SaveApp();
                     }
-                    tray.ShowBalloon("Beacon", $"热键 {attempted} 注册失败（可能被占用），原热键 {hotkey.Current} 仍生效，可在设置中更换。", Infrastructure.NativeMethods.NIIF_WARNING);
+                    tray.ShowBalloon("Beacon", UiStrings.AppBalloonHotkeyFallback(attempted, hotkey.Current), Infrastructure.NativeMethods.NIIF_WARNING);
                     settingsWindow?.ReportHotkeyState(ok: false, attempted, hotkey.Current);
                 }
             }
@@ -479,7 +479,7 @@ public partial class App : Application
                 // 设置创建失败必须可感知：落日志 + 托盘气泡，不再静默（2026-10-08 用户实测点击无响应的教训）
                 settingsWindow = null;
                 _logger.LogError(exception, "设置窗口创建失败：{Message}", exception.Message);
-                tray.ShowBalloon("设置窗口打开失败", exception.Message);
+                tray.ShowBalloon(UiStrings.AppBalloonSettingsFailedTitle, exception.Message);
             }
         }
         tray.SettingsRequested += () => Dispatcher.EnqueueGuarded(() => OpenSettings());
@@ -617,7 +617,7 @@ public partial class App : Application
             .Select(group =>
             {
                 var worst = group.OrderByDescending(state => state.Severity).First();
-                return new Windows.CapsuleWindow.SourcePreviewRow(group.Key, worst.Severity, worst.Summary);
+                return new Windows.CapsuleWindow.SourcePreviewRow(QuickPanelFilter.SourceLabelForKey(group.Key), worst.Severity, worst.Summary);
             })
             .OrderByDescending(row => row.Worst)
             .ThenBy(row => row.Source, StringComparer.Ordinal)

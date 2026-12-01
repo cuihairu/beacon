@@ -44,7 +44,7 @@ internal sealed class GitHubDeviceFlowService
     {
         if (ClientId.Length == 0)
         {
-            throw new InvalidOperationException("未配置 GitHub OAuth client_id（环境变量 BEACON_GITHUB_CLIENT_ID）——见 docs/configuration.md GitHub 登录节。");
+            throw new InvalidOperationException(UiStrings.ConnFlowNoClientId);
         }
         using var client = CreateClient();
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -57,7 +57,7 @@ internal sealed class GitHubDeviceFlowService
         if (!response.IsSuccessStatusCode)
         {
             var error = payload.TryGetProperty("error_description", out var desc) ? desc.GetString() : $"HTTP {(int)response.StatusCode}";
-            throw new InvalidOperationException($"GitHub device/code 失败：{error}");
+            throw new InvalidOperationException(UiStrings.ConnFlowDeviceCodeFailed(error));
         }
         return new DeviceCodeResult(
             payload.GetProperty("device_code").GetString()!,
@@ -119,7 +119,7 @@ internal sealed class GitHubDeviceFlowService
             }
             return result;
         }
-        return new PollResult(DeviceFlowState.Expired, null, "device_code 已过期");
+        return new PollResult(DeviceFlowState.Expired, null, UiStrings.ConnFlowExpired);
     }
 
     /// <summary>登录成功后拉取账号最近仓库（repo 字段下拉数据源；按 pushed 排序，前 100）。</summary>

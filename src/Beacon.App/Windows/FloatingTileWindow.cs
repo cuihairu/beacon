@@ -165,8 +165,8 @@ internal sealed class FloatingTileHost
                 Id = "floating-form-migrated",
                 SourceWidgetId = "",
                 Severity = Severity.Info,
-                Title = "悬浮形态提示",
-                Message = "数量悬浮窗已关闭：数值/额度类钉选在宿主面板展示，数据未动；可在 设置 → 常规 → 数量悬浮窗 打开（默认开）。",
+                Title = UiStrings.TileMigrationTitle,
+                Message = UiStrings.TileMigrationMessage,
                 Timestamp = DateTimeOffset.UtcNow,
             }, new NotificationDelivery(Toast: true, Sound: false));
         }

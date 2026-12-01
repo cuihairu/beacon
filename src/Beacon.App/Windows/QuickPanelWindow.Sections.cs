@@ -98,7 +98,7 @@ public sealed partial class QuickPanelWindow
     {
         OverviewHeader.Text = _activeSource is null
             ? UiStrings.BoardOverview
-            : $"{UiStrings.BoardOverview} · {_activeSource}";
+            : $"{UiStrings.BoardOverview} · {QuickPanelFilter.SourceLabelForKey(_activeSource)}";
         OverviewCount.Text = _states.Count.ToString(); // 方案 A：概览头旁常驻组件计数（「9 个组件」原型口径，数字保持语言中立）
         var states = _states.Values.ToList();
         var cards = new List<Border>
@@ -121,7 +121,7 @@ public sealed partial class QuickPanelWindow
                 .Select(w => _runtime.Config.Connections.FirstOrDefault(c => c.Id == w!.ConnectionId)?.Type)
                 .FirstOrDefault(t => t is not null);
             cards.Add(MakeSourceCard(
-                group.Key, groupStates.Count,
+                QuickPanelFilter.SourceLabelForKey(group.Key), groupStates.Count,
                 groupStates.Max(s => s.Severity),
                 HealthFraction(groupStates),
                 connectionType,
@@ -139,7 +139,7 @@ public sealed partial class QuickPanelWindow
     private string TimelineHeaderText()
         => _activeSource is null
             ? UiStrings.BoardTimeline
-            : $"{UiStrings.BoardTimeline} · {_activeSource}";
+            : $"{UiStrings.BoardTimeline} · {QuickPanelFilter.SourceLabelForKey(_activeSource)}";
 
     /// <summary>chip 点击过滤（用户单①）：点某类只看该类，再点同类取消回全部；「全部」chip 恒回全部。
     /// 告警条 chip 与概览卡共用此入口（方案 A①：点击告警 chip 过滤到对应项）。</summary>
@@ -203,7 +203,7 @@ public sealed partial class QuickPanelWindow
         Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(card, label); // 全名兜底：换行后仍极窄时悬停可见完整名
         // UIA 取证/CI 点击入口（口径沿 chip：Border 非 Control 无自带 peer，只设 AutomationId 不进 UIA 树——
         // CI 38533804493/38542642112 实证，Name 强制创建 FrameworkElementAutomationPeer；
-        // Id/Name 格式不变=改版不破 W3 场景锚 chip-智谱 / 「label count」）。
+        // Id=chip-{稳定键}（语言无关，批 5a 起 chip-bigmodel / chip-ci）、Name=「label count」（label 随语言））。
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{label} {count}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(card, $"chip-{sourceKey ?? "all"}");
         card.Tapped += (_, _) => ApplySourceFilter(sourceKey); // sourceKey=null 的「全部」卡恒回全部
@@ -221,7 +221,7 @@ public sealed partial class QuickPanelWindow
         var events = _events.Select(evt =>
         {
             var widget = _runtime.Config.FindWidget(evt.State.WidgetId);
-            var source = widget is null ? "·" : QuickPanelFilter.SourceKey(widget.Type); // 组件已删：来源位占位不挡行
+            var source = widget is null ? "·" : QuickPanelFilter.SourceLabel(widget.Type); // 组件已删：来源位占位不挡行；显示名随语言（过滤仍按稳定键）
             return new BoardEvent(evt.At, evt.State, source);
         }).ToList();
         // 历史行按快照自身百分比重算级别（2026-11-23 用户令）：tray=当前最差，历史=时刻状态。

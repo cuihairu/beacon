@@ -303,7 +303,7 @@ internal sealed class PinTile
     {
         var widget = _widget;
         _label.Text = LabelOf(widget);
-        _value.Text = "加载中…"; // 空白即 bug：首态也要有信息（首个状态事件到达即被覆盖）
+        _value.Text = UiStrings.TileLoadingElided; // 空白即 bug：首态也要有信息（首个状态事件到达即被覆盖）
 
         // 数据源品牌图标（用户令：悬浮框必须带对应 icon，不然分不清哪个悬浮框是哪个源）：
         // 组件级自选图标（widget.Config["icon"]）优先 → BrandIcons 连接品牌命中 → 通用 globe 字形兜底
@@ -350,7 +350,7 @@ internal sealed class PinTile
         };
         _waveHost.Children.Add(_poolFill);
         _waveHost.Children.Add(_poolRing);
-        _progressText.Text = "加载中"; // 首态静态可读量：首个状态事件到达即被 NN% 覆盖
+        _progressText.Text = UiStrings.TileLoading; // 首态静态可读量：首个状态事件到达即被 NN% 覆盖
         _progressText.Visibility = Visibility.Visible;
 
         // 注水桶层（AQUA-001 横向版）：全高桶身，叠层自底向上=桶壁（35% Value 冷色，空桶身内壁）

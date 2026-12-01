@@ -47,26 +47,24 @@ public static class DisplayTemplateKinds
         Status,
     };
 
-    /// <summary>能力词中文名（诊断/反馈文案用；未认词表回原词）。</summary>
-    public static string Describe(string kind) => kind switch
-    {
-        Progress => "百分比",
-        Windows => "多窗口读数",
-        Amount => "余额金额",
-        Status => "状态读数",
-        _ => kind,
-    };
+    /// <summary>能力词名（诊断/反馈文案用；经 UiStrings 取词随语言，未认词表回原词——I18N-SETTINGS-1 批 5a）。</summary>
+    public static string Describe(string kind) => UiStrings.DisplayKindName(kind);
 }
 
 /// <summary>模板可调参数声明（评审 P1 参数表单）：Key 即覆盖到生成树同名 Props 键的参数，
-/// Kind 词表沿组件中心表单（text/size/tone/severity/spacing/slider）。</summary>
+/// Kind 词表沿组件中心表单（text/size/tone/severity/spacing/slider）。LabelKey 指 UiStrings
+/// display.param.{labelKey}（同键不同模板标签可异：bar.width 条宽 / pool.width 池宽），
+/// Label 按访问取词随语言（I18N-SETTINGS-1 批 5a）；未登记键退键本身。</summary>
 public sealed record TemplateParameter(
     string Key,
-    string Label,
+    string LabelKey,
     string Kind,
     string Default,
     double Min = 0,
-    double Max = 1);
+    double Max = 1)
+{
+    public string Label => UiStrings.DisplayParamLabel(LabelKey);
+}
 
 /// <summary>兼容性判定结果：Ok + 不可用原因（评审 P1 能力匹配——筛选不只给真假，给理由）。</summary>
 public sealed record TemplateCompatibility(bool Ok, string? Reason)
@@ -98,18 +96,22 @@ public static class DisplayTemplates
     /// 结构（数字卡/额度多窗/本机多指标），紧凑单行带塞不下。</summary>
     public const double RowSurfaceHeightBudgetDips = 40;
 
-    /// <summary>模板声明：Id 稳定键 / Name 中文名 / Desc 一句话说明 / Requires 数据能力门槛 /
-    /// Parameters 可调参数（生成器的参数覆盖表）/ MinTileHeightDips tile 面最小高 /
-    /// Builder 生成树根（每次调用新实例，参数覆盖在返回前就地生效）。</summary>
+    /// <summary>模板声明：Id 稳定键（Name/Desc 经 UiStrings display.template.{Id}.* 按访问取词随语言，
+    /// I18N-SETTINGS-1 批 5a）/ Requires 数据能力门槛 / Parameters 可调参数（生成器的参数覆盖表）/
+    /// MinTileHeightDips tile 面最小高 / Builder 生成树根（每次调用新实例，参数覆盖在返回前就地生效）。</summary>
     public sealed record DisplayTemplate(
         string Id,
-        string Name,
-        string Desc,
         IReadOnlySet<string> Requires,
         IReadOnlyDictionary<string, TemplateParameter> Parameters,
         double MinTileHeightDips,
         Func<IReadOnlyDictionary<string, string>?, ComponentDescriptor> Builder)
     {
+        /// <summary>模板显示名（未登记 Id 退 Id 本身）。</summary>
+        public string Name => UiStrings.DisplayTemplateName(Id);
+
+        /// <summary>模板一句话说明（未登记 Id 退 Id 本身）。</summary>
+        public string Desc => UiStrings.DisplayTemplateDesc(Id);
+
         /// <summary>旧口径兼容位（测试/调用面）：RequiresProgress = 含 progress 能力。</summary>
         public bool RequiresProgress => Requires.Contains(DisplayTemplateKinds.Progress);
 
@@ -154,49 +156,49 @@ public static class DisplayTemplates
 
     public static IReadOnlyList<DisplayTemplate> All { get; } =
     [
-        new("bar", "横条", "摘要一行 + 底部进度条（默认档）",
+        new("bar",
             DisplayTemplateKinds.ProgressOnly,
-            ParamMap(new TemplateParameter("width", "条宽", "slider", "220", 40, 320)),
+            ParamMap(new TemplateParameter("width", "bar.width", "slider", "220", 40, 320)),
             32,
             static overrides => WithParamOverrides(
                 Group("column", Props(("gap", "sm")),
                     Leaf("text", null, Bind("text", State, "summary")),
                     Leaf("progress", Props(("width", "220")), Bind("progress", State, "progress"))),
                 "width", overrides)),
-        new("ring", "圆环", "环形进度 + 摘要一行",
+        new("ring",
             DisplayTemplateKinds.ProgressOnly,
             ParamMap(
-                new TemplateParameter("size", "环径", "slider", "30", 16, 96),
-                new TemplateParameter("thickness", "环粗", "slider", "3", 1, 8)),
+                new TemplateParameter("size", "ring.size", "slider", "30", 16, 96),
+                new TemplateParameter("thickness", "ring.thickness", "slider", "3", 1, 8)),
             34,
             static overrides => WithParamOverrides(
                 Group("row", Props(("gap", "md")),
                     Leaf("ring", Props(("size", "30"), ("thickness", "3")), Bind("progress", State, "progress")),
                     Leaf("text", null, Bind("text", State, "summary"))),
                 "size", overrides, "thickness")),
-        new("number", "数字卡", "百分比大数字（percent 选择器取数）+ 摘要",
+        new("number",
             DisplayTemplateKinds.ProgressOnly,
-            ParamMap(new TemplateParameter("fontSize", "字号", "slider", "22", 12, 40)),
+            ParamMap(new TemplateParameter("fontSize", "number.fontSize", "slider", "22", 12, 40)),
             48,
             static overrides => WithParamOverrides(
                 Group("column", Props(("gap", "sm")),
                     Leaf("metric", Props(("fontSize", "22")), Bind("value", Selector, "percent")),
                     Leaf("text", Props(("size", "caption")), Bind("text", State, "summary"))),
                 "fontSize", overrides)),
-        new("pool", "水位", "圆池注水 + 摘要一行",
+        new("pool",
             DisplayTemplateKinds.ProgressOnly,
             ParamMap(
-                new TemplateParameter("width", "池宽", "slider", "30", 16, 96),
-                new TemplateParameter("height", "池高", "slider", "30", 16, 96)),
+                new TemplateParameter("width", "pool.width", "slider", "30", 16, 96),
+                new TemplateParameter("height", "pool.height", "slider", "30", 16, 96)),
             34,
             static overrides => WithParamOverrides(
                 Group("row", Props(("gap", "md")),
                     Leaf("pool", Props(("width", "30"), ("height", "30")), Bind("progress", State, "progress")),
                     Leaf("text", null, Bind("text", State, "summary"))),
                 "width", overrides, "height")),
-        new("statusline", "状态行", "状态灯 + 摘要（无百分比数据也兼容）",
+        new("statusline",
             DisplayTemplateKinds.None,
-            ParamMap(new TemplateParameter("size", "灯径", "slider", "10", 4, 24)),
+            ParamMap(new TemplateParameter("size", "statusline.size", "slider", "10", 4, 24)),
             32,
             static overrides => WithParamOverrides(
                 Group("row", Props(("gap", "sm")),
@@ -205,9 +207,9 @@ public static class DisplayTemplates
                 "size", overrides)),
         // SET-UX-07 ①「额度主窗口 + 次窗口摘要」：主窗口走 state.Progress 进度条（provider 已按
         // 主窗口径产值），次窗口读数走 quota-windows 选择器（多窗聚合文本，单窗/全缺 = 空行不占位）。
-        new("quotaline", "额度多窗", "主窗口进度条 + 次窗口读数一行（多窗口额度源）",
+        new("quotaline",
             DisplayTemplateKinds.ProgressAndWindows,
-            ParamMap(new TemplateParameter("width", "条宽", "slider", "220", 40, 320)),
+            ParamMap(new TemplateParameter("width", "quotaline.width", "slider", "220", 40, 320)),
             48,
             static overrides => WithParamOverrides(
                 Group("column", Props(("gap", "sm")),
@@ -217,14 +219,14 @@ public static class DisplayTemplates
                 "width", overrides)),
         // SET-UX-07 ①「资源主值 + 并列状态」：payload 百分比键直读（percent-of 选择器），
         // 每行 when=has:payload.{key}——缺键行整行隐藏（各来源分别处理缺失，不渲染空壳行）。
-        new("metricgrid", "本机多指标", "CPU / 内存 / 磁盘三行并列读数（缺键行自动隐藏）",
+        new("metricgrid",
             DisplayTemplateKinds.WindowsOnly,
             ParamMap(),
             60,
             static _ => Group("column", Props(("gap", "sm")),
-                MetricRow("CPU", "cpu_percent"),
-                MetricRow("内存", "mem_percent"),
-                MetricRow("磁盘", "disk_percent"))),
+                MetricRow(UiStrings.DisplayMetricCpu, "cpu_percent"),
+                MetricRow(UiStrings.DisplayMetricMemory, "mem_percent"),
+                MetricRow(UiStrings.DisplayMetricDisk, "disk_percent"))),
     ];
 
     /// <summary>按当前值筛选（旧口径回退面）：无状态或无百分比 → 只给不要求进度的模板。
@@ -237,7 +239,7 @@ public static class DisplayTemplates
     public static IReadOnlyList<DisplayTemplate> Compatible(IReadOnlySet<string>? dataKinds, WidgetState? state)
         => All.Where(template => CanApply(template, dataKinds, "tile", state).Ok).ToArray();
 
-    /// <summary>兼容性判定（评审 P1 能力匹配）：面词汇封闭校验 + 能力门槛 + 缺能力给中文原因。</summary>
+    /// <summary>兼容性判定（评审 P1 能力匹配）：面词汇封闭校验 + 能力门槛 + 缺能力给人话原因（经 UiStrings 随语言）。</summary>
     public static TemplateCompatibility CanApply(
         DisplayTemplate template,
         IReadOnlySet<string>? dataKinds,
@@ -246,15 +248,14 @@ public static class DisplayTemplates
     {
         if (surface is not ("tile" or "row" or "detail"))
         {
-            return TemplateCompatibility.No($"不支持的面：{surface}（仅 tile / row / detail）");
+            return TemplateCompatibility.No(UiStrings.DisplayCompatSurface(surface));
         }
         if (surface == "row" && template.MinTileHeightDips > RowSurfaceHeightBudgetDips)
         {
             // SET-UX-ROW-2：面维度适用性——高度超预算的模板对紧凑行不适用，置灰带原因（不再静默剔除）。
-            return TemplateCompatibility.No(
-                $"该样式最小行高 {template.MinTileHeightDips.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
-                + $" DIP 超看板状态行预算 {RowSurfaceHeightBudgetDips.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
-                + " DIP（紧凑单行带不放多行结构：大数字/多窗摘要/并列指标）");
+            return TemplateCompatibility.No(UiStrings.DisplayCompatRowBudget(
+                template.MinTileHeightDips.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                RowSurfaceHeightBudgetDips.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
         var missing = template.Requires
             .Where(required => dataKinds is null
@@ -264,7 +265,7 @@ public static class DisplayTemplates
             .ToArray();
         return missing.Length == 0
             ? TemplateCompatibility.Yes
-            : TemplateCompatibility.No($"该组件无{missing[0]}数据（不给虚假的确定进度）");
+            : TemplateCompatibility.No(UiStrings.DisplayCompatMissingKind(missing[0]));
     }
 
     /// <summary>模板身份反解（评审 P0 样式恢复）：已落盘树结构（含绑定/子件）与某模板默认产物
