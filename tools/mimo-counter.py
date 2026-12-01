@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""MiMo 本机用量计数器（Beacon mimo.usage 连接「用量端点」数据源）。
+"""MiMo local usage counter (the data source behind the Beacon mimo.usage "usage endpoint" connection).
 
-背景：小米官方无额度接口（2026-10-10 复核：7 端点 404、无限流头），Beacon 按用户令
-「模型数不得占额度位」改本机计数。本机经 litellm 免费链的 MiMo 调用落在
-/tmp/relay_req.log（每请求一行 `PATH=... MODEL=<name>`）——litellm.log 访问行无模型名
-（实测），故以 relay_req.log 为计数源；litellm.log 仅取窗口内 mimo 行数作参考近似。
+Background: Xiaomi's official API exposes no quota endpoint (re-checked 2026-10-10: 7 endpoints 404, no
+rate-limit headers), so Beacon switched to local counting by user order "the model count must not take quota
+slots". Local MiMo calls through the free litellm chain land in /tmp/relay_req.log (one line per request,
+`PATH=... MODEL=<name>`) — the litellm.log access lines carry no model name (measured), so relay_req.log is
+the counting source; litellm.log only provides the mimo line count inside the window as a rough reference.
 
-用法：mimo-counter [--port 18082] [--models mimo-v2.6-flash-free] [--window 60] [--relay-log /tmp/relay_req.log]
-挂法：Windows Beacon 设置 → 连接 → 小米 MiMo → 用量端点 = http://192.168.5.188:18082/usage
-注意：relay 日志无时间戳，窗口=计数器观测到的近 N 分钟；total=计数器存活期观测到的调用
-（日志 rotate/截断不回退 total——历史行是真实发生过的调用，只是源日志不再持有）。
+Usage: mimo-counter [--port 18082] [--models mimo-v2.6-flash-free] [--window 60] [--relay-log /tmp/relay_req.log]
+Wiring: Windows Beacon settings -> Connections -> Xiaomi MiMo -> usage endpoint = http://192.168.5.188:18082/usage
+Note: the relay log has no timestamps; the window = the last N minutes observed by the counter; total = the
+calls observed while the counter has been alive (log rotate/truncation does not roll total back — the
+historical lines were real calls, the source log just no longer holds them).
 """
 from __future__ import annotations
 
@@ -45,7 +47,7 @@ class Counter:
         self.relay_log = relay_log
         self._lock = threading.Lock()
         self._total = 0
-        self._recent: list[float] = []  # 观测时间戳（≈请求时间，tail 延迟秒级）
+        self._recent: list[float] = []  # observation timestamps (~ request time, tail delay of seconds)
         self._last_seen: str | None = None
         self._started = time.time()
 
@@ -54,8 +56,8 @@ class Counter:
         return any(model == m or model.startswith(m) or m in model for m in self.models)
 
     def bootstrap(self) -> tuple[int, int] | None:
-        """启动全量扫 relay_req.log 得累计；返回 (inode, 偏移) 供 _tail 续读——
-        否则 _tail 首扫会重复计同一文件（2026-10-10 实证：456 行计成 912）。"""
+        """Full scan of relay_req.log at startup for the cumulative count; returns (inode, offset) for _tail to resume from —
+        otherwise _tail's first scan counts the same file twice (2026-10-10 evidence: 456 lines counted as 912)."""
         if self.relay_log and self.relay_log.is_file():
             try:
                 inode = self.relay_log.stat().st_ino
@@ -80,7 +82,7 @@ class Counter:
             self._last_seen = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
     def _tick(self) -> None:
-        """清窗口外条目。"""
+        """Drop entries outside the window."""
         while True:
             time.sleep(30)
             cutoff = time.time() - self.window
@@ -103,13 +105,14 @@ class Counter:
 
 
 def _tail(path: Path, counter: Counter, resume: tuple[int, int] | None) -> None:
-    """新文件/rotate/truncate 均从头全量重读，续读用已跟踪偏移。
+    """A new file/rotate/truncate re-reads everything from the start; continuing reads use the tracked offset.
 
-    截断检测（2026-10-10 实证 bug）：relay 日志被原 truncate（inode 不变）时，旧实现
-    seek(0,2) 停在旧 EOF，偏移永远大于文件大小，新行全部漏计（计数恒 0）。现按
-    「inode 变化或 size < 已跟踪偏移」判定重来；截断前已计数的历史行保留在 total
-    （它们是真实发生过的调用），不因日志丢失而回退。
-    resume=bootstrap 的 (inode, 偏移)：启动全量只计一次，_tail 从该位置续读。
+    Truncation detection (2026-10-10 verified bug): when the relay log was truncated in place (inode unchanged),
+    the old implementation's seek(0,2) stopped at the old EOF, the offset was forever larger than the file
+    size, and every new line was missed (count stuck at 0). Now "inode changed or size < tracked offset"
+    decides a restart; the historical lines counted before the truncation stay in total (they were real
+    calls) and are not rolled back because the log was lost.
+    resume = bootstrap's (inode, offset): the startup full count happens once, _tail continues from there.
     """
     inode, offset = resume if resume is not None else (None, 0)
     while True:
@@ -118,19 +121,19 @@ def _tail(path: Path, counter: Counter, resume: tuple[int, int] | None) -> None:
         except FileNotFoundError:
             time.sleep(1)
             continue
-        if stat.st_ino != inode or stat.st_size < offset:  # 首次出现/rotate/截断：从头部读全量
+        if stat.st_ino != inode or stat.st_size < offset:  # first appearance/rotate/truncate: read everything from the start
             inode = stat.st_ino
             with path.open("r", encoding="utf-8", errors="replace") as handle:
                 for line in handle:
                     counter._observe(line)
                 offset = handle.tell()
-        else:  # 同一文件增量续读
+        else:  # incremental continuation of the same file
             with path.open("r", encoding="utf-8", errors="replace") as handle:
                 handle.seek(offset)
                 while True:
                     current = path.stat()
                     if current.st_ino != inode or current.st_size < offset:
-                        break  # rotate/截断：回外层从头全量重读
+                        break  # rotate/truncate: back to the outer loop to re-read from the start
                     line = handle.readline()
                     if not line:
                         time.sleep(0.5)
