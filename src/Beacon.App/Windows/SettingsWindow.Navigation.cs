@@ -205,12 +205,25 @@ internal sealed partial class SettingsWindow
         var hits = 0;
         _firstFilterHit = null;
         _firstFieldHit = null;
+        // Keyword index is language-independent by design (I18N-SETTINGS-1
+        // batch 3): a zh word like 额度 must keep its module row visible even
+        // on an en UI where the visible name/subtitle carry no zh text —
+        // the row collapsing while its field hit is registered read as a
+        // broken filter (nightly scenario D, 2026-12-01).
+        var keywordModules = query.Length == 0
+            ? null
+            : SearchEntries
+                .Where(e => e.Keywords.Any(k => k.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || query.Contains(k, StringComparison.OrdinalIgnoreCase)))
+                .Select(e => e.ModuleKey)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var module in _modules)
         {
             var match = query.Length == 0
                 || module.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || module.Subtitle.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || module.Key.Contains(query, StringComparison.OrdinalIgnoreCase);
+                || module.Key.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || keywordModules?.Contains(module.Key) == true;
             if (_moduleRows.TryGetValue(module.Key, out var row))
             {
                 row.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
