@@ -1,4 +1,5 @@
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -7,9 +8,16 @@ namespace Beacon.Connections.Tests;
 /// 字宽模型逐字符可复算（数字/字母/ASCII=0.62em、%=0.9em、空格=0.36em、箭头/·/…/CJK=1.0em，
 /// 标签列 SemiBold ASCII=0.66em），各类型最坏值行 → 各列宽 → 合计（chrome 44 = padding 20+灯 8+icon 16，
 /// 列间距 6/列间，安全余量 4，下限 168）。硬口径：数值列预算 ≥ 任何可达形态，TextTrimming 不触发。
+/// 预算数字按中文短名复算（「本机」= 24）：I18N-SETTINGS-1 批 5a 起六个前缀的短名经 UiStrings 取词随语言
+/// （英文 "This PC" = 52），宽度随之变——本类每例归位中文，CI 的 en-US 区域不再把 11 例算成英文宽。
 /// </summary>
-public sealed class TileSizingTests
+[Collection("UiStrings")]
+public sealed class TileSizingTests : IDisposable
 {
+    public TileSizingTests() => UiStrings.SetLanguage("zh"); // 每例归位：预算数字按中文短名复算
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾复位
+
     private static WidgetConfig Widget(string type, params (string Key, string Value)[] config)
     {
         var widget = new WidgetConfig { Id = "w1", Type = type, ConnectionId = "c1" };
@@ -210,6 +218,19 @@ public sealed class TileSizingTests
         // "255.255.255.255" = 15×0.62em ×11 = 102.3 → 103 → 44+24+103+18+4 = 193
         Assert.Equal(193, TileSizing.TileWidthDips(Widget(
             MachineWidgetDescriptors.NetType, ("show", "ip"))));
+    }
+
+    [Fact]
+    public void TileWidth_TypeShortNameFollowsTheLanguage()
+    {
+        // 短名经 UiStrings 取词：英文 "This PC"(52) 比中文「本机」(24) 宽 28，差值恰为标签列之差
+        // （值行是语言中立硬文本）——同一条 IP 行 193 → 221
+        var widget = Widget(MachineWidgetDescriptors.NetType, ("show", "ip"));
+        Assert.Equal("本机", TileSizing.LabelOf(widget));
+        var zh = TileSizing.TileWidthDips(widget);
+        UiStrings.SetLanguage("en");
+        Assert.Equal("This PC", TileSizing.LabelOf(widget));
+        Assert.Equal(zh - 24 + 52, TileSizing.TileWidthDips(widget));
     }
 
     // —— 尺寸档（Phase 5 行 4）：Config["sizeTier"] → tile 高，词汇/系数沿 UiDensity 单源 ——
