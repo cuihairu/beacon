@@ -27,19 +27,19 @@ internal sealed partial class SettingsWindow
     private UIElement BuildGeneralPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle("常规"));
-        _hotkeyBox = new TextBox { Header = "全局热键（如 Ctrl+Alt+B）", Text = _runtime.Config.App.Hotkey, Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
+        page.Children.Add(SectionTitle(UiStrings.PageGeneralTitle));
+        _hotkeyBox = new TextBox { Header = UiStrings.PageGeneralHotkeyHeader, Text = _runtime.Config.App.Hotkey, Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_hotkeyBox, "hotkey-box"); // UIA 取证：热键驱动（SET-UX-11 场景 SJ）
         _hotkeyBox.LostFocus += (_, _) => SaveHotkey(); // SET-UX-01 单项保存：只写 Hotkey，不碰其他字段
         // SET-UX-11：生效时机与影响面写在控件旁；失败反馈行紧贴热键框（修复入口=上方框，改完即再注册）
         _hotkeyFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_hotkeyFeedback, "hotkey-feedback");
-        _startupToggle = new ToggleSwitch { Header = "开机自启", IsOn = _runtime.Config.App.LaunchOnStartup };
+        _startupToggle = new ToggleSwitch { Header = UiStrings.PageGeneralStartupHeader, IsOn = _runtime.Config.App.LaunchOnStartup };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_startupToggle, "startup-toggle"); // UIA 取证：开机自启驱动
         _startupToggle.Toggled += (_, _) => SaveStartup(); // SET-UX-01 单项保存：只写 LaunchOnStartup
         // BEACON-THEME-002：主题入口迁「外观」页卡片选择器（theme-box/theme-card-* 锚随迁），本页留指路
         // 界面语言（2026-10-14 用户单②）：看板/托盘即时生效（UiStrings.LanguageChanged 广播重画）；
-        // 设置页存量中文文案暂未整体迁移（UiStrings 覆盖面记录在案）。语言名按惯例用本名不翻译。
+        // 设置页正文已随 I18N-SETTINGS-1 批 4 全经 UiStrings 取词（切语言整窗重建）。语言名按惯例用本名不翻译。
         _languageBox = new ComboBox { Header = UiStrings.SettingsLanguage, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_languageBox, "language-box"); // UIA 取证：语言切换驱动
         foreach (var item in new[] { ("", UiStrings.SettingsLanguageAuto), ("zh", "中文"), ("en", "English") })
@@ -54,7 +54,7 @@ internal sealed partial class SettingsWindow
         // 全局检查频率（2026-10-09 用户令）：组件级「检测间隔」优先，未设组件级的按此走；改后立即重建调度。
         // SET-UX-01：预设外合法旧值（如 120 秒）补「自定义」项按原值回显——此前无档可选且全字段回写会把它洗回默认。
         // SET-UX-10 正名：「检查频率」→「默认刷新间隔」（与组件行「此组件刷新频率」同一套继承词汇）。
-        _pollBox = new ComboBox { Header = "默认刷新间隔（未单独设置的组件）", Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        _pollBox = new ComboBox { Header = UiStrings.PageGeneralPollHeader, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_pollBox, "poll-interval-box"); // UIA 取证：检查频率改动驱动
         foreach (var preset in PollIntervalOptions.Presets)
         {
@@ -77,20 +77,20 @@ internal sealed partial class SettingsWindow
             Children =
             {
                 _hotkeyBox,
-                Hint("全局热键即时生效（改完即重新注册）；被占用或无效时保留原热键，原因见下一行反馈。"),
+                Hint(UiStrings.PageGeneralHotkeyHint),
                 _hotkeyFeedback!,
                 _startupToggle,
                 // SET-UX-11：生效时机与影响面注明（写 HKCU Run 键保存即落，下次登录随 explorer 拉起）
-                Hint("写入当前用户注册表 Run 键（保存即时生效）；下次登录 Windows 时随 explorer 自动拉起。"),
-                Hint("主题在「外观」页选择：卡片式点选，即时生效（跟随系统 / 浅色 / 深色）。"),
+                Hint(UiStrings.PageGeneralStartupHint),
+                Hint(UiStrings.PageGeneralThemePointerHint),
                 _languageBox,
-                // SET-UX-11：语言覆盖面注明（看板/托盘即时，其余界面暂未全面迁移）
-                Hint("语言当前作用于看板与托盘（即时生效）；设置窗口等其余界面暂未全面翻译。"),
+                // SET-UX-11：语言覆盖面注明（看板/托盘/设置窗口即时，I18N-SETTINGS-1 批 4 起设置页正文已全迁）
+                Hint(UiStrings.PageGeneralLanguageHint),
                 _pollBox,
-                Hint("默认刷新间隔即时重建调度；只对未单独设置刷新频率的组件生效，组件覆盖优先（组件向导设「此组件刷新频率」）。"),
+                Hint(UiStrings.PageGeneralPollHint),
             },
         });
-        page.Children.Add(Hint("状态条（关闭/右下角胶囊/顶部悬浮岛）、窗口布局、看板入口、不透明度与贴边收起在「桌面显示」页（即时生效）；组件显隐与上岛在「组件中心」。"));
+        page.Children.Add(Hint(UiStrings.PageGeneralDesktopPointerHint));
         page.Children.Add(BuildAboutSection());
         return page;
     }
@@ -104,8 +104,8 @@ internal sealed partial class SettingsWindow
     private UIElement BuildComponentCenterPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle("组件中心"));
-        page.Children.Add(Hint("按类型分组的全部可展示组件：勾选=显示到悬浮面板，取消=隐藏（即时生效、重启保留）。钉选与布局数据不受影响，重新勾选即恢复。"));
+        page.Children.Add(SectionTitle(UiStrings.PageCenterTitle));
+        page.Children.Add(Hint(UiStrings.PageCenterHint));
 
         // —— 展示载体（SET-UX-02/03 收编进「桌面显示」页，2026-11-23 用户令原型落地批1）：
         // 状态条三选一（关闭/右下角胶囊/顶部悬浮岛，投影 CapsuleIsland+ShowCapsule 成组保存）+
@@ -113,13 +113,13 @@ internal sealed partial class SettingsWindow
         // 允许打开看板=BoardEnabled / 不透明度 / 贴边收起）。本页不再放重复入口——此前两处开关
         // 分管两字段，关岛可能露出右下角胶囊（SET-UX-02 问题面）。岛内容设置保留在本页岛组内，
         // 岛未启用时折叠（BuildIslandSection 口径），列表与顺序在 config 里原样保留。
-        page.Children.Add(SectionTitle("展示载体"));
-        page.Children.Add(Hint("载体入口已统一到「桌面显示」页：状态条三选一（关闭 / 右下角胶囊 / 顶部悬浮岛）+ 窗口与看板（桌面组件布局 / 在桌面显示数值和额度 / 允许打开看板 / 不透明度 / 贴边收起），全部即时生效。"));
+        page.Children.Add(SectionTitle(UiStrings.PageCenterCarrierTitle));
+        page.Children.Add(Hint(UiStrings.PageCenterCarrierHint));
 
         var groups = ComponentCenterCatalog.Group(_runtime.Config.Widgets);
         if (groups.Count == 0)
         {
-            page.Children.Add(Hint("尚无组件——先在左侧模块页创建连接与组件，再回这里管理显隐。"));
+            page.Children.Add(Hint(UiStrings.PageCenterEmptyHint));
             return page;
         }
 
@@ -129,7 +129,7 @@ internal sealed partial class SettingsWindow
 
         foreach (var group in groups)
         {
-            page.Children.Add(SectionTitle($"{group.DisplayName}（{group.Items.Count}）"));
+            page.Children.Add(SectionTitle(UiStrings.PageCenterGroupCount(group.DisplayName, group.Items.Count)));
             if (group.Key == ComponentCenterCatalog.CategoryIsland)
             {
                 page.Children.Add(BuildIslandSection(group)); // ISLAND-D1/D2：展示方式 + 上岛勾选
@@ -155,7 +155,7 @@ internal sealed partial class SettingsWindow
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170, GridUnitType.Pixel) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160, GridUnitType.Pixel) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        foreach (var (column, text) in new[] { (1, "组件"), (2, "桌面"), (3, "悬浮岛"), (4, "设置") })
+        foreach (var (column, text) in new[] { (1, UiStrings.PageCenterColComponent), (2, UiStrings.PageCenterColDesktop), (3, UiStrings.PageCenterColIsland), (4, UiStrings.PageCenterColSettings) })
         {
             var cell = new TextBlock
             {
@@ -214,7 +214,7 @@ internal sealed partial class SettingsWindow
         };
         var subtitle = new TextBlock
         {
-            Text = $"{item.TypeName} · {connection?.Id ?? "未连接来源"}",
+            Text = $"{item.TypeName} · {connection?.Id ?? UiStrings.PageCenterNoSource}",
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -226,7 +226,7 @@ internal sealed partial class SettingsWindow
         // 列2/3：桌面 / 悬浮岛（状态主行 + 原因小字；TextWrapping 保证长原因不被截断）
         var desktopText = new TextBlock
         {
-            Text = DesktopStateLabel(desktop.State),
+            Text = ComponentPlacement.DesktopLabel(desktop.State),
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(PlacementStateColor(desktop.State)),
             TextWrapping = TextWrapping.Wrap,
@@ -246,7 +246,7 @@ internal sealed partial class SettingsWindow
 
         var islandText = new TextBlock
         {
-            Text = IslandStateLabel(island.State),
+            Text = ComponentPlacement.IslandLabel(island.State),
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(PlacementStateColor(island.State)),
             TextWrapping = TextWrapping.Wrap,
@@ -266,13 +266,13 @@ internal sealed partial class SettingsWindow
 
         // 列4：设置（编辑样式恒有；未上岛补「加入悬浮岛」；来源显式停用补「打开数据来源」直达模块页）
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Top };
-        var styleButton = new Button { Content = "编辑样式", Padding = new Thickness(8, 2, 8, 2) };
+        var styleButton = new Button { Content = UiStrings.PageCenterEditStyle, Padding = new Thickness(8, 2, 8, 2) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(styleButton, $"component-style-{item.WidgetId}");
         styleButton.Click += (_, _) => OpenComponentStyleCenter(widget);
         actions.Children.Add(styleButton);
         if (island.State != ComponentPlacement.IslandOnboarded)
         {
-            var onboardButton = new Button { Content = "加入悬浮岛", Padding = new Thickness(8, 2, 8, 2) };
+            var onboardButton = new Button { Content = UiStrings.PageCenterJoinIsland, Padding = new Thickness(8, 2, 8, 2) };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(onboardButton, $"component-onboard-{item.WidgetId}");
             onboardButton.Click += (_, _) =>
             {
@@ -281,7 +281,7 @@ internal sealed partial class SettingsWindow
                 var rank = app.IslandComponents.IndexOf(item.WidgetId) + 1;
                 var refreshed = ComponentPlacement.DescribeIsland(app, item.WidgetId,
                     StatusBarMode.Read(app) == StatusBarMode.Island, rank);
-                islandText.Text = IslandStateLabel(refreshed.State);
+                islandText.Text = ComponentPlacement.IslandLabel(refreshed.State);
                 islandText.Foreground = new SolidColorBrush(PlacementStateColor(refreshed.State));
                 islandNote.Text = refreshed.Note;
                 actions.Children.Remove(onboardButton);
@@ -290,7 +290,7 @@ internal sealed partial class SettingsWindow
         }
         if (connection is { Enabled: false })
         {
-            var sourceButton = new Button { Content = "打开数据来源", Padding = new Thickness(8, 2, 8, 2) };
+            var sourceButton = new Button { Content = UiStrings.PageCenterOpenSource, Padding = new Thickness(8, 2, 8, 2) };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(sourceButton, $"component-source-{item.WidgetId}");
             // 模块键=组件类型前缀（与 ModuleDescriptors「前缀=连接类型」约定同源）
             sourceButton.Click += (_, _) => OpenModule(widget.Type.Split('.')[0]);
@@ -342,7 +342,7 @@ internal sealed partial class SettingsWindow
         };
         var subtitle = new TextBlock
         {
-            Text = $"{item.TypeName}{(hidden ? " · 已隐藏" : "")}",
+            Text = $"{item.TypeName}{(hidden ? UiStrings.PageCenterHiddenSuffix : "")}",
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -366,28 +366,8 @@ internal sealed partial class SettingsWindow
         return row;
     }
 
-    /// <summary>桌面列状态短句（封闭词表直配；完整原因由行内小字承接）。</summary>
-    private static string DesktopStateLabel(string state) => state switch
-    {
-        ComponentPlacement.DesktopShown => "已显示",
-        ComponentPlacement.DesktopUnpinned => "未钉选",
-        ComponentPlacement.DesktopUnsupported => "不支持钉选",
-        ComponentPlacement.DesktopGlobalHidden => "已隐藏",
-        ComponentPlacement.DesktopSourceDisabled => "来源已停用",
-        ComponentPlacement.DesktopNumericSuppressed => "数值总开关关闭",
-        _ => "未知",
-    };
-
-    /// <summary>悬浮岛列状态短句（封闭词表直配）。</summary>
-    private static string IslandStateLabel(string state) => state switch
-    {
-        ComponentPlacement.IslandOnboarded => "已上岛",
-        ComponentPlacement.IslandNotOnboarded => "未上岛",
-        ComponentPlacement.IslandOff => "岛未启用",
-        ComponentPlacement.IslandHidden => "已隐藏",
-        ComponentPlacement.IslandOverflows => "收起行溢出",
-        _ => "未知",
-    };
+    // 列2/3 状态短句走 Core ComponentPlacement.DesktopLabel/IslandLabel 单源（placement.label.*，I18N-SETTINGS-1 批 4）；
+    // 完整原因由行内小字（PlacementReport.Note）承接。
 
     /// <summary>去向状态三档配色：绿=在位（桌面已显示/已上岛），琥珀=需处理（隐藏/来源停用/不支持），
     /// 灰=未就位但属正常可配置态（未钉选/未上岛/岛未启用/溢出）。</summary>
@@ -420,21 +400,21 @@ internal sealed partial class SettingsWindow
 
         if (!islandOn)
         {
-            panel.Children.Add(Hint("悬浮岛未启用（桌面显示 → 桌面状态条选「顶部悬浮岛」后可配置岛收起态内容；下方设置已折叠，列表与顺序原样保留）。"));
+            panel.Children.Add(Hint(UiStrings.PageIslandOffHint));
             return panel;
         }
 
         _islandModeBox = new ComboBox
         {
-            Header = "岛收起态展示方式",
+            Header = UiStrings.PageIslandModeHeader,
             Width = 260,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         foreach (var (mode, label) in new[]
         {
-            (IslandDisplayPlan.ModeSingle, "单组件常驻"),
-            (IslandDisplayPlan.ModeStack, "多组件堆叠"),
-            (IslandDisplayPlan.ModeCarousel, "徽标+轮播"),
+            (IslandDisplayPlan.ModeSingle, UiStrings.PageIslandModeSingle),
+            (IslandDisplayPlan.ModeStack, UiStrings.PageIslandModeStack),
+            (IslandDisplayPlan.ModeCarousel, UiStrings.PageIslandModeCarousel),
         })
         {
             _islandModeBox.Items.Add(new ComboBoxItem { Content = label, Tag = mode });
@@ -451,8 +431,7 @@ internal sealed partial class SettingsWindow
             panel.Children.Add(BuildComponentCenterRow(item));
         }
 
-        panel.Children.Add(Hint("真实组件上岛：勾选=岛收起态按勾选序渲染（虚拟环/条在前、此列表序续后）；" +
-            "取消=不上岛。组件中心勾掉的组件即使上岛也不渲染（全载体消失口径）。"));
+        panel.Children.Add(Hint(UiStrings.PageIslandOnboardHint));
         foreach (var item in ComponentCenterCatalog.OnboardCandidates(_runtime.Config.Widgets))
         {
             panel.Children.Add(BuildIslandOnboardRow(item));
@@ -481,7 +460,7 @@ internal sealed partial class SettingsWindow
         };
         var subtitle = new TextBlock
         {
-            Text = $"{item.TypeName} · {(onboarded ? "已上岛" : "未上岛")}",
+            Text = $"{item.TypeName} · {(onboarded ? UiStrings.PlacementLabelOnboarded : UiStrings.PlacementLabelNotonboarded)}",
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -533,7 +512,7 @@ internal sealed partial class SettingsWindow
             ?.InformationalVersion;
         panel.Children.Add(new TextBlock
         {
-            Text = $"Beacon 版本：{(string.IsNullOrEmpty(informational) ? UpdateCheckService.LocalVersion() : informational)}",
+            Text = UiStrings.PageAboutVersion(string.IsNullOrEmpty(informational) ? UpdateCheckService.LocalVersion() : informational),
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 148, 163, 184)),
         });
@@ -544,14 +523,14 @@ internal sealed partial class SettingsWindow
         panel.Children.Add(verdictText);
         panel.Children.Add(checkedText);
 
-        var downloadButton = AboutLinkButton("打开下载页", UpdateCheckService.DownloadPage);
+        var downloadButton = AboutLinkButton(UiStrings.PageAboutOpenDownload, UpdateCheckService.DownloadPage);
         downloadButton.Visibility = Visibility.Collapsed;
 
-        var checkButton = new Button { Content = "检查更新", HorizontalAlignment = HorizontalAlignment.Left };
+        var checkButton = new Button { Content = UiStrings.PageAboutCheckUpdate, HorizontalAlignment = HorizontalAlignment.Left };
         checkButton.Click += async (_, _) =>
         {
             checkButton.IsEnabled = false;
-            checkButton.Content = "检查中…";
+            checkButton.Content = UiStrings.PageAboutChecking;
             try
             {
                 Render(await _runtime.UpdateCheck.CheckAsync(force: true));
@@ -559,15 +538,15 @@ internal sealed partial class SettingsWindow
             finally
             {
                 checkButton.IsEnabled = true;
-                checkButton.Content = "检查更新";
+                checkButton.Content = UiStrings.PageAboutCheckUpdate;
             }
         };
 
         var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         links.Children.Add(checkButton);
         links.Children.Add(downloadButton);
-        links.Children.Add(AboutLinkButton("项目主页", "https://github.com/cuihairu/beacon"));
-        var galleryButton = new Button { Content = "组件中心", HorizontalAlignment = HorizontalAlignment.Left };
+        links.Children.Add(AboutLinkButton(UiStrings.PageAboutHomepage, "https://github.com/cuihairu/beacon"));
+        var galleryButton = new Button { Content = UiStrings.PageCenterTitle, HorizontalAlignment = HorizontalAlignment.Left };
         galleryButton.Click += (_, _) =>
         {
             if (_gallery is null)
@@ -581,8 +560,7 @@ internal sealed partial class SettingsWindow
 
         panel.Children.Add(new TextBlock
         {
-            Text = "检查更新走 GitHub Releases：仅正式发布参与比较（nightly 预发布不参与；每日构建日期版本恒视为已最新）。"
-                + "启动约 20 秒后自动查一次并缓存，结果仅供提示、不自动安装；升级 = 下载覆盖安装后托盘 Exit 重启（单实例常驻）。",
+            Text = UiStrings.PageAboutHint,
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextWrapping = TextWrapping.Wrap,
@@ -593,20 +571,20 @@ internal sealed partial class SettingsWindow
         {
             if (outcome is null)
             {
-                remoteText.Text = "远程最新版本：—（未检查）";
-                verdictText.Text = "检查结果：未检查（启动约 20 秒后自动查一次，也可手动）";
-                checkedText.Text = "最后检查：—";
+                remoteText.Text = UiStrings.PageAboutRemoteNone;
+                verdictText.Text = UiStrings.PageAboutVerdictNone;
+                checkedText.Text = UiStrings.PageAboutCheckedNone;
                 downloadButton.Visibility = Visibility.Collapsed;
                 return;
             }
-            remoteText.Text = $"远程最新版本：{outcome.RemoteTag ?? "—"}";
-            checkedText.Text = $"最后检查：{outcome.CheckedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture)}";
+            remoteText.Text = UiStrings.PageAboutRemote(outcome.RemoteTag ?? "—");
+            checkedText.Text = UiStrings.PageAboutCheckedAt(outcome.CheckedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture));
             verdictText.Text = outcome switch
             {
-                { NetworkFailure: true } => $"检查结果：无法检查更新（{outcome.CheckedAt:HH:mm}）",
-                { Verdict: UpdateCheck.Verdict.UpToDate } => "检查结果：已是最新",
-                { Verdict: UpdateCheck.Verdict.UpdateAvailable } => $"检查结果：有新版本 {outcome.RemoteTag}",
-                _ => "检查结果：无法比较版本号",
+                { NetworkFailure: true } => UiStrings.PageAboutVerdictNetworkFailure(outcome.CheckedAt.ToString("HH:mm", CultureInfo.CurrentCulture)),
+                { Verdict: UpdateCheck.Verdict.UpToDate } => UiStrings.PageAboutVerdictUpToDate,
+                { Verdict: UpdateCheck.Verdict.UpdateAvailable } => UiStrings.PageAboutVerdictUpdateAvailable(outcome.RemoteTag ?? ""),
+                _ => UiStrings.PageAboutVerdictIncomparable,
             };
             downloadButton.Visibility = outcome.Verdict == UpdateCheck.Verdict.UpdateAvailable
                 ? Visibility.Visible
@@ -656,8 +634,8 @@ internal sealed partial class SettingsWindow
             return;
         }
         Feedback(_hotkeyFeedback, ok
-            ? $"✓ 热键 {effective} 已生效（即时注册）。"
-            : $"✗ 热键 {attempted} 注册失败（被其他程序占用或格式无效），原热键 {effective} 仍生效——请在上方框更换后重试。",
+            ? UiStrings.PageHotkeyOk(effective)
+            : UiStrings.PageHotkeyFailed(attempted, effective),
             error: !ok);
         if (!ok)
         {
@@ -693,10 +671,10 @@ internal sealed partial class SettingsWindow
 
     private UIElement BuildImportExportSection()
     {
-        var export = new Button { Content = "导出配置…" };
+        var export = new Button { Content = UiStrings.PageIoExport };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(export, "export-config-button"); // UIA 取证/搜索跳转锚（SET-UX-08）
         export.Click += async (_, _) => await ExportAsync();
-        var import = new Button { Content = "导入配置…" };
+        var import = new Button { Content = UiStrings.PageIoImport };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(import, "import-config-button"); // UIA 取证/搜索跳转锚（SET-UX-08）
         import.Click += async (_, _) => await ImportAsync();
         var panel = new StackPanel { Spacing = 8 };
@@ -705,7 +683,7 @@ internal sealed partial class SettingsWindow
         {
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            Text = "导出包含 config/connections/widgets/pins/actions 五份配置（含自定义动作库）；密钥绝不入包（JSON 只存 credentialRef），导入后按提示在连接里重录。",
+            Text = UiStrings.PageIoHint,
             TextWrapping = TextWrapping.Wrap,
         });
         panel.Children.Add(_importFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap });
@@ -726,11 +704,11 @@ internal sealed partial class SettingsWindow
         try
         {
             new ImportExport(_runtime.Config).Export(file.Path);
-            Feedback(_importFeedback, $"✓ 已导出到 {file.Path}（不含密钥；导入方需重录）。", error: false);
+            Feedback(_importFeedback, UiStrings.PageIoExported(file.Path), error: false);
         }
         catch (Exception exception)
         {
-            Feedback(_importFeedback, $"✗ 导出失败：{exception.Message}", error: true);
+            Feedback(_importFeedback, UiStrings.PageIoExportFailed(exception.Message), error: true);
         }
     }
 
@@ -752,15 +730,15 @@ internal sealed partial class SettingsWindow
             RefreshWidgetConnectionOptions();
             RebuildActionList(); // 动作库随包替换（null 守卫：高级页未构建则跳过）
             var reentry = result.CredentialRefs.Count > 0
-                ? $"；请在「连接」里重录密钥：{string.Join("、", result.CredentialRefs)}"
+                ? UiStrings.PageIoImportReentry(string.Join(UiStrings.PageIoRefSeparator, result.CredentialRefs))
                 : "";
-            Feedback(_importFeedback, $"✓ 已导入 {result.Connections} 连接 / {result.Widgets} 组件 / {result.Pins} 钉选 / {result.Actions} 动作{reentry}。", error: false);
+            Feedback(_importFeedback, UiStrings.PageIoImported(result.Connections, result.Widgets, result.Pins, result.Actions, reentry), error: false);
             PinsChanged?.Invoke(); // 组件集变化 → L0 重建
             SettingsApplied?.Invoke(); // 通用设置也随包变了 → 热键/自启/胶囊对齐
         }
         catch (Exception exception)
         {
-            Feedback(_importFeedback, $"✗ 导入失败：{exception.Message}", error: true);
+            Feedback(_importFeedback, UiStrings.PageIoImportFailed(exception.Message), error: true);
         }
     }
 }

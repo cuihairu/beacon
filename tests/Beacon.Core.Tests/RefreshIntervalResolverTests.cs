@@ -9,10 +9,18 @@ namespace Beacon.Core.Tests;
 /// ① 注册优先级 组件覆盖 > 全局间隔 > 档位策略表（与 WidgetHost.RegisterWidgets 同实现锁死）；
 /// ② 继承来源四态封闭词表（component/global/tier/manual）；
 /// ③ 手动档（static）展示「手动刷新」且生效间隔为 null——与运行期失败退避在文案上分开；
-/// ④ 未知档回落 default；周期格式化分秒 60 进位（PollIntervalOptions 同口径）。
+/// ④ 未知档回落 default；周期格式化分秒 60 进位（PollIntervalOptions 同口径）；
+/// ⑤ 人话标签经 UiStrings 取词，中英双语各自完整（I18N-SETTINGS-1 批 4）。
+/// 与 UiStringsTests 同集合串行（语言是静态全局量）。
 /// </summary>
+[Collection("UiStrings")]
 public sealed class RefreshIntervalResolverTests
 {
+    public RefreshIntervalResolverTests()
+    {
+        UiStrings.SetLanguage("en"); // 每例归位：静态状态不跨例漂移
+    }
+
     // —— 注册优先级：EffectiveOverrideSeconds 与 WidgetHost 注册链逐分支等价 ——
 
     [Theory]
@@ -87,22 +95,45 @@ public sealed class RefreshIntervalResolverTests
         => Assert.Null(RefreshIntervalResolver.EffectiveDisplaySeconds(null, 0, RefreshTiers.Static));
 
     [Theory]
-    [InlineData(120, 60, RefreshTiers.Ci, "每 2 分钟 · 此组件刷新频率")]
-    [InlineData(null, 300, RefreshTiers.Ci, "每 5 分钟 · 默认刷新间隔")]
-    [InlineData(null, 0, RefreshTiers.Ci, "每 15 秒 · 刷新档 ci")]
-    [InlineData(null, 0, RefreshTiers.Pr, "每 1 分钟 · 刷新档 pr")]
-    [InlineData(null, 0, RefreshTiers.Static, "手动刷新 · 不自动拉取")]
+    [InlineData(120, 60, RefreshTiers.Ci, "Every 2 min · this component's refresh rate")]
+    [InlineData(null, 300, RefreshTiers.Ci, "Every 5 min · default refresh interval")]
+    [InlineData(null, 0, RefreshTiers.Ci, "Every 15 s · tier ci")]
+    [InlineData(null, 0, RefreshTiers.Pr, "Every 1 min · tier pr")]
+    [InlineData(null, 0, RefreshTiers.Static, "Manual refresh · no automatic polling")]
     public void Describe_Labels_NameSourceAndPeriod(int? widget, int global, string tier, string expected)
         => Assert.Equal(expected, RefreshIntervalResolver.Describe(widget, global, tier));
 
-    // —— 周期格式化：分秒 60 进位（PollIntervalOptions.CustomLabel 同口径） ——
+    [Theory]
+    [InlineData(120, 60, RefreshTiers.Ci, "每 2 分钟 · 此组件刷新频率")]
+    [InlineData(null, 300, RefreshTiers.Ci, "每 5 分钟 · 默认刷新间隔")]
+    [InlineData(null, 0, RefreshTiers.Ci, "每 15 秒 · 刷新档 ci")]
+    [InlineData(null, 0, RefreshTiers.Static, "手动刷新 · 不自动拉取")]
+    public void Describe_Chinese(int? widget, int global, string tier, string expected)
+    {
+        UiStrings.SetLanguage("zh");
+        Assert.Equal(expected, RefreshIntervalResolver.Describe(widget, global, tier));
+        UiStrings.SetLanguage("en"); // 收尾复位
+    }
+
+    // —— 周期格式化：分秒 60 进位（PollIntervalOptions.PeriodLabel 单源） ——
+
+    [Theory]
+    [InlineData(120, "2 min")]
+    [InlineData(3600, "60 min")]
+    [InlineData(45, "45 s")]
+    [InlineData(90, "1 min 30 s")]
+    [InlineData(75, "1 min 15 s")]
+    public void FormatPeriod_FormatsMinutesAndSeconds(int seconds, string expected)
+        => Assert.Equal(expected, RefreshIntervalResolver.FormatPeriod(seconds));
 
     [Theory]
     [InlineData(120, "2 分钟")]
-    [InlineData(3600, "60 分钟")]
     [InlineData(45, "45 秒")]
     [InlineData(90, "1 分 30 秒")]
-    [InlineData(75, "1 分 15 秒")]
-    public void FormatPeriod_FormatsMinutesAndSeconds(int seconds, string expected)
-        => Assert.Equal(expected, RefreshIntervalResolver.FormatPeriod(seconds));
+    public void FormatPeriod_Chinese(int seconds, string expected)
+    {
+        UiStrings.SetLanguage("zh");
+        Assert.Equal(expected, RefreshIntervalResolver.FormatPeriod(seconds));
+        UiStrings.SetLanguage("en"); // 收尾复位
+    }
 }

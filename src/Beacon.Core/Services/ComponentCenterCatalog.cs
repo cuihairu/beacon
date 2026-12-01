@@ -30,15 +30,16 @@ public static class ComponentCenterCatalog
     public const string IslandRingId = "island.progressring";
     public const string IslandBarId = "island.progressbar";
 
-    /// <summary>分组展示序（非空组按此序排，other 兜底、island 虚拟组殿后——不抢真实组件的列表位置）；文案与 WidgetTypeNames 同款 Core 中文直配。</summary>
-    private static readonly (string Key, string DisplayName)[] CategoryOrder =
+    /// <summary>分组展示序（非空组按此序排，other 兜底、island 虚拟组殿后——不抢真实组件的列表位置）；
+    /// 类别名经 UiStrings 取词（catalog.category.{key}，I18N-SETTINGS-1 批 4），Group 时按当前语言计算。</summary>
+    private static readonly string[] CategoryOrder =
     [
-        (CategoryStatus, "状态监控"),
-        (CategoryMachine, "本机信息"),
-        (CategoryEvents, "事件与订阅"),
-        (CategoryQuota, "额度与用量"),
-        (CategoryOther, "其他"),
-        (CategoryIsland, "悬浮岛"),
+        CategoryStatus,
+        CategoryMachine,
+        CategoryEvents,
+        CategoryQuota,
+        CategoryOther,
+        CategoryIsland,
     ];
 
     /// <summary>额度/用量类前缀（usage/balance/coding/tokenplan 家族）。</summary>
@@ -82,22 +83,23 @@ public static class ComponentCenterCatalog
         }
 
         var groups = new List<ComponentCenterGroup>();
-        foreach (var (key, displayName) in CategoryOrder)
+        foreach (var key in CategoryOrder)
         {
             if (buckets.TryGetValue(key, out var items) && items.Count > 0)
             {
-                groups.Add(new ComponentCenterGroup(key, displayName, items));
+                groups.Add(new ComponentCenterGroup(key, UiStrings.CatalogCategoryName(key), items));
             }
         }
         return groups;
     }
 
     /// <summary>悬浮岛进度组件在册条目（虚拟组件：不来自 widgets.json，恒在册不依赖任何连接；
-    /// 勾选显隐与落库走与真实组件同一套 IsHidden/SetVisible → HiddenComponents）。</summary>
-    public static IReadOnlyList<ComponentCenterItem> IslandItems { get; } =
+    /// 勾选显隐与落库走与真实组件同一套 IsHidden/SetVisible → HiddenComponents）。
+    /// 显示名经 UiStrings 取词（catalog.island.*），按访问计算随语言切换。</summary>
+    public static IReadOnlyList<ComponentCenterItem> IslandItems =>
     [
-        new(IslandRingId, "进度环", IslandRingId, Pinned: false),
-        new(IslandBarId, "进度条", IslandBarId, Pinned: false),
+        new(IslandRingId, UiStrings.CatalogIslandRing, IslandRingId, Pinned: false),
+        new(IslandBarId, UiStrings.CatalogIslandBar, IslandBarId, Pinned: false),
     ];
 
     /// <summary>岛进度环组件是否被勾选显示（缺省=显示；勾掉即岛撤环）。</summary>
@@ -171,7 +173,7 @@ public sealed record ComponentCenterItem(
     string TypeName,
     bool Pinned);
 
-/// <summary>组件中心分组：同一功能类别的组件集合（Key 稳定序，DisplayName 中文直配）。</summary>
+/// <summary>组件中心分组：同一功能类别的组件集合（Key 稳定序，DisplayName 按当前语言取词）。</summary>
 public sealed record ComponentCenterGroup(
     string Key,
     string DisplayName,

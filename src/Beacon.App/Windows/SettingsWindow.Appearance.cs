@@ -36,12 +36,12 @@ internal sealed partial class SettingsWindow
     private UIElement BuildAppearancePage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle("主题"));
+        page.Children.Add(SectionTitle(UiStrings.PageThemeTitle));
         page.Children.Add(BuildThemeCardsSection());
-        page.Children.Add(SectionTitle("配色方案"));
+        page.Children.Add(SectionTitle(UiStrings.PageThemePaletteTitle));
         page.Children.Add(BuildPaletteSection());
-        page.Children.Add(Hint("主题与配色即时生效（不重启）；级别色自定义收在下方「更多选项」折叠区。"));
-        page.Children.Add(SectionTitle("外观"));
+        page.Children.Add(Hint(UiStrings.PageThemeHint));
+        page.Children.Add(SectionTitle(UiStrings.PageAppearanceTitle));
         page.Children.Add(BuildAppearanceSection());
         return page;
     }
@@ -54,7 +54,7 @@ internal sealed partial class SettingsWindow
     private UIElement BuildThemeCardsSection()
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        foreach (var (tag, label) in new[] { ("system", "跟随系统"), ("light", "浅色"), ("dark", "深色") })
+        foreach (var (tag, label) in new[] { ("system", UiStrings.PageThemeCardSystem), ("light", UiStrings.PageThemeCardLight), ("dark", UiStrings.PageThemeCardDark) })
         {
             row.Children.Add(BuildThemeCard(tag, label));
         }
@@ -78,7 +78,7 @@ internal sealed partial class SettingsWindow
         // UIA selection readback: a Collapsed element leaves the tree entirely, so "check found
         // by id" == "card selected" - the CI proxy for the selected state (no pattern on Border).
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(check, $"theme-check-{tag}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(check, $"{label} 选中角标");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(check, UiStrings.PageThemeCheckName(label));
         var preview = tag == "system"
             ? PreviewSplit()
             : MiniPreview(dark: tag == "dark", outer: new CornerRadius(4));
@@ -220,12 +220,12 @@ internal sealed partial class SettingsWindow
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         foreach (var (name, color) in new[]
         {
-            ("主色", ThemeColors.Brand()),
-            ("强调", ThemeColors.AccentFill()),
-            ("背景", ThemeColors.Surface()),
-            ("文字", ThemeColors.TextPrimary()),
-            ("成功", ThemeColors.StatusOk()),
-            ("警告", ThemeColors.StatusWarn()),
+            (UiStrings.PageThemeSwatchBrand, ThemeColors.Brand()),
+            (UiStrings.PageThemeSwatchAccent, ThemeColors.AccentFill()),
+            (UiStrings.PageThemeSwatchBackground, ThemeColors.Surface()),
+            (UiStrings.PageThemeSwatchText, ThemeColors.TextPrimary()),
+            (UiStrings.PageThemeSwatchSuccess, ThemeColors.StatusOk()),
+            (UiStrings.PageThemeSwatchWarning, ThemeColors.StatusWarn()),
         })
         {
             var swatch = new Ellipse { Width = 28, Height = 28, Fill = new SolidColorBrush(color) };
@@ -248,7 +248,7 @@ internal sealed partial class SettingsWindow
         {
             var box = new TextBox
             {
-                Header = $"{ColorLabel(key)}（留空 = 默认 {DefaultHex(key)}）",
+                Header = UiStrings.PageThemeColorHeader(ColorLabel(key), DefaultHex(key)),
                 Text = _runtime.Config.App.Appearance.SeverityColors.GetValueOrDefault(key, ""),
                 PlaceholderText = DefaultHex(key),
                 Width = 300,
@@ -260,13 +260,13 @@ internal sealed partial class SettingsWindow
             _colorBoxes[key] = box;
             palette.Children.Add(box);
         }
-        var reset = new Button { Content = "重置默认" };
+        var reset = new Button { Content = UiStrings.PageThemeReset };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(reset, "appearance-reset-button"); // UIA 取证：重置默认驱动
         reset.Click += (_, _) => ResetSeverityColors();
 
-        _motionModeBox = new ComboBox { Header = "动效档位", Width = 170 };
+        _motionModeBox = new ComboBox { Header = UiStrings.PageMotionModeHeader, Width = 170 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_motionModeBox, "appearance-motion-mode-box"); // UIA 取证：动效档位驱动
-        foreach (var (value, label) in new[] { ("full", "完全"), ("reduced", "适度（默认）"), ("off", "关闭") })
+        foreach (var (value, label) in new[] { ("full", UiStrings.PageMotionModeFull), ("reduced", UiStrings.PageMotionModeReduced), ("off", UiStrings.PageMotionModeOff) })
         {
             var item = new ComboBoxItem { Content = label, Tag = value };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(item, $"motion-{value}"); // 同 poll-{n} 口径
@@ -277,7 +277,7 @@ internal sealed partial class SettingsWindow
 
         _motionIntensitySlider = new Slider
         {
-            Header = "动效强度",
+            Header = UiStrings.PageMotionIntensityHeader,
             Minimum = 0.5,
             Maximum = 2.0,
             StepFrequency = 0.1,
@@ -289,7 +289,7 @@ internal sealed partial class SettingsWindow
 
         var moreOptions = new Expander
         {
-            Header = "更多选项（级别色与动效强度）",
+            Header = UiStrings.PageMotionMoreOptions,
             Content = new StackPanel { Spacing = 8, Children = { palette, reset, _motionIntensitySlider } },
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
@@ -301,30 +301,34 @@ internal sealed partial class SettingsWindow
         // 进度条（默认）在前，圆池注水（旧特效）在后；第三档 aquarium（2026-11-15 用户令「整个一行都
         // 是进度条…做成水族箱」立档，2026-11-17 用户令横向改版「整个就是注水桶」——桶身=整个 tile，
         // 水从左往右灌满，标签随之改注水桶）。保存走既有 SaveProgressStyle（SettingsApplied 已广播，即时重建）。
-        _progressStyleBox = new ComboBox { Header = "额度显示方式", Width = 260 };
+        _progressStyleBox = new ComboBox { Header = UiStrings.PageProgressHeader, Width = 260 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_progressStyleBox, "appearance-progress-style-box"); // UIA 取证：显示方式锚点（对齐 appearance-density-box 命名法）
         foreach (var (value, label) in new[]
         {
-            ("bar", "进度条（默认：底部条 + 百分比读数）"),
-            ("pool", "圆池注水（旧特效：水位=进度，满格变红）"),
-            ("aquarium", "注水桶（整桶横灌：水面从左往右推进=用量）"),
+            ("bar", UiStrings.PageProgressBar),
+            ("pool", UiStrings.PageProgressPool),
+            ("aquarium", UiStrings.PageProgressAquarium),
         })
         {
-            _progressStyleBox.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+            var progressItem = new ComboBoxItem { Content = label, Tag = value };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(progressItem, $"progress-{value}"); // 语言中性驱动锚（CI Select-ComboItemById）
+            _progressStyleBox.Items.Add(progressItem);
         }
 
         // Phase 5 行 5：界面密度（regular 恒等 / compact 间距 ×0.75，Core UiDensity 单源 fail-open）。
         // 与 progressStyle 同「构造期实时读」口径：保存即广播 SettingsApplied 重建两宿主（SET-INST-001 已补）。
-        _densityBox = new ComboBox { Header = "界面密度", Width = 260 };
+        _densityBox = new ComboBox { Header = UiStrings.PageDensityHeader, Width = 260 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_densityBox, "appearance-density-box"); // UIA 取证：密度档锚点（场景 AA 驱动）
         foreach (var (value, label) in new[]
         {
-            ("regular", "常规（默认）"),
-            ("compact", "紧凑（组件间距 ×0.75）"),
-            ("spacious", "宽松（组件间距 ×1.25）"),
+            ("regular", UiStrings.PageDensityRegular),
+            ("compact", UiStrings.PageDensityCompact),
+            ("spacious", UiStrings.PageDensitySpacious),
         })
         {
-            _densityBox.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+            var densityItem = new ComboBoxItem { Content = label, Tag = value };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(densityItem, $"density-{value}"); // 语言中性驱动锚（I18N-SETTINGS-1 批 4：CI 按 id 选档）
+            _densityBox.Items.Add(densityItem);
         }
         _densityBox.SelectedIndex = Math.Max(0, IndexOfTag(_densityBox, _runtime.Config.App.Appearance.Density));
         _densityBox.SelectionChanged += (_, _) => SaveDensity();
@@ -344,6 +348,7 @@ internal sealed partial class SettingsWindow
         Button PreviewButton(string label, string family)
         {
             var button = new Button { Content = label };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, $"motion-preview-{family}"); // 语言中性驱动锚（I18N-SETTINGS-1 批 4：CI 按 id 找按钮）
             button.Click += (_, _) => PreviewMotion(family);
             return button;
         }
@@ -356,7 +361,7 @@ internal sealed partial class SettingsWindow
         // 组件行「展示样式」另选的面不受影响，想回传统渲染 = 组件中心「恢复传统渲染」。
         form.Children.Add(new TextBlock
         {
-            Text = "此档管传统渲染的全局额度表现（未选展示样式的组件），切换即时生效；组件行「展示样式」所选面不受影响，回传统渲染在组件中心点「恢复传统渲染」。",
+            Text = UiStrings.PageProgressNote,
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 148, 163, 184)),
             TextWrapping = TextWrapping.Wrap,
@@ -364,15 +369,15 @@ internal sealed partial class SettingsWindow
         });
         form.Children.Add(_densityBox);
         // SET-UX-11：密度档生效时机注明（SaveDensity 广播重建两宿主，桌面 tile 即刻重排；已开详情窗构造期读，下次打开生效）
-        form.Children.Add(Hint("界面密度改档即时重排桌面组件；已打开的详情窗下次打开时生效。"));
+        form.Children.Add(Hint(UiStrings.PageDensityHint));
         form.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
             Children =
             {
-                PreviewButton("过渡", "transition"), PreviewButton("闪烁", "flash"), PreviewButton("呼吸", "breath"),
-                PreviewButton("脉冲", "pulse"), PreviewButton("滑入", "slide"), PreviewButton("静止", "stop"), _previewHost,
+                PreviewButton(UiStrings.PageMotionPreviewTransition, "transition"), PreviewButton(UiStrings.PageMotionPreviewFlash, "flash"), PreviewButton(UiStrings.PageMotionPreviewBreath, "breath"),
+                PreviewButton(UiStrings.PageMotionPreviewPulse, "pulse"), PreviewButton(UiStrings.PageMotionPreviewSlide, "slide"), PreviewButton(UiStrings.PageMotionPreviewStop, "stop"), _previewHost,
             },
         });
         form.Children.Add(_appearanceFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap });
@@ -380,7 +385,7 @@ internal sealed partial class SettingsWindow
         {
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            Text = "改动即时预览并写入 config.json appearance；off 档预览即全静止，静止按钮复位循环动画。",
+            Text = UiStrings.PageMotionPreviewNote,
             TextWrapping = TextWrapping.Wrap,
         });
         return new Border { Padding = new Thickness(10), CornerRadius = DesignTokens.RadiusCard, Background = new SolidColorBrush(SeverityPalette.Rgb(30, 31, 38, 40)), Child = form };
@@ -398,13 +403,13 @@ internal sealed partial class SettingsWindow
             var normalized = text.StartsWith('#') ? text : "#" + text;
             if (!PaletteResolver.TryParseHex(normalized, out _))
             {
-                Feedback(_appearanceFeedback, $"✗ {ColorLabel(key)}格式无效（#RRGGBB 或 #AARRGGBB）。", error: true);
+                Feedback(_appearanceFeedback, UiStrings.PageThemeColorInvalid(ColorLabel(key)), error: true);
                 return;
             }
             colors[key] = normalized;
         }
         _runtime.Config.SaveApp();
-        Feedback(_appearanceFeedback, $"✓ {ColorLabel(key)}已保存。", error: false);
+        Feedback(_appearanceFeedback, UiStrings.PageThemeColorSaved(ColorLabel(key)), error: false);
         SettingsApplied?.Invoke(); // App 侧重渲染托盘/胶囊/L0——改色即刻生效
     }
 
@@ -416,7 +421,7 @@ internal sealed partial class SettingsWindow
         {
             box.Text = "";
         }
-        Feedback(_appearanceFeedback, "✓ 已重置为默认色表。", error: false);
+        Feedback(_appearanceFeedback, UiStrings.PageThemeResetDone, error: false);
         SettingsApplied?.Invoke();
     }
 
@@ -480,16 +485,8 @@ internal sealed partial class SettingsWindow
                 break;
         }
     }
-    private static string ColorLabel(string key) => key switch
-    {
-        "info" => "信息",
-        "success" => "成功",
-        "warning" => "警告",
-        "error" => "错误",
-        "critical" => "严重",
-        "offline" => "离线",
-        _ => key,
-    };
+    /// <summary>级别色名（page.theme.color.{key}，I18N-SETTINGS-1 批 4：UiStrings 单源，未知键退键名）。</summary>
+    private static string ColorLabel(string key) => UiStrings.PageThemeColorName(key);
 
     private static string DefaultHex(string key)
     {

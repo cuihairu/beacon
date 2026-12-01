@@ -6,9 +6,16 @@ namespace Beacon.Core.Tests;
 
 /// <summary>
 /// 组件中心目录（Component Center）：真实注册类型的类别划分、分组序、显隐判定与写入单源。
+/// 类别名/岛进度组件名经 UiStrings 取词（I18N-SETTINGS-1 批 4）——与 UiStringsTests 同集合串行（语言是静态全局量）。
 /// </summary>
+[Collection("UiStrings")]
 public sealed class ComponentCenterCatalogTests
 {
+    public ComponentCenterCatalogTests()
+    {
+        UiStrings.SetLanguage("en"); // 每例归位：静态状态不跨例漂移
+    }
+
     private static WidgetConfig Widget(string id, string type, bool pinned = false, string? label = null)
     {
         var config = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -93,9 +100,24 @@ public sealed class ComponentCenterCatalogTests
     }
 
     [Fact]
-    public void Group_DisplayNames_AreChineseDirectConfig()
+    public void Group_DisplayNames_FollowLanguage_English()
     {
-        // L177 ComponentCenterGroup.DisplayName：分组中文名直配（与 WidgetTypeNames 同款 Core 直配）
+        var groups = ComponentCenterCatalog.Group(
+        [
+            Widget("w-gh", "github.pull_requests"),
+            Widget("w-ark", "ark.usage"),
+        ]);
+        Assert.Equal(3, groups.Count); // status + quota + 岛虚拟组
+        Assert.Equal("Status monitoring", groups[0].DisplayName);
+        Assert.Equal("Quota & usage", groups[1].DisplayName);
+        Assert.Equal("Floating island", groups[2].DisplayName);
+        Assert.Equal(["Progress ring", "Progress bar"], groups[2].Items.Select(i => i.Label).ToArray());
+    }
+
+    [Fact]
+    public void Group_DisplayNames_FollowLanguage_Chinese()
+    {
+        UiStrings.SetLanguage("zh");
         var groups = ComponentCenterCatalog.Group(
         [
             Widget("w-gh", "github.pull_requests"),
@@ -105,6 +127,8 @@ public sealed class ComponentCenterCatalogTests
         Assert.Equal("状态监控", groups[0].DisplayName);
         Assert.Equal("额度与用量", groups[1].DisplayName);
         Assert.Equal("悬浮岛", groups[2].DisplayName);
+        Assert.Equal(["进度环", "进度条"], groups[2].Items.Select(i => i.Label).ToArray());
+        UiStrings.SetLanguage("en"); // 收尾复位
     }
 
     // —— 条目显示名：label/repo/owner 优先，类型短名兜底（与 PinTile 标签同源） ——

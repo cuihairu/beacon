@@ -39,9 +39,9 @@ internal sealed partial class SettingsWindow
         };
 
         // —— 尺寸档（Phase 5 行 4）：组件级 tile 高度档，词汇沿 UiDensity 三档（TileSizing 单源）——
-        _sizeTierBox = new ComboBox { Header = "尺寸档（桌面 tile 高度）", Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        _sizeTierBox = new ComboBox { Header = UiStrings.PageTreeSizeTierHeader, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_sizeTierBox, "instance-size-tier-box"); // UIA 取证：尺寸档锚点
-        foreach (var (label, value) in new[] { ("紧凑", "compact"), ("标准", "regular"), ("宽松", "spacious") })
+        foreach (var (label, value) in new[] { (UiStrings.PageTreeSizeTierCompact, "compact"), (UiStrings.PageTreeSizeTierRegular, "regular"), (UiStrings.PageTreeSizeTierSpacious, "spacious") })
         {
             _sizeTierBox.Items.Add(new ComboBoxItem { Content = label, Tag = value });
         }
@@ -49,24 +49,24 @@ internal sealed partial class SettingsWindow
 
         // —— 桌面布局区（Phase 5 行 4）：单宿主共享布局（锚点/偏移/收起/显示器），
         //     写入口径同 PinnedHostWindow.PersistLayout：widgets.json 便利引用 + pins.json 权威 ——
-        _layoutMonitorBox = new ComboBox { Header = "显示器", Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        _layoutMonitorBox = new ComboBox { Header = UiStrings.PageTreeMonitorHeader, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_layoutMonitorBox, "instance-layout-monitor-box");
-        _layoutAnchorBox = new ComboBox { Header = "锚点角", Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        _layoutAnchorBox = new ComboBox { Header = UiStrings.PageTreeAnchorHeader, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_layoutAnchorBox, "instance-layout-anchor-box");
-        foreach (var (label, value) in new[] { ("左上", "TopLeft"), ("右上", "TopRight"), ("左下", "BottomLeft"), ("右下", "BottomRight") })
+        foreach (var (label, value) in new[] { (UiStrings.PageTreeAnchorTopLeft, "TopLeft"), (UiStrings.PageTreeAnchorTopRight, "TopRight"), (UiStrings.PageTreeAnchorBottomLeft, "BottomLeft"), (UiStrings.PageTreeAnchorBottomRight, "BottomRight") })
         {
             _layoutAnchorBox.Items.Add(new ComboBoxItem { Content = label, Tag = value });
         }
         var offsetRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        _layoutOffsetXBox = new TextBox { Header = "偏移 X（DIP）", Width = 110 };
-        _layoutOffsetYBox = new TextBox { Header = "偏移 Y（DIP）", Width = 110 };
+        _layoutOffsetXBox = new TextBox { Header = UiStrings.PageTreeOffsetX, Width = 110 };
+        _layoutOffsetYBox = new TextBox { Header = UiStrings.PageTreeOffsetY, Width = 110 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_layoutOffsetXBox, "instance-layout-offset-x");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_layoutOffsetYBox, "instance-layout-offset-y");
         offsetRow.Children.Add(_layoutOffsetXBox);
         offsetRow.Children.Add(_layoutOffsetYBox);
-        _layoutCollapsedToggle = new ToggleSwitch { Header = "吸边收起", OnContent = "收起", OffContent = "展开" };
+        _layoutCollapsedToggle = new ToggleSwitch { Header = UiStrings.PageTreeCollapsed, OnContent = UiStrings.PageTreeCollapsedOn, OffContent = UiStrings.PageTreeCollapsedOff };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_layoutCollapsedToggle, "instance-layout-collapsed-toggle");
-        var saveLayout = new Button { Content = "保存桌面布局" };
+        var saveLayout = new Button { Content = UiStrings.PageTreeSaveLayout };
         saveLayout.Click += (_, _) => SaveDesktopLayout();
 
         // —— 可视化树编辑器（Phase 5 行 4 第三片）：TreeView 结构化编辑——树操作回写下方 JSON 框，
@@ -76,19 +76,19 @@ internal sealed partial class SettingsWindow
         _componentTree.SelectionChanged += (_, _) => LoadNodeEditor();
 
         var nodeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        _nodeTypeBox = new ComboBox { Header = "类型", Width = 150 };
+        _nodeTypeBox = new ComboBox { Header = UiStrings.PageTreeTypeHeader, Width = 150 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_nodeTypeBox, "instance-node-type-box");
         foreach (var type in ComponentSurfaceRenderer.KnownTypes) // 类型词汇=渲染注册表单源（渲染侧已知什么才允许声明什么）
         {
             _nodeTypeBox.Items.Add(new ComboBoxItem { Content = type, Tag = type });
         }
-        _nodeIdBox = new TextBox { Header = "Id（绑定目标定位；空=匿名）", Width = 170 };
+        _nodeIdBox = new TextBox { Header = UiStrings.PageTreeIdHeader, Width = 170 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_nodeIdBox, "instance-node-id-box");
         nodeRow.Children.Add(_nodeTypeBox);
         nodeRow.Children.Add(_nodeIdBox);
         _nodePropsBox = new TextBox
         {
-            Header = "Props JSON（键值均字符串；{}=空）",
+            Header = UiStrings.PageTreePropsHeader,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             Height = 60,
@@ -96,23 +96,23 @@ internal sealed partial class SettingsWindow
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_nodePropsBox, "instance-node-props-box");
         var nodeButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var applyNode = new Button { Content = "应用节点修改" };
+        var applyNode = new Button { Content = UiStrings.PageTreeApplyNode };
         applyNode.Click += (_, _) => ApplyNodeEdit();
-        var addChild = new Button { Content = "添加子节点" };
+        var addChild = new Button { Content = UiStrings.PageTreeAddChild };
         addChild.Click += (_, _) => AddChildNode();
-        var deleteNode = new Button { Content = "删除选中" };
+        var deleteNode = new Button { Content = UiStrings.PageTreeDeleteNode };
         deleteNode.Click += (_, _) => DeleteSelectedNode();
-        var refreshTree = new Button { Content = "从 JSON 刷新树" }; // 手改 JSON 框后把树投影拉回（JSON 是落盘真源）
+        var refreshTree = new Button { Content = UiStrings.PageTreeRefreshTree }; // 手改 JSON 框后把树投影拉回（JSON 是落盘真源）
         refreshTree.Click += (_, _) => RefreshTreeFromJson();
         var surfaceRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var surfaceBox = new ComboBox { Header = "面", Width = 110 };
+        var surfaceBox = new ComboBox { Header = UiStrings.PageTreeSurfaceHeader, Width = 110 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(surfaceBox, "instance-surface-box");
         foreach (var surface in new[] { "tile", "row", "detail" }) // 三面词汇=契约 §3.2 面键（Resolve 调用面实证）
         {
             surfaceBox.Items.Add(new ComboBoxItem { Content = surface, Tag = surface });
         }
         surfaceBox.SelectedIndex = 0;
-        var addSurface = new Button { Content = "添加面" };
+        var addSurface = new Button { Content = UiStrings.PageTreeAddSurface };
         addSurface.Click += (_, _) => AddSurface(TagOf(surfaceBox) ?? "tile");
         nodeButtons.Children.Add(applyNode);
         nodeButtons.Children.Add(addChild);
@@ -125,7 +125,7 @@ internal sealed partial class SettingsWindow
 
         _componentJsonBox = new TextBox
         {
-            Header = "组件树 JSON（surface 键 → 树根；留空保存=清空树回传统渲染；树编辑会同步本框）",
+            Header = UiStrings.PageTreeJsonHeader,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             Height = 120,
@@ -134,11 +134,11 @@ internal sealed partial class SettingsWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_componentJsonBox, "component-json-box"); // UIA 取证：JSON 面可断言
         _componentFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_componentFeedback, "component-feedback");
-        var save = new Button { Content = "保存组件树" };
+        var save = new Button { Content = UiStrings.PageTreeSaveTree };
         save.Click += (_, _) => SaveComponentTree();
 
         var layoutForm = new StackPanel { Spacing = 6 };
-        layoutForm.Children.Add(new TextBlock { Text = "桌面布局（全部钉选组件共享；写入 widgets.json + pins.json）", FontSize = DesignTokens.FontCaption, Opacity = 0.75 });
+        layoutForm.Children.Add(new TextBlock { Text = UiStrings.PageTreeLayoutNote, FontSize = DesignTokens.FontCaption, Opacity = 0.75 });
         layoutForm.Children.Add(_layoutMonitorBox);
         layoutForm.Children.Add(_layoutAnchorBox);
         layoutForm.Children.Add(offsetRow);
@@ -146,7 +146,7 @@ internal sealed partial class SettingsWindow
         layoutForm.Children.Add(saveLayout);
 
         var treeForm = new StackPanel { Spacing = 6 };
-        treeForm.Children.Add(new TextBlock { Text = "组件树（选中节点编辑；操作同步下方 JSON 框）", FontSize = DesignTokens.FontCaption, Opacity = 0.75 });
+        treeForm.Children.Add(new TextBlock { Text = UiStrings.PageTreeTreeNote, FontSize = DesignTokens.FontCaption, Opacity = 0.75 });
         treeForm.Children.Add(_componentTree);
         treeForm.Children.Add(nodeRow);
         treeForm.Children.Add(_nodePropsBox);
@@ -195,7 +195,7 @@ internal sealed partial class SettingsWindow
             }
             if (_layoutMonitorBox.Items.OfType<ComboBoxItem>().All(i => i.Tag?.ToString() != layout.Monitor))
             {
-                _layoutMonitorBox.Items.Add(new ComboBoxItem { Content = $"{layout.Monitor}（已断开）", Tag = layout.Monitor }); // 显示器拔了不丢已存标识
+                _layoutMonitorBox.Items.Add(new ComboBoxItem { Content = UiStrings.PageTreeMonitorDisconnected(layout.Monitor), Tag = layout.Monitor }); // 显示器拔了不丢已存标识
             }
             _layoutMonitorBox.SelectedIndex = Math.Max(0, IndexOfTag(_layoutMonitorBox, layout.Monitor));
             _layoutAnchorBox.SelectedIndex = Math.Max(0, IndexOfTag(_layoutAnchorBox, layout.Anchor.ToString()));
@@ -259,7 +259,7 @@ internal sealed partial class SettingsWindow
         var typeIndex = IndexOfTag(_nodeTypeBox, item.Node.Type);
         if (typeIndex < 0)
         {
-            _nodeTypeBox.Items.Insert(0, new ComboBoxItem { Content = $"{item.Node.Type}（未注册）", Tag = item.Node.Type });
+            _nodeTypeBox.Items.Insert(0, new ComboBoxItem { Content = UiStrings.PageTreeTypeUnregistered(item.Node.Type), Tag = item.Node.Type });
             typeIndex = 0;
         }
         _nodeTypeBox.SelectedIndex = typeIndex;
@@ -274,13 +274,13 @@ internal sealed partial class SettingsWindow
     {
         if (_componentTree.SelectedNodes.FirstOrDefault() is not { Content: TreeItem item })
         {
-            Feedback(_nodeFeedback, "✗ 先在树中选中一个节点。", error: true);
+            Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackSelectFirst, error: true);
             return;
         }
         var type = TagOf(_nodeTypeBox);
         if (string.IsNullOrWhiteSpace(type))
         {
-            Feedback(_nodeFeedback, "✗ 类型不能为空。", error: true);
+            Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackTypeRequired, error: true);
             return;
         }
         Dictionary<string, string> props;
@@ -294,7 +294,7 @@ internal sealed partial class SettingsWindow
         }
         catch (Exception ex)
         {
-            Feedback(_nodeFeedback, $"✗ Props 解析失败（未修改）：{ex.Message}", error: true);
+            Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackPropsInvalid(ex.Message), error: true);
             return;
         }
         var updated = new ComponentDescriptor
@@ -307,7 +307,7 @@ internal sealed partial class SettingsWindow
         };
         ReplaceTreeItem(item, updated);
         SyncTreeToJson();
-        Feedback(_nodeFeedback, "✓ 节点已修改（已同步 JSON 框；点「保存组件树」落盘）。", error: false);
+        Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackNodeUpdated, error: false);
     }
 
     private void ReplaceTreeItem(TreeItem item, ComponentDescriptor updated)
@@ -327,16 +327,16 @@ internal sealed partial class SettingsWindow
     {
         if (_componentTree.SelectedNodes.FirstOrDefault() is not { Content: TreeItem item })
         {
-            Feedback(_nodeFeedback, "✗ 先选中父节点（面根或子节点）。", error: true);
+            Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackSelectParent, error: true);
             return;
         }
         item.Node.Children.Add(new ComponentDescriptor
         {
             Type = "text",
-            Props = new Dictionary<string, string> { ["text"] = "新节点" },
+            Props = new Dictionary<string, string> { ["text"] = UiStrings.PageTreeNewNodeText },
         });
         SyncTreeToJson();
-        Feedback(_nodeFeedback, "✓ 已添加子节点（text）。点「保存组件树」落盘。", error: false);
+        Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackChildAdded, error: false);
     }
 
     /// <summary>删除选中（面根=删整面；子节点=从父 Children 移除）。工作副本操作，落盘仍走保存链。</summary>
@@ -344,7 +344,7 @@ internal sealed partial class SettingsWindow
     {
         if (_componentTree.SelectedNodes.FirstOrDefault() is not { Content: TreeItem item })
         {
-            Feedback(_nodeFeedback, "✗ 先选中要删除的节点。", error: true);
+            Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackSelectDelete, error: true);
             return;
         }
         if (item.SurfaceKey is not null)
@@ -356,7 +356,7 @@ internal sealed partial class SettingsWindow
             list.RemoveAt(item.Index);
         }
         SyncTreeToJson();
-        Feedback(_nodeFeedback, "✓ 已删除（已同步 JSON 框；点「保存组件树」落盘）。", error: false);
+        Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackDeleted, error: false);
     }
 
     /// <summary>添加面（tile/row/detail 契约三面）：根组件默认 column（容器件，随后挂子）。</summary>
@@ -364,12 +364,12 @@ internal sealed partial class SettingsWindow
     {
         if (_editSurfaces.ContainsKey(surface))
         {
-            Feedback(_nodeFeedback, $"✗ 面 {surface} 已存在（选中其根节点编辑）。", error: true);
+            Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackSurfaceExists(surface), error: true);
             return;
         }
         _editSurfaces[surface] = new ComponentDescriptor { Type = "column" };
         SyncTreeToJson();
-        Feedback(_nodeFeedback, $"✓ 面 {surface} 已添加（根 column）。点「保存组件树」落盘。", error: false);
+        Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackSurfaceAdded(surface), error: false);
     }
 
     /// <summary>JSON 框 → 工作副本 + 重建（手改 JSON 后拉回树投影；解析失败保留原树——fail-closed 不清用户工作）。</summary>
@@ -385,11 +385,11 @@ internal sealed partial class SettingsWindow
         {
             _editSurfaces = BeaconJson.Deserialize<Dictionary<string, ComponentDescriptor>>(_componentJsonBox.Text) ?? [];
             RebuildComponentTree();
-            Feedback(_nodeFeedback, $"✓ 树已按 JSON 重建（{_editSurfaces.Count} 个面）。", error: false);
+            Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackRebuilt(_editSurfaces.Count), error: false);
         }
         catch (Exception ex)
         {
-            Feedback(_nodeFeedback, $"✗ JSON 解析失败（树未动）：{ex.Message}", error: true);
+            Feedback(_nodeFeedback, UiStrings.PageTreeFeedbackJsonInvalid(ex.Message), error: true);
         }
     }
 

@@ -30,7 +30,7 @@ public static class ComponentPlacement
     public const string IslandOff = "islandoff";
     public const string IslandHidden = "islandhidden";
 
-    /// <summary>去向报告：状态键（封闭词表）+ 中文短句（App 行内直显）。Shown=该载体当前渲染此组件。</summary>
+    /// <summary>去向报告：状态键（封闭词表）+ 原因短句（经 UiStrings 取词，App 行内直显）。Shown=该载体当前渲染此组件。</summary>
     public sealed record PlacementReport(
         string DesktopState,
         string DesktopNote,
@@ -38,6 +38,12 @@ public static class ComponentPlacement
         string IslandState,
         string IslandNote,
         bool IslandShown);
+
+    /// <summary>桌面列状态短句（placement.label.{state}；App 行内主行直显，未知退 Unknown）。</summary>
+    public static string DesktopLabel(string state) => UiStrings.PlacementDesktopLabel(state);
+
+    /// <summary>悬浮岛列状态短句（placement.label.{state}；未知退 Unknown）。</summary>
+    public static string IslandLabel(string state) => UiStrings.PlacementIslandLabel(state);
 
     /// <summary>单个真实组件的去向判定（virtual 环/条不走此口径：它们不占桌面，显隐直读勾选）。
     /// <param name="connectionEnabled">连接显式 Enabled=false 才 false；缺连接=true（与宿主「缺连接不拦」同口径）。</param>
@@ -68,25 +74,25 @@ public static class ComponentPlacement
     {
         if (descriptor is not { PinSupported: true })
         {
-            return (DesktopUnsupported, "类型不支持钉选", false);
+            return (DesktopUnsupported, UiStrings.PlacementNoteUnsupported, false);
         }
         if (ComponentCenterCatalog.IsHidden(app, widget.Id))
         {
-            return (DesktopGlobalHidden, "已隐藏（同时退出状态聚合）", false);
+            return (DesktopGlobalHidden, UiStrings.PlacementNoteGlobalhidden, false);
         }
         if (!connectionEnabled)
         {
-            return (DesktopSourceDisabled, "来源已停用", false);
+            return (DesktopSourceDisabled, UiStrings.PlacementNoteSourcedisabled, false);
         }
         if (WidgetDisplayPolicy.IsNumericSuppressed(descriptor, numericFloatingEnabled))
         {
-            return (DesktopNumericSuppressed, "「在桌面显示数值和额度」已关闭", false);
+            return (DesktopNumericSuppressed, UiStrings.PlacementNoteNumericsuppressed, false);
         }
         if (!widget.Pinned)
         {
-            return (DesktopUnpinned, "未钉选到桌面", false);
+            return (DesktopUnpinned, UiStrings.PlacementNoteUnpinned, false);
         }
-        return (DesktopShown, floatingMode ? "已显示（独立窗口）" : "已显示（集中面板）", true);
+        return (DesktopShown, floatingMode ? UiStrings.PlacementNoteShownFloating : UiStrings.PlacementNoteShownPanel, true);
     }
 
     /// <summary>悬浮岛列：IslandDisplayPlan 渲染口径的投影（stack 4 面 / single 1 面 / carousel 全可达）。</summary>
@@ -94,15 +100,15 @@ public static class ComponentPlacement
     {
         if (!islandOn)
         {
-            return (IslandOff, "悬浮岛未启用", false);
+            return (IslandOff, UiStrings.PlacementNoteIslandoff, false);
         }
         if (ComponentCenterCatalog.IsHidden(app, widgetId))
         {
-            return (IslandHidden, "已隐藏（岛不渲染）", false);
+            return (IslandHidden, UiStrings.PlacementNoteIslandhidden, false);
         }
         if (islandRank <= 0)
         {
-            return (IslandNotOnboarded, "未上岛", false);
+            return (IslandNotOnboarded, UiStrings.PlacementNoteNotonboarded, false);
         }
         // 溢出口径沿 IslandDisplayPlan.Compute：stack 取前 MaxCollapsedFaces 面、single 只取第 1 面、
         // carousel 轮播全量可达（未知档按 stack 同口径——NormalizeMode fail-open 的镜像）。
@@ -114,8 +120,8 @@ public static class ComponentPlacement
         };
         if (islandRank > limit)
         {
-            return (IslandOverflows, $"上岛序第 {islandRank} 位，收起行放不下（轮播档可轮到）", false);
+            return (IslandOverflows, UiStrings.PlacementNoteOverflows(islandRank), false);
         }
-        return (IslandOnboarded, $"已上岛 · 第 {islandRank} 位", true);
+        return (IslandOnboarded, UiStrings.PlacementNoteOnboarded(islandRank), true);
     }
 }

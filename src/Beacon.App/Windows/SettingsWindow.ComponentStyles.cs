@@ -67,7 +67,7 @@ internal sealed partial class SettingsWindow
         _runtime.ReloadWidgets([widget.Id]);
         RebuildWidgets();
         PinsChanged?.Invoke(); // L0 重建取新尺寸档高
-        Feedback(_componentFeedback, $"✓ 尺寸档已保存（{tier}），桌面 tile 即时重排。", error: false);
+        Feedback(_componentFeedback, UiStrings.PageTreeFeedbackSizeTierSaved(tier), error: false);
     }
 
     /// <summary>桌面布局保存（单宿主共享语义，写入口径同 PersistLayout：全部钉选组件便利引用 + pins.json 权威）。
@@ -76,14 +76,14 @@ internal sealed partial class SettingsWindow
     {
         if (_componentEditTarget is null)
         {
-            Feedback(_componentFeedback, "✗ 先点组件行的「组件树」载入要编辑的组件。", error: true);
+            Feedback(_componentFeedback, UiStrings.PageTreeFeedbackLoadFirst, error: true);
             return;
         }
         if (!double.TryParse(_layoutOffsetXBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
             || !double.TryParse(_layoutOffsetYBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var y)
             || double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y))
         {
-            Feedback(_componentFeedback, "✗ 偏移必须是有限数字（未保存）。", error: true);
+            Feedback(_componentFeedback, UiStrings.PageTreeFeedbackOffsetInvalid, error: true);
             return;
         }
         var layout = new PinLayout
@@ -111,8 +111,8 @@ internal sealed partial class SettingsWindow
         _runtime.Config.SavePins();
         PinsChanged?.Invoke(); // App 侧 ReloadTiles + ReloadLayout 即时重排
         Feedback(_componentFeedback, pinned.Count == 0
-            ? "✓ 桌面布局已写入 pins.json（当前无钉选组件，钉选后生效）。"
-            : $"✓ 桌面布局已保存（{pinned.Count} 个钉选组件 + pins.json），宿主即时重排。", error: false);
+            ? UiStrings.PageTreeFeedbackLayoutSavedNone
+            : UiStrings.PageTreeFeedbackLayoutSaved(pinned.Count), error: false);
     }
 
     private void SaveComponentTree()
@@ -120,7 +120,7 @@ internal sealed partial class SettingsWindow
         var widget = _componentEditTarget;
         if (widget is null)
         {
-            Feedback(_componentFeedback, "✗ 先点组件行的「组件树」载入要编辑的组件。", error: true);
+            Feedback(_componentFeedback, UiStrings.PageTreeFeedbackLoadFirst, error: true);
             return;
         }
 
@@ -131,7 +131,7 @@ internal sealed partial class SettingsWindow
             PinsChanged?.Invoke(); // 展示面即时回传统渲染（不落到「等下一次状态到达」）
             _editSurfaces = [];
             RebuildComponentTree(); // 树投影与落盘态一致（清空后树也清）
-            Feedback(_componentFeedback, "✓ 组件树已清空——该组件回传统渲染（展示面已即时重渲）。", error: false);
+            Feedback(_componentFeedback, UiStrings.PageTreeFeedbackTreeCleared, error: false);
             return;
         }
 
@@ -143,14 +143,14 @@ internal sealed partial class SettingsWindow
         catch (Exception ex)
         {
             // JSON 语法错 / required 字段缺失（Type）都从这里出，未保存不落盘
-            Feedback(_componentFeedback, $"✗ JSON 解析失败（未保存）：{ex.Message}", error: true);
+            Feedback(_componentFeedback, UiStrings.PageTreeFeedbackJsonParseFailed(ex.Message), error: true);
             return;
         }
         if (surfaces is not { Count: > 0 })
         {
             ReplaceWidgetComponents(widget, null);
             PinsChanged?.Invoke();
-            Feedback(_componentFeedback, "✓ 无 surface 声明——该组件回传统渲染（展示面已即时重渲）。", error: false);
+            Feedback(_componentFeedback, UiStrings.PageTreeFeedbackNoSurfaces, error: false);
             return;
         }
 
@@ -166,7 +166,7 @@ internal sealed partial class SettingsWindow
         }
         if (problems.Count > 0)
         {
-            Feedback(_componentFeedback, $"✗ 组件树非法（未保存）：{string.Join("；", problems)}", error: true);
+            Feedback(_componentFeedback, UiStrings.PageTreeFeedbackTreeInvalid(string.Join(UiStrings.PageTreeProblemSeparator, problems)), error: true);
             return;
         }
 
@@ -174,7 +174,7 @@ internal sealed partial class SettingsWindow
         // 2026-10-18 外部评审 P0-3：落盘即通知 App 侧 ReloadTiles（既有窗带 _latest 状态重放，
         // 不取数、不增网络请求），保存成功即见新树——不再把生效时机推给下一次状态到达。
         PinsChanged?.Invoke();
-        Feedback(_componentFeedback, $"✓ 组件树已保存（{surfaces.Count} 个 surface）；展示面已按最新状态即时重渲。", error: false);
+        Feedback(_componentFeedback, UiStrings.PageTreeFeedbackTreeSaved(surfaces.Count), error: false);
     }
 
     /// <summary>克隆整体替换（Components init-only；UpsertWidget 按 Id 替换并落盘+二次防呆），
@@ -208,12 +208,12 @@ internal sealed partial class SettingsWindow
     {
         if (_componentEditTarget is null || _componentJsonBox is null)
         {
-            return "✗ 先在组件页点某组件行的「组件树」载入要编辑的组件。";
+            return UiStrings.PageTreeFeedbackLoadFirst; // 组件中心按 ✗ 前缀显示红色反馈（约定与 feedback 键同款）
         }
         _editSurfaces["tile"] = root;
         _componentJsonBox.Text = BeaconJson.Serialize(_editSurfaces, indented: true);
         RebuildComponentTree();
-        return $"✓ 已载入 tile 面到 {_componentEditTarget.Id} 的组件树编辑器；回组件页点「保存组件树」落盘。";
+        return UiStrings.PageTreeFeedbackLoadedToEditor(_componentEditTarget.Id);
     }
 
     /// <summary>组件行「展示样式」：定向打开组件中心——自动带入该组件最新真实状态
@@ -261,7 +261,7 @@ internal sealed partial class SettingsWindow
             return null;
         }
         var id = DisplayTemplates.Identify(root);
-        return id is null ? "自定义树" : DisplayTemplates.Match(id).FirstOrDefault()?.Name ?? "自定义树";
+        return id is null ? UiStrings.PageTreeFeedbackCustomTree : DisplayTemplates.Match(id).FirstOrDefault()?.Name ?? UiStrings.PageTreeFeedbackCustomTree;
     }
 
     /// <summary>反解组件当前已存展示样式（评审 P0 样式恢复）：按 tile→row→detail 顺序找首个
@@ -291,12 +291,12 @@ internal sealed partial class SettingsWindow
         var validation = ComponentTreeValidator.Validate(root);
         if (!validation.Ok)
         {
-            return $"✗ 组件树非法（未保存）：{string.Join("；", validation.Errors)}";
+            return UiStrings.PageTreeFeedbackTreeInvalid(string.Join(UiStrings.PageTreeProblemSeparator, validation.Errors));
         }
         var target = _runtime.Config.FindWidget(widgetId);
         if (target is null)
         {
-            return $"✗ 组件 {widgetId} 已不存在（未保存）。";
+            return UiStrings.PageTreeFeedbackWidgetGone(widgetId);
         }
         var surfaces = new Dictionary<string, ComponentDescriptor>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, existing) in target.Components ?? new Dictionary<string, ComponentDescriptor>())
@@ -306,7 +306,7 @@ internal sealed partial class SettingsWindow
         surfaces[surface] = root;
         ReplaceWidgetComponents(target, surfaces);
         PinsChanged?.Invoke();
-        return $"✓ 已应用展示样式到 {target.Id} 的 {surface} 面（其余面保留，即时重渲）；高级组合仍可走「组件树」编辑器。";
+        return UiStrings.PageTreeFeedbackAppliedDirect(target.Id, surface);
     }
 
     /// <summary>组件中心定向模式「恢复此处默认」回调（评审 P1 兜底；SET-UX-06 收口为按位置恢复）：
@@ -317,7 +317,7 @@ internal sealed partial class SettingsWindow
         var target = _runtime.Config.FindWidget(widgetId);
         if (target is null)
         {
-            return $"✗ 组件 {widgetId} 已不存在（未保存）。";
+            return UiStrings.PageTreeFeedbackWidgetGone(widgetId);
         }
         var surfaces = new Dictionary<string, ComponentDescriptor>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, existing) in target.Components ?? new Dictionary<string, ComponentDescriptor>())
@@ -329,6 +329,6 @@ internal sealed partial class SettingsWindow
         }
         ReplaceWidgetComponents(target, surfaces.Count > 0 ? surfaces : null);
         PinsChanged?.Invoke(); // 该面展示即时回传统渲染
-        return $"✓ 已恢复 {target.Id} 的 {surface} 面默认渲染（仅该面清空，其余面保留，即时重渲）。";
+        return UiStrings.PageTreeFeedbackAppliedReset(target.Id, surface);
     }
 }

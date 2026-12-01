@@ -39,35 +39,26 @@ public static class RefreshIntervalResolver
             : TierSeconds(tier) is null ? SourceManual : SourceTier;
 
     /// <summary>人话标签：「每 15 秒 · 刷新档 ci」「每 2 分钟 · 此组件刷新频率」「每 5 分钟 · 默认刷新间隔」
-    /// 「手动刷新 · 不自动拉取」。组件行/向导共用，文案与调度行为一致。</summary>
+    /// 「手动刷新 · 不自动拉取」。组件行/向导共用，文案与调度行为一致。
+    /// 文案经 UiStrings 取词（I18N-SETTINGS-1 批 4：refresh.describe.* + period.*），按访问计算随语言切换。</summary>
     public static string Describe(int? widgetIntervalSeconds, int pollIntervalSeconds, string tier)
     {
         var source = SourceOf(widgetIntervalSeconds, pollIntervalSeconds, tier);
         if (source == SourceManual)
         {
-            return "手动刷新 · 不自动拉取";
+            return UiStrings.RefreshDescribeManual;
         }
         var period = FormatPeriod(EffectiveDisplaySeconds(widgetIntervalSeconds, pollIntervalSeconds, tier)!.Value);
         return source switch
         {
-            SourceComponent => $"每 {period} · 此组件刷新频率",
-            SourceGlobal => $"每 {period} · 默认刷新间隔",
-            _ => $"每 {period} · 刷新档 {tier}",
+            SourceComponent => UiStrings.RefreshDescribeComponent(period),
+            SourceGlobal => UiStrings.RefreshDescribeGlobal(period),
+            _ => UiStrings.RefreshDescribeTier(period, tier),
         };
     }
 
-    /// <summary>周期格式化：120→「2 分钟」、90→「1 分 30 秒」、45→「45 秒」（PollIntervalOptions 同口径）。</summary>
-    public static string FormatPeriod(int seconds)
-    {
-        var minutes = seconds / 60;
-        var rest = seconds % 60;
-        return (minutes, rest) switch
-        {
-            (_, 0) => $"{minutes} 分钟",
-            (0, _) => $"{rest} 秒",
-            _ => $"{minutes} 分 {rest} 秒",
-        };
-    }
+    /// <summary>周期格式化：120→「2 分钟」、90→「1 分 30 秒」、45→「45 秒」（PollIntervalOptions.PeriodLabel 单源）。</summary>
+    public static string FormatPeriod(int seconds) => PollIntervalOptions.PeriodLabel(seconds);
 
     /// <summary>档位默认秒数（读静态策略表；手动档=Infinite 返 null；未知档回落 default）。</summary>
     private static int? TierSeconds(string tier)
