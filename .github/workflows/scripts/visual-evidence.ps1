@@ -3035,9 +3035,8 @@ try
         #   预览也静止 → Composition 属性动画在本 CI 会话不可证（mode=full 已落盘硬断言在案，
         #   38268308192/38271096867 两次 0 差分同证）——L0 呼吸灯观感转装机目检（同 Esc/SendInput 降级口径）；
         #   预览呼吸而 L0 不呼吸 → tile 链路真实回归，保持红。
-        $breathBtn = $settings.FindFirst(
-            [System.Windows.Automation.TreeScope]::Descendants,
-            (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "呼吸")))
+        # I18N-SETTINGS-1 批 4：预览按钮文案随语言，按 AutomationId（motion-preview-breath）取
+        $breathBtn = Find-UiaById $settings "motion-preview-breath" 8
         if (!$breathBtn) { throw "断言失败（场景 G7c）：tile 帧差分 $fullDiff px 且设置页「呼吸」预览按钮未找到——无法分诊，按真实回归处理" }
         # 外观区 1254 加密度下拉后预览行推出 640 视口（38953986133 首证：按钮在树、矩形空）——滚入视口再取证；
         # 无 ScrollItem 模式（已可见/宿主非滚动）则原样继续
@@ -5092,7 +5091,7 @@ try
     if (!$pollBox) { Save-FullScreenshot "SU-FAIL-no-pollbox.png"; throw "断言失败（场景 SU1）：未找到 poll-interval-box" }
     $pollSelection = Get-ComboSelectionName $pollBox
     Save-FullScreenshot "SU1-general-poll-custom.png"
-    if ($pollSelection -notmatch "自定义")
+    if ($pollSelection -notmatch '自定义|Custom') # I18N-SETTINGS-1 批 4：CI 英文态为「Custom · 2 min」
     {
         throw "断言失败（场景 SU1）：频率框选中项「$pollSelection」不含「自定义」（120 秒合法旧值未回显）"
     }
@@ -5990,7 +5989,7 @@ try
     }
     Invoke-Uia $advRow
     Start-Sleep -Seconds 2
-    $exportBtn = Find-UiaByName $settings "导出配置…" 25
+    $exportBtn = Find-UiaById $settings "export-config-button" 25 # I18N-SETTINGS-1 批 4：文案随语言，按 id 取
     if (!$exportBtn)
     {
         Save-FullScreenshot "Z-FAIL-no-export-btn.png"
@@ -6016,7 +6015,7 @@ try
             $zTexts = $settings.FindAll([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)))
             foreach ($t in $zTexts)
             {
-                if ($t.Current.Name -like "*已导出到*") { $zExportFeedback = $t.Current.Name; break }
+                if ($t.Current.Name -like "*已导出到*" -or $t.Current.Name -like "*Exported to*") { $zExportFeedback = $t.Current.Name; break }
             }
             if ($zExportFeedback) { break }
             Start-Sleep -Seconds 1
@@ -6027,7 +6026,7 @@ try
             Save-FullScreenshot "Z-FAIL-no-export-feedback.png"
             throw "断言失败（场景 Z）：提交后 25s 内高级页无「已导出到」反馈——Export 链或对话框提交未达：读 beacon-Z-fail.log 定因"
         }
-        if ($zExportFeedback -match "已导出到\s+([^\s（]+\.json)")
+        if ($zExportFeedback -match "(?:已导出到|Exported to)\s+([^\s（]+\.json)")
         {
             $zExport = $Matches[1]
         }
@@ -6066,7 +6065,7 @@ try
         # 导入只写裸文件名：打开侧 picker 记忆目录=保存侧目录（同一会话），完整路径反被拒收
         $zBeforeImport = Get-DesktopWindowKeys
         $zExportName = Split-Path $zExport -Leaf
-        $importBtn = Find-UiaByName $settings "导入配置…" 20
+        $importBtn = Find-UiaById $settings "import-config-button" 20 # I18N-SETTINGS-1 批 4：按 id 取
         if (!$importBtn)
         {
             Save-FullScreenshot "Z-FAIL-no-import-btn.png"
@@ -6088,7 +6087,7 @@ try
                 $texts = $settings.FindAll([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)))
                 foreach ($t in $texts)
                 {
-                    if ($t.Current.Name -like "*已导入*") { $zFeedback = $t.Current.Name; break }
+                    if ($t.Current.Name -like "*已导入*" -or $t.Current.Name -like "*Imported*") { $zFeedback = $t.Current.Name; break }
                 }
                 if ($zFeedback) { break }
                 Start-Sleep -Seconds 1
@@ -6101,7 +6100,8 @@ try
             }
             # 逐字段对齐（期望值取自同包，零 schema 假设）
             $zWant = "已导入 $zExpConn 连接 / $zExpWidgets 组件 / $zExpPins 钉选 / $zExpActions 动作"
-            if ($zFeedback -notlike "*$zWant*")
+            $zWantEn = "Imported $zExpConn connections / $zExpWidgets widgets / $zExpPins pins / $zExpActions actions" # I18N-SETTINGS-1 批 4：CI 英文态
+            if ($zFeedback -notlike "*$zWant*" -and $zFeedback -notlike "*$zWantEn*")
             {
                 Copy-Item $zExport (Join-Path $evidence "export-Z-mismatch.json") -Force -ErrorAction SilentlyContinue
                 Copy-Item $zLogPath (Join-Path $evidence "beacon-Z-fail.log") -Force -ErrorAction SilentlyContinue
@@ -6111,7 +6111,7 @@ try
             # 重录密钥提示（行 80 后半句）：包内有 credentialRef 才断言（Write-GConfig 预置 conn:ds-main）
             if ($zExportText -match "credentialRef")
             {
-                if ($zFeedback -notlike "*重录密钥*" -or $zFeedback -notlike "*conn:ds-main*")
+                if (($zFeedback -notlike "*重录密钥*" -and $zFeedback -notlike "*re-enter*") -or $zFeedback -notlike "*conn:ds-main*")
                 {
                     Copy-Item $zLogPath (Join-Path $evidence "beacon-Z-fail.log") -Force -ErrorAction SilentlyContinue
                     Save-FullScreenshot "Z-FAIL-no-reentry-prompt.png"
@@ -6169,12 +6169,12 @@ try
     # 生效时机 hint 档（SET-UX-11 补 CI 门，2026-11-27）：密度「即时重排桌面组件/详情窗下次打开生效」
     # 与进度样式「切换即时生效」写在控件旁——densityBox 已现=右栏树已进 UIA，单趟文本树走查即可断。
     $aaHintNames = @(Get-UiaTextNames $settings)
-    if (@($aaHintNames | Where-Object { $_ -like "*即时重排桌面组件*下次打开时生效*" }).Count -eq 0)
+    if (@($aaHintNames | Where-Object { $_ -like "*即时重排桌面组件*下次打开时生效*" -or $_ -like "*re-lays out desktop components*next time they open*" }).Count -eq 0) # I18N-SETTINGS-1 批 4：双语
     {
         Save-FullScreenshot "AA-FAIL-no-density-hint.png"
         throw "断言失败（场景 AA）：外观页未见界面密度生效时机 hint（即时重排桌面组件 + 详情窗下次打开生效）——SET-UX-11 hint 缺失"
     }
-    if (@($aaHintNames | Where-Object { $_ -like "*切换即时生效*" }).Count -eq 0)
+    if (@($aaHintNames | Where-Object { $_ -like "*切换即时生效*" -or $_ -like "*switching applies immediately*" }).Count -eq 0)
     {
         Save-FullScreenshot "AA-FAIL-no-progress-hint.png"
         throw "断言失败（场景 AA）：外观页未见进度样式生效时机 hint（切换即时生效）——SET-UX-11 hint 缺失"
@@ -6182,14 +6182,14 @@ try
     Write-Host "场景 AA 生效时机 hint 通过：密度即时重排 + 详情窗下次打开生效 + 进度样式切换即时生效——SET-UX-11"
     # AA1：默认档=常规（AppearanceConfig.Density 默认 regular，Write-GConfig 不落 density 键）
     $sel0 = Get-ComboSelectionName $densityBox
-    if ($sel0 -notlike "常规*")
+    if ($sel0 -notmatch '^(常规|Regular)') # -like 大小写不敏感且英文无前缀歧义，双语用锚定正则
     {
         Save-FullScreenshot "AA-FAIL-default-not-regular.png"
         throw "断言失败（场景 AA1）：密度下拉初始选中「$sel0」（期望 常规…）——默认档回归"
     }
     Write-Host "场景 AA1 通过：密度下拉初始=常规（默认 regular 未显式落键）"
     # AA2：选紧凑 → SelectionChanged → SaveDensity 落盘 compact
-    Select-ComboItemByName $densityBox "紧凑（组件间距 ×0.75）"
+    Select-ComboItemById $settings $densityBox "density-compact" # I18N-SETTINGS-1 批 4：按 id 选档（文案随语言）
     Start-Sleep -Seconds 2
     $cfgAa = Get-Content (Join-Path $configDir "config.json") -Raw | ConvertFrom-Json
     if ("$($cfgAa.appearance.density)" -ne "compact")
@@ -6214,14 +6214,14 @@ try
     $densityBox2 = Find-UiaById $settings2 "appearance-density-box" 10
     if (!$densityBox2) { throw "断言失败（场景 AA3）：重启后 UIA 未找到 appearance-density-box" }
     $sel2 = Get-ComboSelectionName $densityBox2
-    if ($sel2 -notlike "紧凑*")
+    if ($sel2 -notmatch '^(紧凑|Compact)')
     {
         Save-FullScreenshot "AA-FAIL-restore.png"
         throw "断言失败（场景 AA3）：重启后密度下拉选中「$sel2」（期望 紧凑…）——档位还原回归"
     }
     Write-Host "场景 AA3 通过：重启后密度下拉=紧凑（档位持久化+还原）"
     # AA4a：三档覆盖（宽松档，85b4ab9）：选宽松 → 落盘 spacious（机制与 AA2 同款）
-    Select-ComboItemByName $densityBox2 "宽松（组件间距 ×1.25）"
+    Select-ComboItemById $settings2 $densityBox2 "density-spacious" # 重启后活窗是 $settings2（旧 $settings 已随 Stop-Beacon 关闭）
     Start-Sleep -Seconds 2
     $cfgAaS = Get-Content (Join-Path $configDir "config.json") -Raw | ConvertFrom-Json
     if ("$($cfgAaS.appearance.density)" -ne "spacious")
@@ -6231,7 +6231,7 @@ try
     }
     Write-Host "场景 AA4a 通过：宽松选中 → config appearance.density=spacious 落盘"
     # AA4：回切常规（净态口径——J 静默安装不读 config，但场景间不留脏档）
-    Select-ComboItemByName $densityBox2 "常规（默认）"
+    Select-ComboItemById $settings2 $densityBox2 "density-regular"
     Start-Sleep -Seconds 2
     $cfgAa2 = Get-Content (Join-Path $configDir "config.json") -Raw | ConvertFrom-Json
     if ("$($cfgAa2.appearance.density)" -ne "regular")
@@ -6738,7 +6738,7 @@ try
         $feedbackEl = Find-UiaById $gallery "style-feedback" 4
         if ($feedbackEl)
         {
-            try { if ($feedbackEl.Current.Name -like "*已应用展示样式*") { $appliedAE1 = $true; break } } catch { }
+            try { if ($feedbackEl.Current.Name -like "*已应用展示样式*" -or $feedbackEl.Current.Name -like "*Display style applied*") { $appliedAE1 = $true; break } } catch { }
         }
         Start-Sleep -Milliseconds 500
     }
@@ -7965,7 +7965,7 @@ try
     $deskState = Find-UiaById $settings "component-desktop-state-bigmodel.usage:GLM" 10
     $deskName = ""
     if ($deskState) { try { $deskName = $deskState.Current.Name } catch { } }
-    if (!$deskState -or $deskName -notlike "已显示*")
+    if (!$deskState -or $deskName -notmatch '^(已显示|Shown)')
     {
         Save-FullScreenshot "SF-FAIL-desktop-state.png"
         throw "断言失败（场景 SF1）：GLM 桌面列状态非「已显示」（实际：$deskName）——去向判定与宿主实况脱钩"
@@ -7973,7 +7973,7 @@ try
     $islandState = Find-UiaById $settings "component-island-state-bigmodel.usage:GLM" 8
     $islandName = ""
     if ($islandState) { try { $islandName = $islandState.Current.Name } catch { } }
-    if (!$islandState -or $islandName -notlike "*未上岛*")
+    if (!$islandState -or $islandName -notmatch '未上岛|^Not on island')
     {
         Save-FullScreenshot "SF-FAIL-island-state.png"
         throw "断言失败（场景 SF1）：GLM 岛列状态非「未上岛」（白名单缺位应可见可读；实际：$islandName）"
@@ -7981,7 +7981,7 @@ try
     $dsIsland = Find-UiaById $settings "component-island-state-deepseek.balance:ds" 8
     $dsIslandName = ""
     if ($dsIsland) { try { $dsIslandName = $dsIsland.Current.Name } catch { } }
-    if (!$dsIsland -or $dsIslandName -notlike "*已上岛*")
+    if (!$dsIsland -or $dsIslandName -notmatch '已上岛|^On island')
     {
         Save-FullScreenshot "SF-FAIL-ds-island.png"
         throw "断言失败（场景 SF1）：DS 岛列状态非「已上岛」（白名单 rank 1 应在位；实际：$dsIslandName）"
@@ -8612,7 +8612,7 @@ try
     while ((Get-Date) -lt $siDeadline)
     {
         $siGeneral = @(Get-SiTexts $settings)
-        if (@($siGeneral | Where-Object { $_ -like "*组件覆盖优先*" }).Count -gt 0)
+        if (@($siGeneral | Where-Object { $_ -like "*组件覆盖优先*" -or $_ -like "*component overrides win*" }).Count -gt 0)
         {
             $siHintReady = $true
             break
@@ -8627,12 +8627,12 @@ try
     Invoke-Uia (Find-UiaById $settings "module-bigmodel" 10)
     Start-Sleep -Seconds 2
     $siTexts = @(Get-SiTexts $settings)
-    if (@($siTexts | Where-Object { $_ -like "*bigmodel.usage:GLM · 每 5 分钟 · 默认刷新间隔*" }).Count -eq 0)
+    if (@($siTexts | Where-Object { $_ -match 'bigmodel\.usage:GLM · (每 5 分钟 · 默认刷新间隔|Every 5 min · default refresh interval)' }).Count -eq 0)
     {
         Save-FullScreenshot "SI-FAIL-glm-label.png"
         throw "断言失败（场景 SI）：GLM 行标签未见「每 5 分钟 · 默认刷新间隔」（继承全局 300s）——行标签继承口径回归；实际：$(@($siTexts | Where-Object { $_ -like "*bigmodel.usage:GLM*" }) -join ' | ')"
     }
-    if (@($siTexts | Where-Object { $_ -like "*bigmodel.usage:OVR · 每 2 分钟 · 此组件刷新频率*" }).Count -eq 0)
+    if (@($siTexts | Where-Object { $_ -match 'bigmodel\.usage:OVR · (每 2 分钟 · 此组件刷新频率|Every 2 min · this component''s refresh rate)' }).Count -eq 0)
     {
         Save-FullScreenshot "SI-FAIL-ovr-label.png"
         throw "断言失败（场景 SI）：OVR 行标签未见「每 2 分钟 · 此组件刷新频率」（组件级 120s 覆盖）——覆盖口径回归"
@@ -8721,7 +8721,7 @@ public static class SjHotkeyHolder
     $sjHintDeadline = (Get-Date).AddSeconds(15)
     while ((Get-Date) -lt $sjHintDeadline)
     {
-        if (@(Get-UiaTextNames $settings | Where-Object { $_ -like "*注册表 Run 键*下次登录*" }).Count -gt 0) { $sjStartupHint = $true; break }
+        if (@(Get-UiaTextNames $settings | Where-Object { $_ -like "*注册表 Run 键*下次登录*" -or $_ -like "*Run registry key*next sign-in*" }).Count -gt 0) { $sjStartupHint = $true; break }
         Start-Sleep -Milliseconds 500
     }
     if (!$sjStartupHint)
@@ -8789,7 +8789,7 @@ public static class SjHotkeyHolder
     $sjFeedback = Find-UiaById $settings "hotkey-feedback" 8
     $sjFb = ""
     if ($sjFeedback) { try { $sjFb = $sjFeedback.Current.Name } catch { } }
-    if ($sjFb -notlike "*注册失败*")
+    if ($sjFb -notlike "*注册失败*" -and $sjFb -notlike "*failed to register*")
     {
         throw "断言失败（场景 SJ）：热键反馈未见「注册失败」（实际：$sjFb）——失败不可见回归"
     }
@@ -8813,7 +8813,7 @@ public static class SjHotkeyHolder
     $sjFeedback2 = Find-UiaById $settings "hotkey-feedback" 8
     $sjFb2 = ""
     if ($sjFeedback2) { try { $sjFb2 = $sjFeedback2.Current.Name } catch { } }
-    if ($sjFb2 -notlike "*已生效*")
+    if ($sjFb2 -notlike "*已生效*" -and $sjFb2 -notlike "*is active*")
     {
         throw "断言失败（场景 SJ）：成功反馈未见「已生效」（实际：$sjFb2）——生效反馈回归"
     }
