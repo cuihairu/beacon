@@ -29,7 +29,7 @@
 #     每档收起行近景截图=岛视觉取证（docs/review/island-compare 对照源，11-13 界面审计零岛场景在此收口）。
 #   场景 AH 岛展开态（悬停预览，BEACON_DEBUG_ISLAND_PREVIEW=1 程序触发取证钩子）+ 占位面（ISLAND-D3
 #     data_quality：未取数组件出空心灯点占位 chip，不造摘要）+ 组件级下钻（ISLAND-D4：坐标单击真实
-#     组件面 → 看板开 + chip-智谱 来源卡定位）；展开/收起窗高几何断言（ExpectedRowPx DPI 换算）。
+#     组件面 → 看板开 + chip-bigmodel 来源卡定位）；展开/收起窗高几何断言（ExpectedRowPx DPI 换算）。
 #     AH5 岛灰板修复（2026-11-16 方案 A：岛态摘 SystemBackdrop）：岛窗四角（曲面肩/底角圆外透明区）
 #     像素断言——岛态=壁纸色（灰板已摘）、经典态=亚克力灰（经典红线不变）、回切岛=壁纸（重挂摘无泄漏）。
 #     AH5d 岛边缘精度取证（2026-11-18 用户真机三瑕疵：透明底板/圆角不自然/强锯齿）：底角月牙 vs 同高
@@ -1349,9 +1349,26 @@ function Find-UiaByName([System.Windows.Automation.AutomationElement] $root, [st
     return $null
 }
 
+# 双名查找（I18N-SETTINGS-1 批 5a）：按钮名随语言（CI 英文态命中英文名）——详情窗 ContentDialog 的
+# 确认/取消按钮没有 AutomationId，只能按名找；两个 Name 条件 Or 起来（与 Find-SettingsWindow 同款重载）
+function Find-UiaByNameAny([System.Windows.Automation.AutomationElement] $root, [string] $nameA, [string] $nameB, [int] $timeoutSec = 10)
+{
+    $condA = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $nameA)
+    $condB = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $nameB)
+    $condition = New-Object System.Windows.Automation.OrCondition($condA, $condB)
+    $deadline = (Get-Date).AddSeconds($timeoutSec)
+    while ((Get-Date) -lt $deadline)
+    {
+        $found = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 400
+    }
+    return $null
+}
+
 function Invoke-Uia([System.Windows.Automation.AutomationElement] $element)
 {
-    ($element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke()
+    ($element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke();
 }
 
 # 展开 Expander/折叠区（SET-UX-06：外观页级别色与动效强度收进「更多选项」折叠区后，
@@ -1568,10 +1585,13 @@ function Get-ClickPoint([System.Windows.Automation.AutomationElement] $element)
     return @( [int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2) )
 }
 
-# 组件中心窗定位（场景 AE）：SampleGalleryWindow Title 恒「Beacon · 组件中心」（与 Find-SettingsWindow 同款）
+# 组件中心窗定位（场景 AE）：窗题走 UiStrings gallery.window.title（I18N-SETTINGS-1 批 5a）——CI 英文态
+# 「Beacon · Component Center」、中文态「Beacon · 组件中心」，两个 Name 条件 Or 起来按当前语言命中其一
 function Find-GalleryWindow([int] $timeoutSec = 20)
 {
-    $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon · 组件中心")
+    $titleZh = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon · 组件中心")
+    $titleEn = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon · Component Center")
+    $condition = New-Object System.Windows.Automation.OrCondition($titleZh, $titleEn) # 双参数重载，与 Find-SettingsWindow 同款
     $deadline = (Get-Date).AddSeconds($timeoutSec)
     while ((Get-Date) -lt $deadline)
     {
@@ -1580,6 +1600,12 @@ function Find-GalleryWindow([int] $timeoutSec = 20)
         Start-Sleep -Milliseconds 500
     }
     return $null
+}
+
+# 组件中心窗句柄（标题随语言，批 5a）：zh/en 各查一次合并；恒返数组，调用方照旧用 .Count / [0]
+function Get-GalleryHandles
+{
+    return @(@([WinEnum]::VisibleHandlesByTitle("Beacon · 组件中心")) + @([WinEnum]::VisibleHandlesByTitle("Beacon · Component Center")))
 }
 
 # 样式条目点击（场景 AE）：坐标点击 + 选中态回读 + 表单头回读 + 重试。两轮红跑演进：
@@ -1613,7 +1639,7 @@ function Invoke-StyleItemClick([IntPtr] $hwnd, [string] $itemId, [string] $expec
                     {
                         if (!$expectText) { return }
                         $texts = Get-WindowUiaTexts $hwnd
-                        if (@($texts | Where-Object { $_ -eq $expectText }).Count -gt 0) { return }
+                        if (@($texts | Where-Object { $_ -match $expectText }).Count -gt 0) { return } # 批 5a：表单头随语言，$expectText 传 '中文|English' 正则
                     }
                 }
                 catch { }
@@ -2262,9 +2288,10 @@ try
     }
     if (($tileTexts | Where-Object { $_.Trim().Length -gt 0 } | Measure-Object).Count -gt 0)
     {
-        foreach ($expected in @("火山方舟", "DeepSeek", "千问", "42.5", "420.5", "128 次"))
+        # 批 5a：无 label 的 tile 走 WidgetTypeNames 短名（随语言：火山方舟/Volcano Ark、阿里千问/Qwen），期望写双语正则
+        foreach ($expected in @("火山方舟|Volcano Ark", "DeepSeek", "千问|Qwen", "42\.5", "420\.5", "128 次"))
         {
-            $hit = $tileTexts | Where-Object { $_ -like "*$expected*" } | Select-Object -First 1
+            $hit = $tileTexts | Where-Object { $_ -match $expected } | Select-Object -First 1
             if (!$hit)
             {
                 throw "断言失败（场景 D）：tile 文本缺「$expected」——名字/数值渲染回归；实际文本：$($tileTexts -join ' | ')"
@@ -2430,11 +2457,16 @@ try
     $balloonSeen = $false
     $balloonCond1 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon 已在运行")
     $balloonCond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon 已在运行。")
+    # 批 5a：气泡文案走 UiStrings app.balloon.alreadyRunning，CI 英文态=「Beacon is already running.」（同样带/不带句号两变体）
+    $balloonCond3 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon is already running")
+    $balloonCond4 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "Beacon is already running.")
     $deadline = (Get-Date).AddSeconds(12)
     while ((Get-Date) -lt $deadline -and !$balloonSeen)
     {
         $balloonHit = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $balloonCond1)
         if (!$balloonHit) { $balloonHit = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $balloonCond2) }
+        if (!$balloonHit) { $balloonHit = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $balloonCond3) }
+        if (!$balloonHit) { $balloonHit = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $balloonCond4) }
         if ($balloonHit) { $balloonSeen = $true; break }
         Start-Sleep -Milliseconds 400
     }
@@ -3758,7 +3790,7 @@ try
     Start-Sleep -Seconds 2 # 等面板渲染
     $texts = Get-WindowUiaTexts $panel
     if (!($texts -contains "all clear")) { Save-FullScreenshot "O-FAIL-summary.png"; throw "断言失败（场景 O1）：双健康态摘要非 all clear（实际：$($texts -join ' | ')）" }
-    if (!($texts -contains "智谱 1")) { throw "断言失败（场景 O1）：chip 缺「智谱 1」" }
+    if (!(($texts -contains "智谱 1") -or ($texts -contains "Zhipu 1"))) { throw "断言失败（场景 O1）：chip 缺「智谱 1 / Zhipu 1」" }
     if (!($texts -contains "DeepSeek 1")) { throw "断言失败（场景 O1）：chip 缺「DeepSeek 1」" }
     Write-Host "场景 O1 通过：双健康态摘要 all clear + chip 智谱 1 / DeepSeek 1"
     # O2 注入 Error：mode file "error" → GLM 95% → 摘要翻「0 warn · 1 error」（ci 档 15s 一轮，45s 留 2 轮余量）
@@ -3772,7 +3804,7 @@ try
         Start-Sleep -Seconds 2
     }
     if (!$ok) { Save-FullScreenshot "O-FAIL-error-summary.png"; throw "断言失败（场景 O2）：注入 Error 后 45s 内摘要未翻「0 warn · 1 error」（实际：$($texts -join ' | ')）" }
-    if (!($texts -contains "智谱 1")) { throw "断言失败（场景 O2）：Error 态 chip 计数丢失（智谱 1 不在）" }
+    if (!(($texts -contains "智谱 1") -or ($texts -contains "Zhipu 1"))) { throw "断言失败（场景 O2）：Error 态 chip 计数丢失（智谱 1 / Zhipu 1 不在）" }
     Write-Host "场景 O2 通过：Error 注入后摘要 0 warn · 1 error，chip 计数保持"
     # O3 恢复：清 mode file → 回 all clear（计数随状态往返，非钉死）
     Remove-Item (Join-Path $env:TEMP "beacon-mock-mode.txt") -Force -ErrorAction SilentlyContinue
@@ -4515,14 +4547,14 @@ try
     # U3 确认弹窗可关（行 38）：Retry → 取消 → mock 零 POST（marker 不在 = 服务端零请求）
     $hitPath = Join-Path $env:TEMP "beacon-gh-rerun-hit.txt"
     Invoke-Uia $retryButton
-    $cancelButton = Find-UiaByName $detailEl "取消" 10
+    $cancelButton = Find-UiaByNameAny $detailEl "取消" "Cancel" 10 # 批 5a：ContentDialog 按钮名随语言（UiStrings detail.dialog.*）
     if (!$cancelButton)
     {
         Save-FullScreenshot "U-FAIL-no-dialog.png"
         throw "断言失败（场景 U3）：Retry 后 10s 内确认弹窗「取消」按钮不可达（ContentDialog 未在窗内 UIA 树）"
     }
     Save-FullScreenshot "U-dialog-open.png"
-    if (!((Get-WindowUiaTexts $detailHandle) | Where-Object { $_ -match '重跑 cuihairu/beacon 的 run 12345' }))
+    if (!((Get-WindowUiaTexts $detailHandle) | Where-Object { $_ -match '重跑 cuihairu/beacon 的 run 12345|Re-run the failed jobs of run 12345 in cuihairu/beacon' }))
     {
         throw "断言失败（场景 U3）：确认弹窗文案缺「重跑 cuihairu/beacon 的 run 12345」——确认语义回归"
     }
@@ -4535,7 +4567,7 @@ try
     Write-Host "场景 U3 通过：确认弹窗可关（取消后 mock 零 POST，marker 不在）"
     # U4 确认全链：Retry → 确认 → POST 到 mock（marker 在）+ L3 结果文本 ✓ 已重跑 run 12345
     Invoke-Uia $retryButton
-    $okButton = Find-UiaByName $detailEl "确认" 10
+    $okButton = Find-UiaByNameAny $detailEl "确认" "OK" 10
     if (!$okButton) { Save-FullScreenshot "U-FAIL-no-confirm.png"; throw "断言失败（场景 U4）：第二轮 Retry 后确认弹窗未出现" }
     Invoke-Uia $okButton
     $okText = $false
@@ -4557,7 +4589,7 @@ try
     # U5 失败反馈（行 32）：mock 翻 500 → executor ConnectionException → L3 结果文本 ✗
     Set-Content -Path (Join-Path $env:TEMP "beacon-gh-rerun-mode.txt") -Value "fail" -Encoding ASCII
     Invoke-Uia $retryButton
-    $okButton = Find-UiaByName $detailEl "确认" 10
+    $okButton = Find-UiaByNameAny $detailEl "确认" "OK" 10
     if (!$okButton) { Save-FullScreenshot "U-FAIL-no-confirm2.png"; throw "断言失败（场景 U5）：第三轮 Retry 后确认弹窗未出现" }
     Invoke-Uia $okButton
     $failText = $false
@@ -4969,26 +5001,27 @@ try
         $wTi++
     }
     $panelRoot = [System.Windows.Automation.AutomationElement]::FromHandle($panel)
-    $chip = Find-UiaById $panelRoot "chip-智谱" 8
-    if (!$chip) { Save-FullScreenshot "W-FAIL-no-chip.png"; throw "断言失败（场景 W3）：面板未找到 chip-智谱（AutomationId 缺失或 chip 未渲染）" }
+    # 批 5a：来源卡 AutomationId=chip-{稳定键}（语言无关：chip-bigmodel / chip-ci），Name=「Zhipu 1」随语言
+    $chip = Find-UiaById $panelRoot "chip-bigmodel" 8
+    if (!$chip) { Save-FullScreenshot "W-FAIL-no-chip.png"; throw "断言失败（场景 W3）：面板未找到 chip-bigmodel（AutomationId 缺失或 chip 未渲染）" }
     $chipPt = Get-ClickPoint $chip
-    if (!$chipPt) { Save-FullScreenshot "W-FAIL-no-chip-point.png"; throw "断言失败（场景 W3）：chip-智谱 落点不可解析（UIA 矩形 NaN/空）——chip 未渲染或面板布局未稳" }
+    if (!$chipPt) { Save-FullScreenshot "W-FAIL-no-chip-point.png"; throw "断言失败（场景 W3）：chip-bigmodel 落点不可解析（UIA 矩形 NaN/空）——chip 未渲染或面板布局未稳" }
     [WinEnum]::ClickAt($chipPt[0], $chipPt[1]) # 面板常置顶，绝对坐标点击命中面板
     $filtered = $false
     $deadline = (Get-Date).AddSeconds(6)
     while ((Get-Date) -lt $deadline)
     {
         $panelTexts = Get-WindowUiaTexts $panel
-        if ($panelTexts | Where-Object { $_ -match 'OVERVIEW · 智谱' }) { $filtered = $true; break }
+        if ($panelTexts | Where-Object { $_ -match 'OVERVIEW · (智谱|Zhipu)' }) { $filtered = $true; break } # 头后缀=来源显示名（随语言）
         Start-Sleep -Milliseconds 400
     }
     if (!$filtered)
     {
         Save-FullScreenshot "W-FAIL-no-filter.png"
-        throw "断言失败（场景 W3）：点 chip-智谱 后 OVERVIEW 头未带「· 智谱」（实际：$($panelTexts -join ' | ')）——点击过滤/可见态回归"
+        throw "断言失败（场景 W3）：点 chip-bigmodel 后 OVERVIEW 头未带「· 智谱 / · Zhipu」（实际：$($panelTexts -join ' | ')）——点击过滤/可见态回归"
     }
-    Write-Host "场景 W3 通过：点 chip-智谱 → OVERVIEW 头「OVERVIEW · 智谱」（当前类目界面可见）"
-    # 点 chip-智谱 触发 ApplySourceFilter 全量重画 → 缓存根再失效一次，找 chip-all 前重取
+    Write-Host "场景 W3 通过：点 chip-bigmodel → OVERVIEW 头「OVERVIEW · Zhipu」（当前类目界面可见）"
+    # 点 chip-bigmodel 触发 ApplySourceFilter 全量重画 → 缓存根再失效一次，找 chip-all 前重取
     $panelRoot = [System.Windows.Automation.AutomationElement]::FromHandle($panel)
     $chipAll = Find-UiaById $panelRoot "chip-all" 5
     if (!$chipAll) { Save-FullScreenshot "W-FAIL-no-chip-all.png"; throw "断言失败（场景 W3）：面板未找到 chip-all（「全部」chip 缺失）" }
@@ -6709,7 +6742,7 @@ try
     Invoke-Uia $styleButton
     $gallery = Find-GalleryWindow 15
     if (!$gallery) { Save-FullScreenshot "AE-FAIL-no-gallery.png"; throw "断言失败（场景 AE1）：展示样式窗 15s 未开——空状态（GetState null）定向链断（G01 回归）" }
-    $galleryHandles = [WinEnum]::VisibleHandlesByTitle("Beacon · 组件中心")
+    $galleryHandles = Get-GalleryHandles # 批 5a：窗题随语言
     if ($galleryHandles.Count -ne 1) { throw "断言失败（场景 AE1）：组件中心窗句柄数 $($galleryHandles.Count)（期望 1）" }
     # 能力级列表（G06）：空状态也列全 4 进度模板 + 状态行
     foreach ($templateId in @("bar", "ring", "number", "pool", "statusline"))
@@ -6722,13 +6755,13 @@ try
     }
     # 预览缺失态（G07）：绑定在值缺席 → 「等待数据」占位，不显 0%
     $galleryTexts = Get-WindowUiaTexts $galleryHandles[0]
-    if (@($galleryTexts) -notcontains "等待数据")
+    if ((@($galleryTexts) -notcontains "等待数据") -and (@($galleryTexts) -notcontains "Waiting for data")) # 批 5a：占位文案随语言
     {
         Save-FullScreenshot "AE-FAIL-preview-missing-state.png"
         throw "断言失败（场景 AE1）：空状态预览未见「等待数据」（G07 回归）；实际：$(@($galleryTexts) -join ' | ')"
     }
     # 选数字卡（坐标点击走 ItemClick 链，选中态回读+重试）→ 应用 → 反馈 ✓ + widgets.json tile 面落盘
-    Invoke-StyleItemClick $galleryHandles[0] "style-item-number" "样式 · 数字卡"
+    Invoke-StyleItemClick $galleryHandles[0] "style-item-number" '样式 · 数字卡|Style · Number card' 
     Invoke-Uia (Find-UiaById $gallery "style-apply" 8)
     $appliedAE1 = $false
     $feedbackEl = $null
@@ -6844,7 +6877,7 @@ try
         Save-FullScreenshot "AE-FAIL-state-missing.png"
         throw "断言失败（场景 AE2 missing）：GLM tile 未见「拉取失败」摘要（无缓存合成态未触发或 tile 未建）；实际：$last"
     }
-    if (@($missingTexts) -notcontains "等待数据")
+    if ((@($missingTexts) -notcontains "等待数据") -and (@($missingTexts) -notcontains "Waiting for data")) # 批 5a：占位文案随语言
     {
         Save-FullScreenshot "AE-FAIL-missing-no-placeholder.png"
         throw "断言失败（场景 AE2 missing）：摘要「拉取失败」在但数字位未见「等待数据」（G07：缺数据 ≠ 0%）；实际：$(@($missingTexts) -join ' | ')"
@@ -6863,7 +6896,7 @@ try
     Invoke-Uia (Find-UiaById $settings "style-button-bigmodel.usage:GLM" 10)
     $gallery = Find-GalleryWindow 15
     if (!$gallery) { Save-FullScreenshot "AE-FAIL-no-gallery3.png"; throw "断言失败（场景 AE3）：展示样式窗 15s 未开" }
-    $galleryHandles = [WinEnum]::VisibleHandlesByTitle("Beacon · 组件中心")
+    $galleryHandles = Get-GalleryHandles # 批 5a：窗题随语言
     # 恢复（G04）：已存 tile=数字卡 → 重开选中数字卡（Identify 反解；默认横条=回归）
     $numberItem = Find-UiaById $gallery "style-item-number" 8
     $barItem = Find-UiaById $gallery "style-item-bar" 8
@@ -6877,7 +6910,7 @@ try
     $surfaceCombo = Find-UiaById $gallery "style-surface-box" 8
     if (!$surfaceCombo) { throw "断言失败（场景 AE3）：UIA 未找到 style-surface-box（锚点丢失？）" }
     Select-ComboItemById $gallery (Find-UiaById $gallery "style-surface-box" 8) "style-surface-row" # 面切后 BuildForm 重建整表单 → combo peer 换代，缓存引用会失效
-    Invoke-StyleItemClick $galleryHandles[0] "style-item-ring" "样式 · 圆环"
+    Invoke-StyleItemClick $galleryHandles[0] "style-item-ring" '样式 · 圆环|Style · Ring' 
     Invoke-Uia (Find-UiaById $gallery "style-apply" 8)
     $twoFaces = $false
     $deadline = (Get-Date).AddSeconds(20)
@@ -7086,9 +7119,9 @@ try
     if (!$markerButton) { Save-FullScreenshot "AF-FAIL-no-action-button.png"; throw "断言失败（场景 AF）：详情窗无「写标记」按钮——actions.json 动作未显面（ActionVisibility/渲染链断）" }
     # AF1 确认弹窗「取消」拦执行：marker 必须不在
     Invoke-Uia $markerButton
-    $cancelButton = Find-UiaByName $detailEl "取消" 10
+    $cancelButton = Find-UiaByNameAny $detailEl "取消" "Cancel" 10 # 批 5a：按钮名随语言
     if (!$cancelButton) { Save-FullScreenshot "AF-FAIL-no-dialog.png"; throw "断言失败（场景 AF1）：动作后 10s 内确认弹窗「取消」按钮不可达" }
-    if (!((Get-WindowUiaTexts $detailHandle) | Where-Object { $_ -match '执行「写标记」' }))
+    if (!((Get-WindowUiaTexts $detailHandle) | Where-Object { $_ -match '执行「写标记」|Run "写标记"' })) # 动作名来自 actions.json 种子（数据不翻），句式随语言
     {
         throw "断言失败（场景 AF1）：确认弹窗文案缺「执行「写标记」」——确认语义回归"
     }
@@ -7098,7 +7131,7 @@ try
     Write-Host "场景 AF1 通过：确认弹窗可关（取消后未执行，marker 不在）"
     # AF2 确认全链：真拉起 cmd 子进程写 marker + 结果文本 ✓ 退出码 0
     Invoke-Uia $markerButton
-    $okButton = Find-UiaByName $detailEl "确认" 10
+    $okButton = Find-UiaByNameAny $detailEl "确认" "OK" 10
     if (!$okButton) { Save-FullScreenshot "AF-FAIL-no-confirm.png"; throw "断言失败（场景 AF2）：第二轮动作后确认弹窗未出现" }
     Invoke-Uia $okButton
     $okText = $false
@@ -7431,8 +7464,8 @@ try
         }
         if ($panelHandle -eq [IntPtr]::Zero) { $drillErr = "单击后 8s 内看板未开（第 $attempt 次）"; continue }
         $panelRoot = [System.Windows.Automation.AutomationElement]::FromHandle($panelHandle)
-        $chip = Find-UiaById $panelRoot "chip-智谱" 8
-        if (!$chip) { $drillErr = "看板开但未定位到 chip-智谱 来源卡（RevealSource 过滤链失效，第 $attempt 次）"; continue }
+        $chip = Find-UiaById $panelRoot "chip-bigmodel" 8 # 批 5a：稳定键 AutomationId
+        if (!$chip) { $drillErr = "看板开但未定位到 chip-bigmodel 来源卡（RevealSource 过滤链失效，第 $attempt 次）"; continue }
         Save-Zoom (New-Crop ([WinEnum]::RectOf($panelHandle)) 0) "AH3-drilldown-panel.png" 2
         $drilled = $true
         break
@@ -7997,7 +8030,7 @@ try
     Invoke-Uia (Find-UiaById $settings "style-button-bigmodel.usage:GLM" 10)
     $gallery = Find-GalleryWindow 15
     if (!$gallery) { Save-FullScreenshot "SF-FAIL-no-glm-gallery.png"; throw "断言失败（场景 SF2）：GLM 样式中心 15s 未开" }
-    $galleryHandles = [WinEnum]::VisibleHandlesByTitle("Beacon · 组件中心")
+    $galleryHandles = Get-GalleryHandles # 批 5a：窗题随语言
     foreach ($templateId in @("bar", "ring", "number", "pool", "statusline", "quotaline", "metricgrid"))
     {
         $item = Find-UiaById $gallery "style-item-$templateId" 6
@@ -8013,13 +8046,14 @@ try
         }
     }
     $glmTexts = @(Get-WindowUiaTexts $galleryHandles[0])
-    $glmRec = @($glmTexts | Where-Object { $_ -like "*· 推荐" })
-    if ($glmRec.Count -ne 1 -or $glmRec[0] -ne "横条 · 推荐")
+    # 批 5a：推荐标记/置灰原因随语言（gallery.style.recommended / unavailable），断言写双语正则
+    $glmRec = @($glmTexts | Where-Object { $_ -match '(· 推荐|· Recommended)$' })
+    if ($glmRec.Count -ne 1 -or $glmRec[0] -notmatch '^(横条 · 推荐|Bar · Recommended)$')
     {
         Save-FullScreenshot "SF-FAIL-glm-recommend.png"
         throw "断言失败（场景 SF2）：GLM 推荐标记数 $($glmRec.Count)（期望恰一「横条 · 推荐」）；实际：$($glmRec -join ' | ')"
     }
-    if (@($glmTexts | Where-Object { $_ -like "不可用：*" }).Count -ne 0)
+    if (@($glmTexts | Where-Object { $_ -match '^(不可用：|Unavailable: )' }).Count -ne 0)
     {
         Save-FullScreenshot "SF-FAIL-glm-unavailable.png"
         throw "断言失败（场景 SF2）：GLM 全兼容画廊出现「不可用」项——能力判定误伤"
@@ -8039,7 +8073,7 @@ try
     Invoke-Uia (Find-UiaById $settings "style-button-deepseek.balance:ds" 10)
     $gallery = Find-GalleryWindow 15
     if (!$gallery) { Save-FullScreenshot "SF-FAIL-no-ds-gallery.png"; throw "断言失败（场景 SF2 DS）：DS 样式中心 15s 未开" }
-    $galleryHandles = [WinEnum]::VisibleHandlesByTitle("Beacon · 组件中心")
+    $galleryHandles = Get-GalleryHandles # 批 5a：窗题随语言
     $statusItem = Find-UiaById $gallery "style-item-statusline" 8
     if (!$statusItem -or !$statusItem.Current.IsEnabled)
     {
@@ -8061,12 +8095,12 @@ try
         }
     }
     $dsTexts = @(Get-WindowUiaTexts $galleryHandles[0])
-    if (@($dsTexts) -notcontains "状态行 · 推荐")
+    if (@($dsTexts | Where-Object { $_ -match '^(状态行 · 推荐|Status line · Recommended)$' }).Count -ne 1)
     {
         Save-FullScreenshot "SF-FAIL-ds-recommend.png"
         throw "断言失败（场景 SF2 DS）：DS 画廊未见「状态行 · 推荐」（唯一兼容项应即推荐档）；实际：$($dsTexts -join ' | ')"
     }
-    $dsBlocked = @($dsTexts | Where-Object { $_ -like "不可用：该组件无*数据*" })
+    $dsBlocked = @($dsTexts | Where-Object { $_ -match '^(不可用：该组件无.*数据|Unavailable: This component has no .* data)' })
     if ($dsBlocked.Count -ne 6)
     {
         Save-FullScreenshot "SF-FAIL-ds-blocked.png"
@@ -8088,7 +8122,7 @@ try
         while ((Get-Date) -lt $deadline)
         {
             $texts = @(Get-WindowUiaTexts $hwnd)
-            if (@($texts | Where-Object { $_ -like "*$needle*" }).Count -gt 0) { return }
+            if (@($texts | Where-Object { $_ -match $needle }).Count -gt 0) { return } # 批 5a：$needle 是双语正则（文案随语言）
             Start-Sleep -Milliseconds 500
         }
         Save-FullScreenshot "SF-FAIL-text-$stage.png"
@@ -8103,21 +8137,21 @@ try
     Invoke-Uia (Find-UiaById $settings "style-button-bigmodel.usage:GLM" 10)
     $gallery = Find-GalleryWindow 15
     if (!$gallery) { Save-FullScreenshot "SF-FAIL-no-gallery3.png"; throw "断言失败（场景 SF3）：GLM 样式中心 15s 未开" }
-    $galleryHandles = [WinEnum]::VisibleHandlesByTitle("Beacon · 组件中心")
+    $galleryHandles = Get-GalleryHandles # 批 5a：窗题随语言
     $applyBtn = Find-UiaById $gallery "style-apply" 8
     $applyName = ""
     if ($applyBtn) { try { $applyName = $applyBtn.Current.Name } catch { } }
-    if ($applyName -ne "应用到桌面")
+    if ($applyName -notmatch '^(应用到桌面|Apply to Desktop)$') # 批 5a：按钮文案随语言
     {
         Save-FullScreenshot "SF-FAIL-apply-label.png"
         throw "断言失败（场景 SF3）：初始应用按钮文案「$applyName」（期望「应用到桌面」——应用位置先行）"
     }
-    Wait-GalleryText $galleryHandles[0] "跟随默认样式" 10 "tile-follow"
+    Wait-GalleryText $galleryHandles[0] '跟随默认样式|Follows the default style' 10 "tile-follow"
     Select-ComboItemById $gallery (Find-UiaById $gallery "style-surface-box" 8) "style-surface-row"
     $applyBtn = Find-UiaById $gallery "style-apply" 8
     $applyName = ""
     if ($applyBtn) { try { $applyName = $applyBtn.Current.Name } catch { } }
-    if ($applyName -ne "应用到看板状态行")
+    if ($applyName -notmatch '^(应用到看板状态行|Apply to Board status row)$')
     {
         Save-FullScreenshot "SF-FAIL-apply-label-row.png"
         throw "断言失败（场景 SF3）：切 row 后应用按钮文案「$applyName」（期望「应用到看板状态行」）"
@@ -8139,8 +8173,8 @@ try
         Save-FullScreenshot "SF-FAIL-row-filter.png"
         throw "断言失败（场景 SF3）：row 面样式适用性未随所选面变（数字卡 enabled=$numberEnabledOnRow 期望置灰；圆环 enabled=$ringEnabledOnRow 期望可用）——SET-UX-ROW-2"
     }
-    Wait-GalleryText $galleryHandles[0] "跟随默认样式" 10 "row-follow"
-    Invoke-StyleItemClick $galleryHandles[0] "style-item-ring" "样式 · 圆环"
+    Wait-GalleryText $galleryHandles[0] '跟随默认样式|Follows the default style' 10 "row-follow"
+    Invoke-StyleItemClick $galleryHandles[0] "style-item-ring" '样式 · 圆环|Style · Ring' 
     Invoke-Uia (Find-UiaById $gallery "style-apply" 8)
     $rowApplied = $false
     $deadline = (Get-Date).AddSeconds(20)
@@ -8151,9 +8185,9 @@ try
         Start-Sleep -Seconds 1
     }
     if (!$rowApplied) { Save-FullScreenshot "SF-FAIL-row-not-saved.png"; throw "断言失败（场景 SF3）：看板状态行应用后 widgets.json components.row 未落盘" }
-    Wait-GalleryText $galleryHandles[0] "此处已单独设置" 10 "row-set"
+    Wait-GalleryText $galleryHandles[0] '此处已单独设置|Set separately here' 10 "row-set"
     Select-ComboItemById $gallery (Find-UiaById $gallery "style-surface-box" 8) "style-surface-tile"
-    Wait-GalleryText $galleryHandles[0] "跟随默认样式" 10 "tile-still-follow"
+    Wait-GalleryText $galleryHandles[0] '跟随默认样式|Follows the default style' 10 "tile-still-follow"
     Select-ComboItemById $gallery (Find-UiaById $gallery "style-surface-box" 8) "style-surface-row"
     Invoke-Uia (Find-UiaById $gallery "style-reset" 8)
     $rowCleared = $false
@@ -8165,7 +8199,7 @@ try
         Start-Sleep -Seconds 1
     }
     if (!$rowCleared) { Save-FullScreenshot "SF-FAIL-row-not-cleared.png"; throw "断言失败（场景 SF3）：恢复此处默认后 components.row 未清——恢复只改选中位置回归" }
-    Wait-GalleryText $galleryHandles[0] "跟随默认样式" 10 "row-follow-again"
+    Wait-GalleryText $galleryHandles[0] '跟随默认样式|Follows the default style' 10 "row-follow-again"
     Save-FullScreenshot "SF3-per-surface-inheritance.png"
     Write-Host "场景 SF3 通过：应用文案随位变（桌面↔看板状态行）+ 继承行双向翻（跟随默认 ↔ 此处已单独设置）+ 恢复只清 row——SET-UX-06"
     Stop-Beacon
@@ -8559,7 +8593,7 @@ try
     $deadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $deadline)
     {
-        $dfHandles = [WinEnum]::VisibleHandlesByTitle("Beacon · 组件中心")
+        $dfHandles = Get-GalleryHandles # 批 5a：窗题随语言
         if ($dfHandles.Count -ge 1) { $dfTexts = @(Get-WindowUiaTexts $dfHandles[0]) }
         if (@($dfTexts | Where-Object { $_ -like "*拉取失败*" }).Count -ge 1) { $dfStale = $true; break }
         Start-Sleep -Seconds 2
