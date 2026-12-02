@@ -1,12 +1,23 @@
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
 /// <summary>B-302 验收：夹具单测——计数/Severity 映射正确；304 → null；红 CI 判据（有状态：终态复用、pending 续探、304 期间翻转可回报）。</summary>
-public sealed class GitHubPullRequestsProviderTests
+[Collection("UiStrings")]
+public sealed class GitHubPullRequestsProviderTests : IDisposable
 {
+    public GitHubPullRequestsProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private static readonly ConnectionConfig Connection = new()
     {
         Id = "gh-main",
@@ -161,7 +172,7 @@ public sealed class GitHubPullRequestsProviderTests
         var exception = await Assert.ThrowsAsync<ConnectionException>(() => GetStateAsync(handler, Widget()));
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("PR 响应解析失败", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.github.pr.parse_failed").Split('{')[0], exception.Message);
     }
 
     [Fact]
@@ -345,7 +356,7 @@ public sealed class GitHubPullRequestsProviderTests
         var exception = await Assert.ThrowsAsync<ConnectionException>(() => fixture.NextAsync());
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("combined status 解析失败", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.github.pr.status_parse_failed").Split('{')[0], exception.Message);
     }
 
     [Fact]

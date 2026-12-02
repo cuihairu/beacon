@@ -1,6 +1,8 @@
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -10,8 +12,17 @@ namespace Beacon.Connections.Tests;
 /// 无用量口时 Info 卡如实标注、自定义 usage_endpoint 百分比形状出数/认不出显式 Degraded（2026-10-13
 /// 用户令：卡面不再原样透传远端原文——「最近升级」事件，透传把端点返回的 status/plan 文本印上卡面）。
 /// </summary>
-public sealed class MiMoUsageProviderTests
+[Collection("UiStrings")]
+public sealed class MiMoUsageProviderTests : IDisposable
 {
+    public MiMoUsageProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private const string ModelsBody = """
         {"object":"list","data":[{"id":"mimo-v2.5","object":"model","owned_by":"xiaomi"},{"id":"mimo-v2.5-pro","object":"model","owned_by":"xiaomi"}]}
         """;
@@ -261,9 +272,9 @@ public sealed class MiMoUsageProviderTests
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
         // 2026-10-11 修复单：明示「已失效或未录制」+ 重录指引原文（浏览器 → F12 → Cookies → api-platform_ph → 设置重录）
-        Assert.Contains("已失效或未录制", exception.Message);
+        Assert.Contains("expired or was never recorded", exception.Message);
         Assert.Contains("api-platform_ph", exception.Message);
-        Assert.Contains("设置重录", exception.Message);
+        Assert.Contains("re-record in Settings", exception.Message);
     }
 
     [Fact]
@@ -411,7 +422,7 @@ public sealed class MiMoUsageProviderTests
             () => provider.GetStateAsync(Widget(), connection, Ctx("sk-test", litellmKey: "sk-gateway"), CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("未接数据库", exception.Message);
+        Assert.Equal(UiStrings.Get("conn.err.mimo.gateway_no_db"), exception.Message);
     }
 
     [Fact]
@@ -548,7 +559,7 @@ public sealed class MiMoUsageProviderTests
                 CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("无可用用量字段", exception.Message); // 原因写明
+        Assert.Contains(UiStrings.Get("conn.err.mimo.custom_no_usage_field").Split('{')[0], exception.Message); // 原因写明
         Assert.Contains("最近升级", exception.Message); // 原始响应保留作诊断（只在错误信息，不上卡面）
     }
 
@@ -782,8 +793,8 @@ public sealed class MiMoUsageProviderTests
         var exception = await Assert.ThrowsAsync<ConnectionException>(
             () => provider.GetStateAsync(Widget(), Connection(), Ctx("sk-test", consoleCookie: "ph"), CancellationToken.None));
 
-        Assert.Contains("MiMo 控制台响应不含套餐用量字段", exception.Message);
-        Assert.True(exception.Message.Length <= 200); // 截断后的消息未超长（Truncate 长值臂）
+        Assert.Contains(UiStrings.Get("conn.err.mimo.console_no_plan_data").Split('{')[0], exception.Message);
+        Assert.True(exception.Message.Length <= UiStrings.Get("conn.err.mimo.console_no_plan_data").Length + 120); // 截断后的消息未超长：模板全长 + Truncate(120) 臂（en 模板更长，上限随语言走）
     }
 
     [Fact]

@@ -81,7 +81,7 @@ public sealed class KimiCodingUsageProvider : IWidgetProvider
         var usage = ParseUsages(body);
         if (usage is null)
         {
-            throw new ConnectionException("Kimi 响应不含套餐用量数据（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.kimi.no_plan_data"), ConnectionHealthState.Degraded);
         }
 
         var warnPercent = widget.Config.TryGetValue("warn_percent", out var warnRaw) && double.TryParse(warnRaw, CultureInfo.InvariantCulture, out var warn) ? warn : 30;

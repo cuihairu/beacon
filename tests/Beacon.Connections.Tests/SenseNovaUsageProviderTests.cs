@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -10,8 +12,17 @@ namespace Beacon.Connections.Tests;
 /// （字符串小数/千分位/epoch 哨兵）、多池最差窗三态（5h 胜 / 7d 胜 / 跨池胜）、卡面主数值与
 /// 摘要多池齐显、401 → 显式 Degraded「控制台 token 已过期」、赠额到期预警（≤10% 或 7 天内）。
 /// </summary>
-public sealed class SenseNovaUsageProviderTests
+[Collection("UiStrings")]
+public sealed class SenseNovaUsageProviderTests : IDisposable
 {
+    public SenseNovaUsageProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     /// <summary>用户 2026-10-13 实抓响应（plan + 两池：通用积分池 / Flash-Lite积分池）。</summary>
     private const string PoolUsageBody = """
         {
@@ -375,7 +386,7 @@ public sealed class SenseNovaUsageProviderTests
             () => provider.GetStateAsync(Widget(), Connection(), Ctx("jwt"), CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("不含积分池数据", exception.Message);
+        Assert.Equal(UiStrings.Get("conn.err.sensenova.no_pool_data"), exception.Message);
     }
 
     // ---- 401：控制台 JWT 过期 ----
@@ -388,8 +399,8 @@ public sealed class SenseNovaUsageProviderTests
             () => provider.GetStateAsync(Widget(), Connection(), Ctx("expired-jwt"), CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("控制台 token 已过期", exception.Message);
-        Assert.Contains("重新获取", exception.Message);
+        Assert.Contains("token has expired", exception.Message);
+        Assert.Contains("fetch a new one", exception.Message);
     }
 
     [Fact]
@@ -399,7 +410,7 @@ public sealed class SenseNovaUsageProviderTests
         var result = await new SenseNovaConnectionProvider(http).TestAsync(Connection(), Ctx("expired-jwt"), CancellationToken.None);
 
         Assert.Equal(ConnectionHealthState.Degraded, result.Health);
-        Assert.Contains("控制台 token 已过期", result.Detail);
+        Assert.Contains("token has expired", result.Detail);
     }
 
     [Fact]

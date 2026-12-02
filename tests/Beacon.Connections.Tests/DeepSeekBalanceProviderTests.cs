@@ -1,12 +1,23 @@
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
 /// <summary>deepseek.balance（开放平台余额，positioning P0 #5）：响应解析（字符串金额）、余额阈值、Bearer 认证。</summary>
-public sealed class DeepSeekBalanceProviderTests
+[Collection("UiStrings")]
+public sealed class DeepSeekBalanceProviderTests : IDisposable
 {
+    public DeepSeekBalanceProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private const string Body = """
         {
           "is_available": true,
@@ -197,7 +208,7 @@ public sealed class DeepSeekBalanceProviderTests
         var result = await provider.TestAsync(Connection("http://127.0.0.1:18081"), Ctx(), CancellationToken.None);
 
         Assert.Equal(ConnectionHealthState.Degraded, result.Health);
-        Assert.Contains("不含余额数据", result.Detail);
+        Assert.Equal(UiStrings.Get("conn.err.deepseek.test_no_balance"), result.Detail);
     }
 
     [Fact]

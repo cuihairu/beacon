@@ -61,7 +61,7 @@ public sealed class JenkinsBuildProvider : IWidgetProvider
         var url = JobUrl(connection.Endpoint, jobPath);
         var body = await FetchAsync(url, connection, context, cancellationToken, _client).ConfigureAwait(false);
         var job = ParseJob(body)
-            ?? throw new ConnectionException("Jenkins 响应不含 job 数据（地址或 Job 路径不对）", ConnectionHealthState.Degraded);
+            ?? throw new ConnectionException(UiStrings.Get("conn.err.jenkins.no_job_data"), ConnectionHealthState.Degraded);
 
         var (lifecycle, severity, phase) = MapColor(job.Color);
         var head = widget.Config.GetValueOrDefault("label") ?? job.DisplayName ?? job.Name ?? jobPath;
@@ -102,7 +102,7 @@ public sealed class JenkinsBuildProvider : IWidgetProvider
         var baseUri = (baseEndpoint?.Trim().Length > 0 ? baseEndpoint!.Trim() : "").TrimEnd('/');
         if (baseUri.Length == 0)
         {
-            throw new ConnectionException("Jenkins 连接缺少 Endpoint（实例基址，如 https://jenkins.example.com）",
+            throw new ConnectionException(UiStrings.Get("conn.err.jenkins.missing_endpoint"),
                 ConnectionHealthState.Degraded);
         }
         var segments = new List<string>();
@@ -112,7 +112,7 @@ public sealed class JenkinsBuildProvider : IWidgetProvider
         }
         if (segments.Count == 0)
         {
-            throw new ConnectionException("Jenkins 组件缺少 job_path。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.jenkins.missing_job_path"), ConnectionHealthState.Degraded);
         }
         return $"{baseUri}/{string.Join("/", segments)}/api/json?tree={Uri.EscapeDataString(JobTree)}";
     }
@@ -143,11 +143,11 @@ public sealed class JenkinsBuildProvider : IWidgetProvider
         catch (HttpRequestException exception)
         {
             // 网络不可达/拒绝 → Offline（同 HttpEndpoint 语义；裸 HttpRequestException 会被 WidgetHost 兜成 Degraded，分级错）
-            throw new ConnectionException($"Jenkins 不可达：{exception.Message}", ConnectionHealthState.Offline, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.jenkins.unreachable"), exception.Message), ConnectionHealthState.Offline, exception);
         }
         catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new ConnectionException("Jenkins 请求超时（15s）。", ConnectionHealthState.Offline, exception);
+            throw new ConnectionException(UiStrings.Get("conn.err.jenkins.timeout"), ConnectionHealthState.Offline, exception);
         }
         using (response)
         {
@@ -157,11 +157,11 @@ public sealed class JenkinsBuildProvider : IWidgetProvider
                 var status = (int)response.StatusCode;
                 throw status switch
                 {
-                    401 or 403 => new ConnectionException($"Jenkins 认证失败 ({status})：填 user:apiToken（Manage Jenkins → Users → API Token）。",
+                    401 or 403 => new ConnectionException(string.Format(UiStrings.Get("conn.err.jenkins.auth_failed"), status),
                         ConnectionHealthState.Unauthorized),
-                    404 => new ConnectionException("Jenkins Job 不存在 (404)：检查 job_path（Folder 路径用 / 分隔）。",
+                    404 => new ConnectionException(UiStrings.Get("conn.err.jenkins.job_not_found404"),
                         ConnectionHealthState.Offline),
-                    _ => new ConnectionException($"Jenkins 接口异常 ({status})。", ConnectionHealthState.Offline),
+                    _ => new ConnectionException(string.Format(UiStrings.Get("conn.err.jenkins.api_error"), status), ConnectionHealthState.Offline),
                 };
             }
             return body;
@@ -269,12 +269,12 @@ public sealed class JenkinsConnectionProvider : IConnectionProvider
             var baseUri = connection.Endpoint?.Trim().TrimEnd('/');
             if (string.IsNullOrEmpty(baseUri))
             {
-                return new ConnectionTestResult(ConnectionHealthState.Degraded, "缺少 Endpoint（Jenkins 实例基址，如 https://jenkins.example.com）");
+                return new ConnectionTestResult(ConnectionHealthState.Degraded, UiStrings.Get("conn.err.jenkins.test_missing_endpoint"));
             }
             var body = await JenkinsBuildProvider.FetchAsync($"{baseUri}/api/json", connection, context, cancellationToken, _client).ConfigureAwait(false);
             // 匿名可读实例回根视图 JSON（含 jobs/节点描述等）；200 但不是 Jenkins JSON → Degraded（地址填错不冒充连通）
             return body.TrimStart().StartsWith("{") ? ConnectionTestResult.Ok()
-                : new ConnectionTestResult(ConnectionHealthState.Degraded, "响应不是 Jenkins JSON：检查 Endpoint 是否指向实例根地址");
+                : new ConnectionTestResult(ConnectionHealthState.Degraded, UiStrings.Get("conn.err.jenkins.test_not_json"));
         }
         catch (ConnectionException exception)
         {

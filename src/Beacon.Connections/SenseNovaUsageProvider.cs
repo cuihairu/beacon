@@ -51,8 +51,6 @@ public sealed class SenseNovaUsageProvider : IWidgetProvider
 
     private const string DescriptorType = SenseNovaWidgetDescriptors.UsageType;
     private const string ConsoleUrl = "https://platform.sensenova.cn";
-    private const string ExpiredMarker = "HTTP 认证失败 (401";
-    private const string ExpiredMessage = "SenseNova 控制台 token 已过期，请重新获取（platform.sensenova.cn 控制台重新登录并复制令牌）";
 
     private readonly HttpClient? _client;
 
@@ -81,10 +79,10 @@ public sealed class SenseNovaUsageProvider : IWidgetProvider
             body = await HttpEndpoint.FetchAsync(_client, connection, context, cancellationToken,
                 defaultEndpoint: DefaultEndpoint, defaultAuthPrefix: "Bearer ").ConfigureAwait(false);
         }
-        catch (ConnectionException exception) when (exception.Message.StartsWith(ExpiredMarker, StringComparison.Ordinal))
+        catch (ConnectionException exception) when (exception.Health == ConnectionHealthState.Unauthorized)
         {
             // JWT 有过期时间：401 就是令牌过期——显式 Degraded 提示重取，不静默空跑
-            throw new ConnectionException(ExpiredMessage, ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(UiStrings.Get("conn.err.sensenova.token_expired"), ConnectionHealthState.Degraded, exception);
         }
 
         PlanUsage? usage;
@@ -95,11 +93,11 @@ public sealed class SenseNovaUsageProvider : IWidgetProvider
         catch (JsonException exception)
         {
             // 非 JSON 正文（网关错误页等）：显式 Degraded 不静默
-            throw new ConnectionException($"SenseNova 响应非 JSON（接口异常）：{exception.Message}", ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.sensenova.bad_json"), exception.Message), ConnectionHealthState.Degraded, exception);
         }
         if (usage is null)
         {
-            throw new ConnectionException("SenseNova 响应不含积分池数据（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.sensenova.no_pool_data"), ConnectionHealthState.Degraded);
         }
         return usage;
     }

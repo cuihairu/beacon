@@ -15,8 +15,11 @@ namespace Beacon.Connections.Tests;
 /// 覆盖：断网 → Offline 健康 + 陈旧态重发布（失败原因直显）+ 旧缓存保留（Last update 不丢）；
 /// 恢复 → 自动复位 Healthy + 新状态落盘；全程无未捕获异常（RefreshWidgetAsync 返回 false 而非抛出）。
 /// </summary>
+[Collection("UiStrings")]
 public sealed class OutageRecoveryIntegrationTests : IDisposable
 {
+    public OutageRecoveryIntegrationTests() => UiStrings.SetLanguage("en"); // 批 2b-1：钉 en 断言（双语覆盖由门测试承担）
+
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "beacon-outage-" + Guid.NewGuid().ToString("N"));
 
     private sealed class StubServer : IDisposable
@@ -209,7 +212,7 @@ public sealed class OutageRecoveryIntegrationTests : IDisposable
         // 有缓存：旧数据原样保留（灰灯 + Last update 语义），失败原因进日志直显（不吃通用文案）
         Assert.Equal("打包机 A · 打包完成", stale.Summary);
         Assert.Equal(online.FetchedAt, stale.FetchedAt); // 同一份缓存状态，仅标志位置位
-        Assert.Contains(fixture.Logger.Messages, m => m.Contains("不可达", StringComparison.Ordinal));
+        Assert.Contains(fixture.Logger.Messages, m => m.Contains("unreachable", StringComparison.Ordinal));
         // 旧缓存保留 = 「Last update」不丢（B-206/B-207 灰灯语义的本地对应）
         Assert.True(fixture.Cache.LoadStates("conn-http").TryGetValue("w-build", out _));
 
@@ -239,8 +242,8 @@ public sealed class OutageRecoveryIntegrationTests : IDisposable
         Assert.Equal(ConnectionHealthState.Offline, Assert.Single(fixture.Healths).State);
         var stale = Assert.Single(fixture.States);
         Assert.True(stale.IsStale);
-        Assert.StartsWith("拉取失败", stale.Summary); // 无缓存：首错直显合成态
-        Assert.Contains(fixture.Logger.Messages, m => m.Contains("不可达", StringComparison.Ordinal));
+        Assert.StartsWith(UiStrings.Get("widget.fetch.failed").Split('{')[0].TrimEnd(), stale.Summary); // 无缓存：首错直显合成态
+        Assert.Contains(fixture.Logger.Messages, m => m.Contains("unreachable", StringComparison.Ordinal));
         Assert.False(fixture.Cache.LoadStates("conn-http").TryGetValue("w-build", out _));
     }
 

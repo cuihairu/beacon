@@ -53,12 +53,12 @@ public static class MachineShowOptions
         if (unknown.Count > 0)
         {
             throw new ConnectionException(
-                $"show 只认 {string.Join(" / ", known)}，填了「{string.Join(",", unknown)}」。",
+                string.Format(UiStrings.Get("conn.err.machine.show_unknown"), string.Join(" / ", known), string.Join(",", unknown)),
                 ConnectionHealthState.Degraded);
         }
         if (picked.Count == 0)
         {
-            throw new ConnectionException("show 至少要选一项（留空 = 全部默认项）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.machine.show_empty"), ConnectionHealthState.Degraded);
         }
         return [.. known.Where(picked.Contains)];
     }

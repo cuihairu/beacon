@@ -1,6 +1,8 @@
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -9,8 +11,17 @@ namespace Beacon.Connections.Tests;
 /// HttpJsonPath 非标量、Jenkins 未知颜色与状态、GitHubActions 未知运行态/缺字段、
 /// PullRequests 304-后空仓探针、MachineNet 真实网卡采样与点名缺失。
 /// </summary>
-public sealed class HttpBranchCoverageTests
+[Collection("UiStrings")]
+public sealed class HttpBranchCoverageTests : IDisposable
 {
+    public HttpBranchCoverageTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     // ---------- GitHubApiClient ----------
 
     private static GitHubApiClient CreateClient(FakeHttpMessageHandler handler, string? token = "pat-test")
@@ -44,7 +55,7 @@ public sealed class HttpBranchCoverageTests
         var exception = await Assert.ThrowsAsync<ConnectionException>(() => client.GetAsync("/repos/o/r"));
 
         Assert.Equal(ConnectionHealthState.Offline, exception.Health);
-        Assert.Contains("GitHub unreachable", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.github.unreachable").Split('{')[0], exception.Message);
     }
 
     [Fact]
@@ -59,7 +70,7 @@ public sealed class HttpBranchCoverageTests
         var exception = await Assert.ThrowsAsync<ConnectionException>(() => client.GetAsync("/repos/o/r"));
 
         Assert.Equal(ConnectionHealthState.Offline, exception.Health);
-        Assert.Contains("timed out", exception.Message);
+        Assert.Equal(UiStrings.Get("conn.err.github.request_timeout"), exception.Message);
     }
 
     [Fact]
@@ -94,7 +105,7 @@ public sealed class HttpBranchCoverageTests
             () => HttpEndpoint.FetchAsync(HttpConnection("http://127.0.0.1:1/"), context, CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Offline, exception.Health);
-        Assert.Contains("接口不可达", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.http.unreachable").Split('{')[0], exception.Message);
     }
 
     [Fact]
@@ -108,7 +119,7 @@ public sealed class HttpBranchCoverageTests
                 new ConnectionContext { Secrets = new SecretStoreStub() }, CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Offline, exception.Health);
-        Assert.Contains("超时（15s）", exception.Message);
+        Assert.Equal(UiStrings.Get("conn.err.http.timeout"), exception.Message);
     }
 
     [Fact]
@@ -121,7 +132,7 @@ public sealed class HttpBranchCoverageTests
                 new ConnectionContext { Secrets = new SecretStoreStub() }, CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Offline, exception.Health);
-        Assert.Contains("接口不存在 (404)", exception.Message);
+        Assert.Equal(UiStrings.Get("conn.err.http.not_found404"), exception.Message);
     }
 
     private static WidgetConfig QuotaWidget() => new()
@@ -182,8 +193,8 @@ public sealed class HttpBranchCoverageTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.NotFound, "接口不存在|Job 不存在")]
-    [InlineData(HttpStatusCode.InternalServerError, "接口异常")]
+    [InlineData(HttpStatusCode.NotFound, "conn.err.jenkins.job_not_found404")]
+    [InlineData(HttpStatusCode.InternalServerError, "conn.err.jenkins.api_error")]
     public async Task Jenkins_Non2xxStatus_MapsToOffline(HttpStatusCode status, string expectedFragment)
     {
         var (provider, _) = JenkinsFaked(status, "{}");
@@ -193,7 +204,7 @@ public sealed class HttpBranchCoverageTests
                 new ConnectionContext { Secrets = new SecretStoreStub() }, CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Offline, exception.Health);
-        Assert.Matches(expectedFragment, exception.Message);
+        Assert.Equal(string.Format(UiStrings.Get(expectedFragment), (int)status), exception.Message);
     }
 
     [Fact]
@@ -208,7 +219,7 @@ public sealed class HttpBranchCoverageTests
                 new ConnectionContext { Secrets = new SecretStoreStub() }, CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Offline, exception.Health);
-        Assert.Contains("请求超时（15s）", exception.Message);
+        Assert.Equal(UiStrings.Get("conn.err.jenkins.timeout"), exception.Message);
     }
 
     [Fact]
@@ -261,7 +272,7 @@ public sealed class HttpBranchCoverageTests
                     new ConnectionContext { Secrets = new SecretStoreStub() }, CancellationToken.None));
 
             Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-            Assert.Contains("缺少字段", exception.Message);
+            Assert.Contains(UiStrings.Get("conn.err.github.actions.missing_field").Split('{')[0], exception.Message);
         }
         finally
         {
@@ -341,6 +352,6 @@ public sealed class HttpBranchCoverageTests
             () => new NetworkInterfaceNetSource().Sample("beacon-missing-nic-xyz"));
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("找不到网卡", exception.Message);
+        Assert.Equal(string.Format(UiStrings.Get("conn.err.machine.nic_not_found"), "beacon-missing-nic-xyz"), exception.Message);
     }
 }

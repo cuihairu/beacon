@@ -58,7 +58,7 @@ public sealed class GitCliSource : IGitSource
     {
         if (!Directory.Exists(repoPath))
         {
-            throw new ConnectionException($"仓库路径不存在：{repoPath}", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.git.repo_not_found"), repoPath), ConnectionHealthState.Degraded);
         }
 
         var status = Git("status --porcelain=v1 -b", repoPath);
@@ -199,7 +199,7 @@ public sealed class GitCliSource : IGitSource
         }
         catch (System.ComponentModel.Win32Exception exception)
         {
-            throw new ConnectionException($"找不到 git 命令（需安装 Git 并加入 PATH）：{exception.Message}", ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.git.git_not_found"), exception.Message), ConnectionHealthState.Degraded, exception);
         }
 
         // 双管道并发读（审核修复 2026-11-12 P1）：顺序 ReadToEnd 有死锁面——stderr 先填满管道
@@ -209,14 +209,14 @@ public sealed class GitCliSource : IGitSource
         if (!process.WaitForExit(10_000))
         {
             try { process.Kill(); } catch (InvalidOperationException) { } // 已退出即无事
-            throw new ConnectionException($"git {arguments.Split(' ')[0]} 超时（>10s）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.git.git_timeout"), arguments.Split(' ')[0]), ConnectionHealthState.Degraded);
         }
         var output = outputTask.GetAwaiter().GetResult();
         var error = errorTask.GetAwaiter().GetResult();
         if (process.ExitCode != 0)
         {
             var reason = FirstLine(error) ?? $"exit {process.ExitCode}";
-            throw new ConnectionException($"git {arguments.Split(' ')[0]} 失败：{reason}", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.git.git_failed"), arguments.Split(' ')[0], reason), ConnectionHealthState.Degraded);
         }
         return output;
     }
@@ -275,7 +275,7 @@ public sealed class GitWorkspaceProvider : IWidgetProvider
         var repoPath = widget.Config.GetValueOrDefault("repo_path");
         if (string.IsNullOrWhiteSpace(repoPath))
         {
-            throw new ConnectionException("组件缺少 repo_path（本地仓库路径）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.git.missing_repo_path"), ConnectionHealthState.Degraded);
         }
 
         var snapshot = _source.Read(repoPath);

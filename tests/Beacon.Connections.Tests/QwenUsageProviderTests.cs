@@ -1,6 +1,8 @@
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -9,8 +11,17 @@ namespace Beacon.Connections.Tests;
 /// 自定义用量端点防御键名解析（已用%/剩余%/credits/重置 ISO 与 epoch）、缺 Key/401/5xx 分级、
 /// 无用量口 Info 卡如实标注、额度卡级别阈值与 Summary。
 /// </summary>
-public sealed class QwenUsageProviderTests
+[Collection("UiStrings")]
+public sealed class QwenUsageProviderTests : IDisposable
 {
+    public QwenUsageProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private const string ModelsBody = """
         {"object":"list","data":[{"id":"qwen3-coder-plus","object":"model"},{"id":"qwen3-max","object":"model"}]}
         """;
@@ -172,7 +183,7 @@ public sealed class QwenUsageProviderTests
             () => provider.FetchCustomUsageAsync(Connection(), Ctx("sk-sp-test"), "http://x/usage", CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("无可识别字段", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.qwen.no_usage_field").Split('{')[0], exception.Message);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -68,11 +69,11 @@ public sealed class GitHubApiClient
         }
         catch (HttpRequestException exception)
         {
-            throw new ConnectionException($"GitHub unreachable: {exception.Message}", ConnectionHealthState.Offline, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.unreachable"), exception.Message), ConnectionHealthState.Offline, exception);
         }
         catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new ConnectionException("GitHub request timed out.", ConnectionHealthState.Offline, exception);
+            throw new ConnectionException(UiStrings.Get("conn.err.github.request_timeout"), ConnectionHealthState.Offline, exception);
         }
 
         using (response)
@@ -98,11 +99,11 @@ public sealed class GitHubApiClient
         }
         catch (HttpRequestException exception)
         {
-            throw new ConnectionException($"GitHub unreachable: {exception.Message}", ConnectionHealthState.Offline, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.unreachable"), exception.Message), ConnectionHealthState.Offline, exception);
         }
         catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new ConnectionException("GitHub request timed out.", ConnectionHealthState.Offline, exception);
+            throw new ConnectionException(UiStrings.Get("conn.err.github.request_timeout"), ConnectionHealthState.Offline, exception);
         }
 
         using (response)
@@ -112,15 +113,15 @@ public sealed class GitHubApiClient
             return status switch
             {
                 >= 200 and < 300 => true,
-                401 => throw new ConnectionException("GitHub 认证失败 (401)：PAT 无效或过期。", ConnectionHealthState.Unauthorized),
+                401 => throw new ConnectionException(UiStrings.Get("conn.err.github.actions.auth401"), ConnectionHealthState.Unauthorized),
                 403 => throw (ReadRateLimitRemaining(response) == 0
-                    ? new ConnectionException("GitHub rate limit 耗尽 (403)。", ConnectionHealthState.Offline)
-                    : new ConnectionException("GitHub 拒绝访问 (403)：检查 PAT workflow 授权。", ConnectionHealthState.Unauthorized)),
-                404 => throw new ConnectionException("GitHub 资源不存在 (404)：检查仓库/workflow/run 配置。", ConnectionHealthState.Offline),
-                409 => throw new ConnectionException("GitHub 冲突 (409)：运行可能已结束。", ConnectionHealthState.Degraded),
-                422 => throw new ConnectionException("GitHub 校验失败 (422)：参数不合法。", ConnectionHealthState.Degraded),
-                >= 500 => throw new ConnectionException($"GitHub 服务端错误 ({status})。", ConnectionHealthState.Offline),
-                _ => throw new ConnectionException($"GitHub 意外响应 ({status})。", ConnectionHealthState.Degraded),
+                    ? new ConnectionException(UiStrings.Get("conn.err.github.actions.rate_limit403"), ConnectionHealthState.Offline)
+                    : new ConnectionException(UiStrings.Get("conn.err.github.actions.forbidden403"), ConnectionHealthState.Unauthorized)),
+                404 => throw new ConnectionException(UiStrings.Get("conn.err.github.actions.not_found404"), ConnectionHealthState.Offline),
+                409 => throw new ConnectionException(UiStrings.Get("conn.err.github.actions.conflict409"), ConnectionHealthState.Degraded),
+                422 => throw new ConnectionException(UiStrings.Get("conn.err.github.actions.invalid422"), ConnectionHealthState.Degraded),
+                >= 500 => throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.actions.server_error"), status), ConnectionHealthState.Offline),
+                _ => throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.actions.unexpected"), status), ConnectionHealthState.Degraded),
             };
         }
     }
@@ -166,17 +167,17 @@ public sealed class GitHubApiClient
                 return GitHubResponse.Ok(body);
             }
             case 401:
-                throw new ConnectionException("GitHub 认证失败 (401)：PAT 无效或过期。", ConnectionHealthState.Unauthorized);
+                throw new ConnectionException(UiStrings.Get("conn.err.github.list.auth401"), ConnectionHealthState.Unauthorized);
             case 403:
                 throw ReadRateLimitRemaining(response) == 0
-                    ? new ConnectionException("GitHub rate limit 耗尽 (403)。", ConnectionHealthState.Offline)
-                    : new ConnectionException("GitHub 拒绝访问 (403)：检查 PAT 授权范围。", ConnectionHealthState.Unauthorized);
+                    ? new ConnectionException(UiStrings.Get("conn.err.github.list.rate_limit403"), ConnectionHealthState.Offline)
+                    : new ConnectionException(UiStrings.Get("conn.err.github.list.forbidden403"), ConnectionHealthState.Unauthorized);
             case 404:
-                throw new ConnectionException("GitHub 资源不存在 (404)：检查仓库/分支/workflow 配置。", ConnectionHealthState.Offline);
+                throw new ConnectionException(UiStrings.Get("conn.err.github.list.not_found404"), ConnectionHealthState.Offline);
             case >= 500:
-                throw new ConnectionException($"GitHub 服务端错误 ({status})。", ConnectionHealthState.Offline);
+                throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.list.server_error"), status), ConnectionHealthState.Offline);
             default:
-                throw new ConnectionException($"GitHub 意外响应 ({status})。", ConnectionHealthState.Degraded);
+                throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.list.unexpected"), status), ConnectionHealthState.Degraded);
         }
     }
 }

@@ -111,7 +111,7 @@ public sealed class NetworkInterfaceNetSource : IMachineNetSource
             if (!string.IsNullOrWhiteSpace(interfaceName))
             {
                 // 点名网卡不存在是配置错误（fail-loud，与 Jenkins job_path 同口径）；自动模式无活动卡是常态（软态 Warning）
-                throw new ConnectionException($"找不到网卡「{interfaceName.Trim()}」。", ConnectionHealthState.Degraded);
+                throw new ConnectionException(string.Format(UiStrings.Get("conn.err.machine.nic_not_found"), interfaceName.Trim()), ConnectionHealthState.Degraded);
             }
             return new MachineNetSample(DateTimeOffset.UtcNow, null, null, 0, 0, Up: false);
         }

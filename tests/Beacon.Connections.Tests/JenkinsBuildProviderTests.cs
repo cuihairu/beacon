@@ -1,6 +1,8 @@
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -9,8 +11,17 @@ namespace Beacon.Connections.Tests;
 /// weekly.ci.jenkins.io 真实夹具（freestyle blue #1 / pipeline red #22 / test notbuilt）、
 /// Folder 路径逐段转义、color→级别映射（_anime=构建中）、Basic 匿名两态、SPA 假阳性防御。
 /// </summary>
-public sealed class JenkinsBuildProviderTests
+[Collection("UiStrings")]
+public sealed class JenkinsBuildProviderTests : IDisposable
 {
+    public JenkinsBuildProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     // weekly.ci.jenkins.io/job/freestyle/api/json 真实抓取（裁到判级所需键；原文见 /tmp 夹具）
     private const string FreestyleJob = """
         {
@@ -316,7 +327,7 @@ public sealed class JenkinsBuildProviderTests
             () => provider.GetStateAsync(Widget(), Connection("http://127.0.0.1:1"), Ctx(), CancellationToken.None));
 
         Assert.Equal(ConnectionHealthState.Offline, exception.Health);
-        Assert.Contains("不可达", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.jenkins.unreachable").Split('{')[0], exception.Message);
     }
 
     // ---- 连接测试 ----

@@ -213,7 +213,7 @@ public sealed class QwenUsageProvider : IWidgetProvider
         if (usage is null)
         {
             throw new ConnectionException(
-                $"千问用量端点响应无可识别字段（需 percent/used_percent 或 remaining/total_credits 之一）：{Truncate(body)}",
+                string.Format(UiStrings.Get("conn.err.qwen.no_usage_field"), Truncate(body)),
                 ConnectionHealthState.Degraded);
         }
         return usage;
@@ -229,7 +229,7 @@ public sealed class QwenUsageProvider : IWidgetProvider
         if (!response.IsSuccessStatusCode)
         {
             // 401/403=Key 无效（Degraded 配置可修）；5xx/其余=服务侧（Offline）
-            throw new ConnectionException($"千问 API {(int)response.StatusCode}：{Truncate(body)}",
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.qwen.api_status"), (int)response.StatusCode, Truncate(body)),
                 response.StatusCode >= System.Net.HttpStatusCode.InternalServerError
                     ? ConnectionHealthState.Offline
                     : ConnectionHealthState.Degraded);
@@ -244,7 +244,7 @@ public sealed class QwenUsageProvider : IWidgetProvider
         var root = Unwrap(document.RootElement);
         if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
         {
-            throw new ConnectionException("千问 /models 响应不含 data 数组（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.qwen.models_no_data"), ConnectionHealthState.Degraded);
         }
         var ids = new List<string>();
         foreach (var item in data.EnumerateArray())
@@ -471,7 +471,7 @@ public sealed class QwenUsageProvider : IWidgetProvider
         var key = await context.Secrets.GetAsync(credentialRef).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ConnectionException("缺少阿里千问 API Key：百炼控制台「API-KEY」创建（Token Plan 专属 Key 为 sk-sp- 前缀）后填连接 Token 框",
+            throw new ConnectionException(UiStrings.Get("conn.err.qwen.missing_api_key"),
                 ConnectionHealthState.Degraded);
         }
         return key.Trim();

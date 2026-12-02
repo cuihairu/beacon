@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -126,11 +127,11 @@ public sealed class GitHubActionsProvider : IWidgetProvider
         }
         catch (JsonException exception)
         {
-            throw new ConnectionException($"GitHub Actions 响应解析失败：{exception.Message}", ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.actions.parse_failed"), exception.Message), ConnectionHealthState.Degraded, exception);
         }
         catch (KeyNotFoundException exception)
         {
-            throw new ConnectionException($"GitHub Actions 响应缺少字段：{exception.Message}", ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.actions.missing_field"), exception.Message), ConnectionHealthState.Degraded, exception);
         }
     }
 

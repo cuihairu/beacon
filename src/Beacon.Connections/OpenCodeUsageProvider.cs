@@ -92,7 +92,7 @@ public sealed class OpenCodeUsageProvider : IWidgetProvider
         {
             // 401/403=Key 无效或为 inference-only 权限（Budgets 需 All 权限，Degraded 配置可修）；
             // 404=端点变动（Degraded）；5xx/其余=服务侧（Offline）
-            throw new ConnectionException($"OpenCode API {(int)response.StatusCode}：{Truncate(body)}",
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.opencode.api_status"), (int)response.StatusCode, Truncate(body)),
                 response.StatusCode >= System.Net.HttpStatusCode.InternalServerError
                     ? ConnectionHealthState.Offline
                     : ConnectionHealthState.Degraded);
@@ -107,7 +107,7 @@ public sealed class OpenCodeUsageProvider : IWidgetProvider
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Array)
         {
-            throw new ConnectionException("OpenCode Budgets 响应不含成员数组（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.opencode.no_members"), ConnectionHealthState.Degraded);
         }
         var budgets = new List<OpenCodeBudget>();
         foreach (var item in root.EnumerateArray())
@@ -125,7 +125,7 @@ public sealed class OpenCodeUsageProvider : IWidgetProvider
         }
         if (budgets.Count == 0)
         {
-            throw new ConnectionException("OpenCode Budgets 响应为空数组（无成员数据）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.opencode.empty_members"), ConnectionHealthState.Degraded);
         }
         return budgets;
     }
@@ -234,7 +234,7 @@ public sealed class OpenCodeUsageProvider : IWidgetProvider
         var key = await context.Secrets.GetAsync(credentialRef).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ConnectionException("缺少 OpenCode Key：opencode.ai Console Keys 创建（oc_sk，Budgets 读取需 All 权限）后填连接 Token 框",
+            throw new ConnectionException(UiStrings.Get("conn.err.opencode.missing_key"),
                 ConnectionHealthState.Degraded);
         }
         return key.Trim();

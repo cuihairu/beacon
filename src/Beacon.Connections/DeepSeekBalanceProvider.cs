@@ -69,7 +69,7 @@ public sealed class DeepSeekBalanceProvider : IWidgetProvider
         var balance = ParseBalance(body);
         if (balance is null)
         {
-            throw new ConnectionException("DeepSeek 响应不含余额数据（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.deepseek.no_balance_data"), ConnectionHealthState.Degraded);
         }
 
         var warnBelow = widget.Config.TryGetValue("warn_below", out var warnRaw) && double.TryParse(warnRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out var warn) ? warn : 20;
@@ -224,7 +224,7 @@ public sealed class DeepSeekConnectionProvider : IConnectionProvider
                 endpointOverride: DeepSeekBalanceProvider.ResolveEndpoint(connection.Endpoint)).ConfigureAwait(false);
             // 200 但结构不对（如代理回错误体）不算连通：余额接口语义校验（此前只看状态码，200 假阳性掩盖过 tile 拉取失败）
             return DeepSeekBalanceProvider.ParseBalance(body) is null
-                ? new ConnectionTestResult(ConnectionHealthState.Degraded, "DeepSeek 响应不含余额数据（检查端点是否指向开放平台接口）。")
+                ? new ConnectionTestResult(ConnectionHealthState.Degraded, UiStrings.Get("conn.err.deepseek.test_no_balance"))
                 : ConnectionTestResult.Ok();
         }
         catch (ConnectionException exception)

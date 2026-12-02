@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -40,11 +41,11 @@ public sealed class HttpQuotaProvider : IWidgetProvider
         }
         catch (JsonException exception)
         {
-            throw new ConnectionException($"HTTP 响应不是合法 JSON：{exception.Message}", ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.http.quota_bad_json"), exception.Message), ConnectionHealthState.Degraded, exception);
         }
         if (reading is null)
         {
-            throw new ConnectionException("额度解析失败——total_path 未取到数值，或 used_path/remaining_path 均未配置/取到。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.http.quota_parse_failed"), ConnectionHealthState.Degraded);
         }
 
         var severity = MapSeverity(reading.Percent,

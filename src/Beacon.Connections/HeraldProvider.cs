@@ -105,10 +105,10 @@ internal static class HeraldFetch
             var status = (int)response.StatusCode;
             throw status switch
             {
-                401 or 403 => new ConnectionException($"Herald 认证失败 ({status})：实例开启 auth 时需录 API Key（config.yaml auth.api_keys）。",
+                401 or 403 => new ConnectionException(string.Format(UiStrings.Get("conn.err.herald.auth_failed"), status),
                     ConnectionHealthState.Unauthorized),
-                404 => new ConnectionException("Herald 端点不存在 (404)：检查 Endpoint 基址与类目/令牌。", ConnectionHealthState.Offline),
-                _ => new ConnectionException($"Herald 接口异常 ({status})。", ConnectionHealthState.Offline),
+                404 => new ConnectionException(UiStrings.Get("conn.err.herald.not_found404"), ConnectionHealthState.Offline),
+                _ => new ConnectionException(string.Format(UiStrings.Get("conn.err.herald.api_error"), status), ConnectionHealthState.Offline),
             };
         }
         return body;
@@ -162,7 +162,7 @@ public sealed class HeraldIncidentsProvider : IWidgetProvider
         }
         if (!StatusWords.TryGetValue(status, out var statusWord))
         {
-            throw new ConnectionException($"状态筛选只认 open/acked/resolved/all，填了「{status}」。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.herald.bad_status_filter"), status), ConnectionHealthState.Degraded);
         }
 
         var baseUri = RequireEndpoint(connection);
@@ -206,7 +206,7 @@ public sealed class HeraldIncidentsProvider : IWidgetProvider
         var baseUri = connection.Endpoint?.Trim().TrimEnd('/');
         if (string.IsNullOrEmpty(baseUri))
         {
-            throw new ConnectionException("Herald 连接缺少 Endpoint（基址，如 http://127.0.0.1:8080）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.herald.missing_endpoint"), ConnectionHealthState.Degraded);
         }
         return baseUri;
     }
@@ -220,7 +220,7 @@ public sealed class HeraldIncidentsProvider : IWidgetProvider
             || !data.TryGetProperty("incidents", out var list)
             || list.ValueKind != JsonValueKind.Array)
         {
-            throw new ConnectionException("Herald 事件响应缺 data.incidents（版本不符或反代 HTML 壳）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.herald.missing_incidents"), ConnectionHealthState.Degraded);
         }
 
         var incidents = new List<HeraldIncident>();
@@ -283,7 +283,7 @@ public sealed class HeraldFeedProvider : IWidgetProvider
         {
             if (!IsFeedSlug(category))
             {
-                throw new ConnectionException($"feed_category 只允许字母数字._-（1-64 位），填了「{category}」。", ConnectionHealthState.Degraded);
+                throw new ConnectionException(string.Format(UiStrings.Get("conn.err.herald.bad_feed_category"), category), ConnectionHealthState.Degraded);
             }
             path = $"/feeds/{category}.xml";
             head = widget.Config.GetValueOrDefault("label") is { Length: > 0 } label ? label : category;
@@ -295,11 +295,11 @@ public sealed class HeraldFeedProvider : IWidgetProvider
             var token = (await context.Secrets.GetAsync(tokenRef).ConfigureAwait(false))?.Trim();
             if (string.IsNullOrEmpty(token))
             {
-                throw new ConnectionException($"私密 feed 令牌未录（凭据引用 {tokenRef}；Herald 设置 → RSS surface 取 token）。", ConnectionHealthState.Degraded);
+                throw new ConnectionException(string.Format(UiStrings.Get("conn.err.herald.missing_feed_token"), tokenRef), ConnectionHealthState.Degraded);
             }
             if (!IsFeedSlug(token))
             {
-                throw new ConnectionException("私密 feed 令牌不是合法 feed 地址段（应复制 Herald 签发的 token 本体）。", ConnectionHealthState.Degraded);
+                throw new ConnectionException(UiStrings.Get("conn.err.herald.bad_feed_token"), ConnectionHealthState.Degraded);
             }
             path = $"/feeds/private/{token}.xml";
             head = widget.Config.GetValueOrDefault("label") is { Length: > 0 } privateLabel ? privateLabel : "Herald 订阅";
@@ -376,14 +376,14 @@ public sealed class HeraldFeedProvider : IWidgetProvider
         }
         catch (System.Xml.XmlException exception)
         {
-            throw new ConnectionException($"Herald 订阅响应不是 RSS：{exception.Message}", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.herald.not_rss"), exception.Message), ConnectionHealthState.Degraded);
         }
 
         var items = new List<HeraldFeedItem>();
         var channel = document.Root?.Element("channel");
         if (channel is null)
         {
-            throw new ConnectionException("Herald 订阅响应缺 channel（版本不符或反代 HTML 壳）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.herald.missing_channel"), ConnectionHealthState.Degraded);
         }
         foreach (var element in channel.Elements("item"))
         {
@@ -492,7 +492,7 @@ public sealed class HeraldDeliveriesProvider : IWidgetProvider
             || !data.TryGetProperty("logs", out var list)
             || list.ValueKind != JsonValueKind.Array)
         {
-            throw new ConnectionException("Herald 投递响应缺 data.logs（版本不符或反代 HTML 壳）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.herald.missing_logs"), ConnectionHealthState.Degraded);
         }
 
         var total = data.TryGetProperty("total", out var totalElement) && totalElement.ValueKind == JsonValueKind.Number
@@ -535,12 +535,12 @@ public sealed class HeraldConnectionProvider : IConnectionProvider
             var baseUri = connection.Endpoint?.Trim().TrimEnd('/');
             if (string.IsNullOrEmpty(baseUri))
             {
-                return new ConnectionTestResult(ConnectionHealthState.Degraded, "缺少 Endpoint（Herald 基址，如 http://127.0.0.1:8080）");
+                return new ConnectionTestResult(ConnectionHealthState.Degraded, UiStrings.Get("conn.err.herald.test_missing_endpoint"));
             }
             var body = await HeraldFetch.GetAsync($"{baseUri}/api/v1/status", connection, context, cancellationToken, _client).ConfigureAwait(false);
             // 200 且是 {code,data...} JSON 才算连通（反代 HTML 壳不冒充连通，Jenkins 同口径）
             return body.TrimStart().StartsWith("{") ? ConnectionTestResult.Ok()
-                : new ConnectionTestResult(ConnectionHealthState.Degraded, "响应不是 Herald JSON：检查 Endpoint 是否指向实例根地址");
+                : new ConnectionTestResult(ConnectionHealthState.Degraded, UiStrings.Get("conn.err.herald.test_not_json"));
         }
         catch (ConnectionException exception)
         {

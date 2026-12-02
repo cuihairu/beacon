@@ -79,7 +79,7 @@ public sealed class BigModelUsageProvider : IWidgetProvider
         var usage = ParseUsage(body);
         if (usage is null)
         {
-            throw new ConnectionException("智谱响应不含配额数据（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.bigmodel.no_quota_data"), ConnectionHealthState.Degraded);
         }
 
         var warnPercent = widget.Config.TryGetValue("warn_percent", out var warnRaw) && double.TryParse(warnRaw, CultureInfo.InvariantCulture, out var warn) ? warn : 60;

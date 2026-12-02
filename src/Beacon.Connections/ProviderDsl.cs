@@ -1,5 +1,6 @@
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -183,7 +184,7 @@ public static class ProviderDsl
         var info = new FileInfo(path);
         if (!info.Exists)
         {
-            throw new ConnectionException($"DSL 文件不存在：{path}（连接 Settings dsl_path 指向的声明文件）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.dsl.file_missing"), path), ConnectionHealthState.Degraded);
         }
         lock (Gate)
         {
@@ -200,7 +201,7 @@ public static class ProviderDsl
         }
         catch (YamlLiteException exception)
         {
-            throw new ConnectionException($"DSL 文件解析失败（{Path.GetFileName(path)}）：{exception.Message}", ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.dsl.parse_failed"), Path.GetFileName(path), exception.Message), ConnectionHealthState.Degraded, exception);
         }
         lock (Gate)
         {

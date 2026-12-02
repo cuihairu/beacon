@@ -1,5 +1,7 @@
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -9,8 +11,17 @@ namespace Beacon.Connections.Tests;
 /// Provider 映射（↑↓ 只在有上游时上板、behind&gt;0 亮黄、stash&gt;0 才显段、缺 repo_path fail-loud）、
 /// 真仓库集成测试（git init/commit/stash 护 CLI 链路）。
 /// </summary>
-public sealed class GitWorkspaceProviderTests
+[Collection("UiStrings")]
+public sealed class GitWorkspaceProviderTests : IDisposable
 {
+    public GitWorkspaceProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     // —— porcelain 解析（纯函数） ——
 
     [Fact]
@@ -444,7 +455,7 @@ public sealed class GitWorkspaceProviderTests
             Environment.SetEnvironmentVariable("PATH", emptyBin);
             var exception = Assert.Throws<ConnectionException>(() => { new GitCliSource().Read(repo); });
             Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-            Assert.Contains("找不到 git 命令", exception.Message);
+            Assert.Contains("git command not found", exception.Message);
             Assert.IsType<System.ComponentModel.Win32Exception>(exception.InnerException); // 底层是进程启动失败
         }
         finally
@@ -475,7 +486,7 @@ public sealed class GitWorkspaceProviderTests
             Environment.SetEnvironmentVariable("PATH", bin + Path.PathSeparator + originalPath);
             var exception = Assert.Throws<ConnectionException>(() => { new GitCliSource().Read(repo); });
             Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-            Assert.Contains("超时", exception.Message);
+            Assert.Contains("timed out", exception.Message);
             Assert.Contains("status", exception.Message); // 超时信息携带首个 git 子命令名
         }
         finally

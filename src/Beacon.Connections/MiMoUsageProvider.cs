@@ -170,7 +170,7 @@ public sealed class MiMoUsageProvider : IWidgetProvider
             : DefaultConsoleUsageUrl;
         var body = await SendConsoleAsync(url, cookie, cancellationToken).ConfigureAwait(false);
         var usage = ParseConsoleUsage(body)
-            ?? throw new ConnectionException($"MiMo 控制台响应不含套餐用量字段（键名需按真会话核对）：{Truncate(body.ReplaceLineEndings(" "))}",
+            ?? throw new ConnectionException(string.Format(UiStrings.Get("conn.err.mimo.console_no_plan_data"), Truncate(body.ReplaceLineEndings(" "))),
                 ConnectionHealthState.Degraded);
         return ToConsoleState(widget, connection, url, usage);
     }
@@ -200,7 +200,7 @@ public sealed class MiMoUsageProvider : IWidgetProvider
 
         var body = await SendLitellmAsync(url, key, cancellationToken).ConfigureAwait(false);
         var spend = ParseLitellmSpend(body)
-            ?? throw new ConnectionException($"MiMo 网关记账响应不含 spend 值（LiteLLM 版本形状需核对）：{Truncate(body.ReplaceLineEndings(" "))}",
+            ?? throw new ConnectionException(string.Format(UiStrings.Get("conn.err.mimo.gateway_no_spend"), Truncate(body.ReplaceLineEndings(" "))),
                 ConnectionHealthState.Degraded);
         return ToLitellmState(widget, connection, spend, url);
     }
@@ -221,13 +221,13 @@ public sealed class MiMoUsageProvider : IWidgetProvider
             if (body.Contains("no_db_connection", StringComparison.OrdinalIgnoreCase)
                 || body.Contains("No connected db", StringComparison.OrdinalIgnoreCase))
             {
-                throw new ConnectionException("MiMo 网关记账不可用：LiteLLM 未接数据库（spend 面需网关 config 接 DB）。",
+                throw new ConnectionException(UiStrings.Get("conn.err.mimo.gateway_no_db"),
                     ConnectionHealthState.Degraded);
             }
             var hint = response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
-                ? "（网关 Key 无效或未授权：核对 litellm_key_ref 指向的 SecretStore 凭据）"
+                ? UiStrings.Get("conn.err.mimo.gateway_hint_invalid_key")
                 : "";
-            throw new ConnectionException($"MiMo 网关记账 {(int)response.StatusCode}：{Truncate(body)}{hint}",
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.mimo.gateway_status"), (int)response.StatusCode, Truncate(body), hint),
                 response.StatusCode >= System.Net.HttpStatusCode.InternalServerError
                     ? ConnectionHealthState.Offline
                     : ConnectionHealthState.Degraded);
@@ -331,10 +331,10 @@ public sealed class MiMoUsageProvider : IWidgetProvider
             if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
             {
                 throw new ConnectionException(
-                    $"MiMo 控制台 {(int)response.StatusCode}：控制台 Cookie 已失效或未录制——浏览器登录 platform.xiaomimimo.com → F12 → 应用 → Cookies → 复制 api-platform_ph → 设置重录。{Truncate(body)}",
+                    string.Format(UiStrings.Get("conn.err.mimo.console_expired"), (int)response.StatusCode, Truncate(body)),
                     ConnectionHealthState.Degraded);
             }
-            throw new ConnectionException($"MiMo 控制台 {(int)response.StatusCode}：{Truncate(body)}",
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.mimo.console_status"), (int)response.StatusCode, Truncate(body)),
                 response.StatusCode >= System.Net.HttpStatusCode.InternalServerError
                     ? ConnectionHealthState.Offline
                     : ConnectionHealthState.Degraded);
@@ -364,7 +364,7 @@ public sealed class MiMoUsageProvider : IWidgetProvider
         // 认不出（2026-10-13 用户令：远端原文不透传上卡面——「最近升级」事件）：显式 Degraded 写明
         // 原因，原始响应只留在错误信息里作诊断，不静默不编数。
         throw new ConnectionException(
-            $"MiMo 自定义用量端点无可用用量字段（计数/百分比形状均未命中，核对端点返回形状）：{Truncate(body.ReplaceLineEndings(" "))}",
+            string.Format(UiStrings.Get("conn.err.mimo.custom_no_usage_field"), Truncate(body.ReplaceLineEndings(" "))),
             ConnectionHealthState.Degraded);
     }
 
@@ -378,7 +378,7 @@ public sealed class MiMoUsageProvider : IWidgetProvider
         if (!response.IsSuccessStatusCode)
         {
             // 401/403=Key 无效（Degraded 配置可修）；5xx/其余=服务侧（Offline）
-            throw new ConnectionException($"MiMo API {(int)response.StatusCode}：{Truncate(body)}",
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.mimo.api_status"), (int)response.StatusCode, Truncate(body)),
                 response.StatusCode >= System.Net.HttpStatusCode.InternalServerError
                     ? ConnectionHealthState.Offline
                     : ConnectionHealthState.Degraded);
@@ -683,7 +683,7 @@ public sealed class MiMoUsageProvider : IWidgetProvider
         var root = document.RootElement;
         if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
         {
-            throw new ConnectionException("MiMo /v1/models 响应不含 data 数组（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.mimo.models_no_data"), ConnectionHealthState.Degraded);
         }
         var ids = new List<string>();
         foreach (var item in data.EnumerateArray())
@@ -704,7 +704,7 @@ public sealed class MiMoUsageProvider : IWidgetProvider
         var key = await context.Secrets.GetAsync(credentialRef).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ConnectionException("缺少 MiMo API Key：platform.xiaomimimo.com 创建后填连接 Token 框",
+            throw new ConnectionException(UiStrings.Get("conn.err.mimo.missing_api_key"),
                 ConnectionHealthState.Degraded);
         }
         return key.Trim();

@@ -94,7 +94,7 @@ public sealed class CopilotUsageProvider : IWidgetProvider
         {
             // 401/403=PAT 无效或缺 copilot scope（Degraded 配置可修）；404=端点变动/无 Copilot 权益（Degraded）；
             // 5xx/其余=服务侧（Offline）
-            throw new ConnectionException($"Copilot API {(int)response.StatusCode}：{Truncate(body)}",
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.copilot.api_status"), (int)response.StatusCode, Truncate(body)),
                 response.StatusCode >= System.Net.HttpStatusCode.InternalServerError
                     ? ConnectionHealthState.Offline
                     : ConnectionHealthState.Degraded);
@@ -112,7 +112,7 @@ public sealed class CopilotUsageProvider : IWidgetProvider
         var root = document.RootElement;
         if (!root.TryGetProperty("quota_snapshots", out var snapshots) || snapshots.ValueKind != JsonValueKind.Object)
         {
-            throw new ConnectionException("Copilot 响应不含 quota_snapshots（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.copilot.no_snapshots"), ConnectionHealthState.Degraded);
         }
 
         var planRaw = root.TryGetProperty("copilot_plan", out var planElement) && planElement.ValueKind == JsonValueKind.String
@@ -278,7 +278,7 @@ public sealed class CopilotUsageProvider : IWidgetProvider
         var token = await context.Secrets.GetAsync(credentialRef).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(token))
         {
-            throw new ConnectionException("缺少 GitHub PAT：github.com/settings/tokens 创建并勾选 copilot scope 后填连接 Token 框",
+            throw new ConnectionException(UiStrings.Get("conn.err.copilot.missing_pat"),
                 ConnectionHealthState.Degraded);
         }
         return token.Trim();

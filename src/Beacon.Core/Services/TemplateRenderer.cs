@@ -23,7 +23,7 @@ public static class TemplateRenderer
             });
         if (missing.Count > 0)
         {
-            throw new ArgumentException($"模板缺少变量：{string.Join(", ", missing.Distinct())}");
+            throw new ArgumentException(string.Format(UiStrings.Get("tmpl.err.missing_vars"), string.Join(", ", missing.Distinct())));
         }
         return rendered;
     }

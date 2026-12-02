@@ -1,4 +1,6 @@
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -7,8 +9,17 @@ namespace Beacon.Connections.Tests;
 /// show 解析（缺省 = 默认全选 / 大小写不敏感去重按规范序 / 未知键 fail-loud / 选空 fail-loud /
 /// ResolveOrAll 宽松退默认）。tile 宽度测试在 TileSizingTests（全类型同一路径）。
 /// </summary>
-public sealed class MachineShowOptionsTests
+[Collection("UiStrings")]
+public sealed class MachineShowOptionsTests : IDisposable
 {
+    public MachineShowOptionsTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private static WidgetConfig Widget(string type, params (string Key, string Value)[] config)
     {
         var widget = new WidgetConfig { Id = "w1", Type = type, ConnectionId = "machine-local" };
@@ -52,7 +63,7 @@ public sealed class MachineShowOptionsTests
         // ",,," 清掉空段后一项不剩——明确报错而不是静默全显
         var exception = Assert.Throws<ConnectionException>(() => MachineShowOptions.Resolve(
             MachineWidgetDescriptors.LocalType, Widget(MachineWidgetDescriptors.LocalType, ("show", ",,,"))));
-        Assert.Contains("至少要选一项", exception.Message);
+        Assert.Equal(UiStrings.Get("conn.err.machine.show_empty"), exception.Message);
     }
 
     [Fact]

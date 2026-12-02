@@ -372,7 +372,7 @@ public sealed class WidgetHost : IAsyncDisposable
                 WidgetType = widget.Type,
                 ConnectionId = connectionId,
                 Severity = Severity.Warning,
-                Summary = $"拉取失败：{reason}", // 首错直显（tile 值位/L2 摘要可查，替代原 "Unable to refresh" 零信息）
+                Summary = string.Format(UiStrings.Get("widget.fetch.failed"), reason), // 首错直显（tile 值位/L2 摘要可查，替代原 "Unable to refresh" 零信息）
                 FetchedAt = _clock.UtcNow,
                 IsStale = true,
                 ConnectionHealthy = false,

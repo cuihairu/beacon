@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -66,12 +67,12 @@ public sealed class MachineResourceSource : IMachineResourceSource
             }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
             {
-                throw new ConnectionException($"磁盘路径「{path}」不是盘符或根路径（如 C:\\ 或 /mnt/data）。", ConnectionHealthState.Degraded);
+                throw new ConnectionException(string.Format(UiStrings.Get("conn.err.machine.disk_bad_path"), path), ConnectionHealthState.Degraded);
             }
         }
         if (!drive.IsReady)
         {
-            throw new ConnectionException($"磁盘「{drive.Name}」不存在或未就绪。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.machine.drive_not_ready"), drive.Name), ConnectionHealthState.Degraded);
         }
         return drive;
     }
@@ -86,7 +87,7 @@ public sealed class MachineResourceSource : IMachineResourceSource
     {
         // 首行 "cpu  …" 即全核合计；文件恒在，缺行视为环境异常（fail-loud 不静默）
         var line = File.ReadLines("/proc/stat").FirstOrDefault(l => l.StartsWith("cpu ", StringComparison.Ordinal));
-        return line ?? throw new ConnectionException("/proc/stat 缺 cpu 合计行（环境异常）。", ConnectionHealthState.Degraded);
+        return line ?? throw new ConnectionException(UiStrings.Get("conn.err.machine.proc_stat_missing"), ConnectionHealthState.Degraded);
     }
 
     /// <summary>解析 /proc/stat 首行：`cpu  user nice system idle iowait irq softirq steal …`（jiffies）；idle = idle+iowait。</summary>
@@ -96,7 +97,7 @@ public sealed class MachineResourceSource : IMachineResourceSource
         // fields[0] = "cpu"；口径取前 8 段（user..steal），guest 已含在 user 里不重算
         if (fields.Length < 9 || fields[0] != "cpu")
         {
-            throw new ConnectionException("/proc/stat cpu 行格式不符（段数不足）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.machine.proc_stat_bad"), ConnectionHealthState.Degraded);
         }
         var ticks = fields[1..9].Select(field => ulong.Parse(field, CultureInfo.InvariantCulture)).ToArray();
         ulong total = 0;
@@ -130,7 +131,7 @@ public sealed class MachineResourceSource : IMachineResourceSource
         }
         if (total == 0)
         {
-            throw new ConnectionException("/proc/meminfo 缺 MemTotal（环境异常）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.machine.meminfo_missing"), ConnectionHealthState.Degraded);
         }
         return (total * 1024, (available > 0 ? available : free) * 1024);
     }
@@ -148,7 +149,7 @@ public sealed class MachineResourceSource : IMachineResourceSource
         // GetSystemTimes：kernel 段已含 idle，total = kernel + user
         if (!GetSystemTimes(out var idle, out var kernel, out var user))
         {
-            throw new ConnectionException("GetSystemTimes 采样失败。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.machine.get_system_times_failed"), ConnectionHealthState.Degraded);
         }
         return (idle, kernel + user);
     }
@@ -158,7 +159,7 @@ public sealed class MachineResourceSource : IMachineResourceSource
         var status = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
         if (!GlobalMemoryStatusEx(ref status))
         {
-            throw new ConnectionException("GlobalMemoryStatusEx 采样失败。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.machine.global_memory_failed"), ConnectionHealthState.Degraded);
         }
         return (status.ullTotalPhys, status.ullAvailPhys);
     }
@@ -219,11 +220,11 @@ public sealed class MachineLocalProvider : IWidgetProvider
 
         if (sample.MemoryTotalBytes == 0)
         {
-            throw new ConnectionException("内存总量采样为 0（源异常）。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.machine.mem_total_zero"), ConnectionHealthState.Degraded);
         }
         if (string.IsNullOrEmpty(sample.DiskName) || sample.DiskTotalBytes <= 0)
         {
-            throw new ConnectionException("磁盘不可用或容量为 0。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.machine.disk_unavailable"), ConnectionHealthState.Degraded);
         }
 
         double? cpuPercent = null;
@@ -317,7 +318,7 @@ public sealed class MachineLocalProvider : IWidgetProvider
         }
         if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || value is < 1 or > 100)
         {
-            throw new ConnectionException($"{key} 阈值只认 1-100 的数字，填了「{raw}」。", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.machine.bad_threshold"), key, raw), ConnectionHealthState.Degraded);
         }
         return value;
     }

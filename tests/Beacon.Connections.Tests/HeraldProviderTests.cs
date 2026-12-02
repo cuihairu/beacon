@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -11,8 +13,17 @@ namespace Beacon.Connections.Tests;
 /// 未读基线（首刷只记基线，新增才计未读）、feed 类目 slug 校验、私密 token 从 SecretStore 取且不落 payload、
 /// 连接测试（status 端点 2xx+JSON 才算通、反代 HTML 壳不冒充、401 给 API Key 指引）。
 /// </summary>
-public sealed class HeraldProviderTests
+[Collection("UiStrings")]
+public sealed class HeraldProviderTests : IDisposable
 {
+    public HeraldProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private const string IncidentsBody = """
         {"code":0,"message":"ok","data":{"incidents":[
           {"id":"inc-1","rule_id":"r1","alert_id":"a1","title":"磁盘不足","level":"critical","opened_at":"2026-10-11T07:25:02Z","channels":["feishu"]},
@@ -318,7 +329,7 @@ public sealed class HeraldProviderTests
         var exception = await Assert.ThrowsAsync<ConnectionException>(() =>
             new HeraldFeedProvider(slugHttp).GetStateAsync(
                 FeedWidget(tokenRef: "herald:feed"), Connection(), Ctx(feedToken: "not a slug!"), CancellationToken.None));
-        Assert.Contains("令牌", exception.Message);
+        Assert.Equal(UiStrings.Get("conn.err.herald.bad_feed_token"), exception.Message);
     }
 
     // —— 投递失败卡（批3-补35 暂缓项，2026-10-11 续批落地） ——

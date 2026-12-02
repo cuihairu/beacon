@@ -92,7 +92,7 @@ public sealed class HttpStatusProvider : IWidgetProvider
         }
         catch (JsonException exception)
         {
-            throw new ConnectionException($"HTTP 响应不是合法 JSON：{exception.Message}", ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.http.status_bad_json"), exception.Message), ConnectionHealthState.Degraded, exception);
         }
 
         var (lifecycle, severity) = MapStatus(status, SuccessValues(widget, connection), WarningValues(widget, connection), ErrorValues(widget, connection));

@@ -8510,10 +8510,10 @@ try
     $chipAuth = Find-UiaById $settings "conn-state-authprobe" 8
     $chipAuthText = ""
     try { $chipAuthText = $chipAuth.Current.Name } catch { }
-    if ($chipAuthText -notlike "*认证失败*") { Save-FullScreenshot "SH-FAIL-chip-not-auth.png"; throw "断言失败（场景 SH）：缺凭据探针 chip=「$chipAuthText」（期望含「认证失败」）——401 映射链回归" }
+    if (($chipAuthText -notlike "*认证失败*") -and ($chipAuthText -notlike "*authentication failed*")) { Save-FullScreenshot "SH-FAIL-chip-not-auth.png"; throw "断言失败（场景 SH）：缺凭据探针 chip=「$chipAuthText」（期望含「认证失败」/「authentication failed」，语言随设置走）——401 映射链回归" }
     Save-FullScreenshot "SH-chip-authfail.png"
     if (Find-UiaById $settings "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-add-after-auth.png"; throw "断言失败（场景 SH）：缺凭据失败后快速添加按钮已出——失败态解锁面回归" }
-    Write-Host "场景 SH 缺凭据档通过：authprobe 无凭据 401 →「认证失败」可见 + 不解锁"
+    Write-Host "场景 SH 缺凭据档通过：authprobe 无凭据 401 → 认证失败文案可见（zh/en 双语任一） + 不解锁"
     # 失败档（SET-UX-09 补 CI 门，2026-11-26）：mock 注入 500 → chip「✗ 测试失败」+ 失败不解锁快速添加
     Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10) # 缺凭据档切走了页面，先回智谱页再驱 zhipu
     Start-Sleep -Seconds 2

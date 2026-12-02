@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -109,7 +110,7 @@ public sealed class GitHubWorkflowRerunExecutor : GitHubWorkflowExecutorBase
         CancellationToken cancellationToken)
     {
         var runId = GitHubWorkflowArgs.Resolve(action, context, "runId", "run_id")
-            ?? throw new ConnectionException("缺少 runId（可由 Widget 状态携带）。", ConnectionHealthState.Degraded);
+            ?? throw new ConnectionException(UiStrings.Get("conn.err.github.workflow.missing_run_id"), ConnectionHealthState.Degraded);
         var ok = await client
             .PostAsync($"/repos/{repo}/actions/runs/{Uri.EscapeDataString(runId)}/rerun-failed-jobs", cancellationToken: cancellationToken)
             .ConfigureAwait(false);
@@ -133,7 +134,7 @@ public sealed class GitHubWorkflowCancelExecutor : GitHubWorkflowExecutorBase
         CancellationToken cancellationToken)
     {
         var runId = GitHubWorkflowArgs.Resolve(action, context, "runId", "run_id")
-            ?? throw new ConnectionException("缺少 runId（可由 Widget 状态携带）。", ConnectionHealthState.Degraded);
+            ?? throw new ConnectionException(UiStrings.Get("conn.err.github.workflow.missing_run_id"), ConnectionHealthState.Degraded);
         var ok = await client
             .PostAsync($"/repos/{repo}/actions/runs/{Uri.EscapeDataString(runId)}/cancel", cancellationToken: cancellationToken)
             .ConfigureAwait(false);

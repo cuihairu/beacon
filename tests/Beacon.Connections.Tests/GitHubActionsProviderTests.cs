@@ -1,12 +1,23 @@
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
 /// <summary>B-303 验收：状态映射表驱动单测 + 夹具端到端。</summary>
-public sealed class GitHubActionsProviderTests
+[Collection("UiStrings")]
+public sealed class GitHubActionsProviderTests : IDisposable
 {
+    public GitHubActionsProviderTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     public static TheoryData<string, string?, TimeSpan?, LifecycleState, Severity> RunMappingCases => new()
     {
         // (status, conclusion, elapsed) → (lifecycle, severity)
@@ -163,7 +174,7 @@ public sealed class GitHubActionsProviderTests
         var exception = await Assert.ThrowsAsync<ConnectionException>(() => GetStateAsync(handler));
 
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("Actions 响应解析失败", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.github.actions.parse_failed").Split('{')[0], exception.Message);
     }
 
     /// <summary>以 JSON 序列化构造 runs 响应体（时间戳 ISO 8601，TryGetTime 可解析）。</summary>

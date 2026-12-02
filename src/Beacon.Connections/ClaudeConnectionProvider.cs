@@ -1,5 +1,6 @@
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -11,5 +12,5 @@ public sealed class ClaudeConnectionProvider : IConnectionProvider
     public Task<ConnectionTestResult> TestAsync(ConnectionConfig connection, ConnectionContext context, CancellationToken cancellationToken)
         => Task.FromResult(Directory.Exists(ClaudeUsageProvider.ResolveDir(connection))
             ? ConnectionTestResult.Ok()
-            : new ConnectionTestResult(ConnectionHealthState.Degraded, "未找到 Claude 会话目录（Claude Code 未安装或未登录）"));
+            : new ConnectionTestResult(ConnectionHealthState.Degraded, UiStrings.Get("conn.err.claude.test_no_session_dir")));
 }

@@ -1,6 +1,7 @@
 using System.Net.Http;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -37,7 +38,7 @@ internal static class HttpEndpoint
         }
         if (string.IsNullOrEmpty(endpoint))
         {
-            throw new ConnectionException("HTTP 连接缺少 Endpoint", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.http.missing_endpoint"), ConnectionHealthState.Degraded);
         }
 
         using var request = new HttpRequestMessage(
@@ -73,11 +74,11 @@ internal static class HttpEndpoint
         }
         catch (HttpRequestException exception)
         {
-            throw new ConnectionException($"HTTP 接口不可达：{exception.Message}", ConnectionHealthState.Offline, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.http.unreachable"), exception.Message), ConnectionHealthState.Offline, exception);
         }
         catch (System.Threading.Tasks.TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new ConnectionException("HTTP 请求超时（15s）。", ConnectionHealthState.Offline, exception);
+            throw new ConnectionException(UiStrings.Get("conn.err.http.timeout"), ConnectionHealthState.Offline, exception);
         }
 
         using (response)
@@ -87,9 +88,9 @@ internal static class HttpEndpoint
                 var status = (int)response.StatusCode;
                 throw status switch
                 {
-                    401 or 403 => new ConnectionException($"HTTP 认证失败 ({status})：检查 API Key 与认证头配置。", ConnectionHealthState.Unauthorized),
-                    404 => new ConnectionException("HTTP 接口不存在 (404)：检查 Endpoint。", ConnectionHealthState.Offline),
-                    _ => new ConnectionException($"HTTP 接口异常 ({status})。", ConnectionHealthState.Offline),
+                    401 or 403 => new ConnectionException(string.Format(UiStrings.Get("conn.err.http.auth_failed"), status), ConnectionHealthState.Unauthorized),
+                    404 => new ConnectionException(UiStrings.Get("conn.err.http.not_found404"), ConnectionHealthState.Offline),
+                    _ => new ConnectionException(string.Format(UiStrings.Get("conn.err.http.api_error"), status), ConnectionHealthState.Offline),
                 };
             }
             return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

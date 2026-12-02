@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections;
 
@@ -146,7 +147,7 @@ public sealed class GitHubPullRequestsProvider : IWidgetProvider
     internal static string RequireConfig(WidgetConfig widget, string key)
         => widget.Config.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
             ? value.Trim()
-            : throw new ConnectionException($"Widget {widget.Id} 缺少配置项 {key}。", ConnectionHealthState.Degraded);
+            : throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.pr.missing_config"), widget.Id, key), ConnectionHealthState.Degraded);
 
     private static WidgetState BuildState(
         WidgetConfig widget,
@@ -215,7 +216,7 @@ public sealed class GitHubPullRequestsProvider : IWidgetProvider
         catch (JsonException exception)
         {
             throw new ConnectionException(
-                $"GitHub combined status 解析失败：{exception.Message}", ConnectionHealthState.Degraded, exception);
+                string.Format(UiStrings.Get("conn.err.github.pr.status_parse_failed"), exception.Message), ConnectionHealthState.Degraded, exception);
         }
     }
 
@@ -236,7 +237,7 @@ public sealed class GitHubPullRequestsProvider : IWidgetProvider
         }
         catch (JsonException exception)
         {
-            throw new ConnectionException($"GitHub PR 响应解析失败：{exception.Message}", ConnectionHealthState.Degraded, exception);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.github.pr.parse_failed"), exception.Message), ConnectionHealthState.Degraded, exception);
         }
     }
 

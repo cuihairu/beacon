@@ -115,7 +115,7 @@ public sealed class ArkUsageProvider : IWidgetProvider
             // 未订阅/凭证无效都在这里显式失败（不静默吞）——连接健康交给异常携带。
             // 4xx（含 400 InvalidAuthorization：凭证/签名问题，火山鉴权失败用 400 回，2026-10-08 实测）
             // 归 Degraded（配置可修），5xx/网络类才 Offline
-            throw new ConnectionException($"方舟 API {(int)response.StatusCode}：{Truncate(body)}",
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.ark.api_status"), (int)response.StatusCode, Truncate(body)),
                 response.StatusCode >= System.Net.HttpStatusCode.InternalServerError
                     ? ConnectionHealthState.Offline
                     : ConnectionHealthState.Degraded);
@@ -124,7 +124,7 @@ public sealed class ArkUsageProvider : IWidgetProvider
         var usage = ParseUsage(body);
         if (usage is null)
         {
-            throw new ConnectionException("方舟响应不含 QuotaUsage 数据（接口结构可能变化）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.ark.no_quota_data"), ConnectionHealthState.Degraded);
         }
         return usage;
     }
@@ -278,13 +278,13 @@ public sealed class ArkUsageProvider : IWidgetProvider
         var secret = await context.Secrets.GetAsync(credentialRef).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(secret))
         {
-            throw new ConnectionException("缺少火山 AK/SK：连接 Token 框填 AccessKey:SecretKey（控制台「API 访问密钥」创建）",
+            throw new ConnectionException(UiStrings.Get("conn.err.ark.missing_aksk"),
                 ConnectionHealthState.Degraded);
         }
         var separator = secret.IndexOf(':');
         if (separator <= 0 || separator == secret.Length - 1)
         {
-            throw new ConnectionException("AK/SK 格式应为 AccessKey:SecretKey（冒号分隔）", ConnectionHealthState.Degraded);
+            throw new ConnectionException(UiStrings.Get("conn.err.ark.bad_aksk_format"), ConnectionHealthState.Degraded);
         }
         return (secret[..separator], secret[(separator + 1)..]);
     }

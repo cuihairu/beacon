@@ -1,6 +1,8 @@
 using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
+using Beacon.Core.Services;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -10,8 +12,17 @@ namespace Beacon.Connections.Tests;
 /// ToActionConfig 进既有执行器链路、LoadFile mtime+size 缓存与缺文件 Degraded、
 /// MappingValue 声明层取值次序（widget.Config 实例值优先，dsl_path 未配返回 null = 默认路径零变化）。
 /// </summary>
-public sealed class ProviderDslTests
+[Collection("UiStrings")]
+public sealed class ProviderDslTests : IDisposable
 {
+    public ProviderDslTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private const string FullDoc = """
         provider: my-service
         mapping:
@@ -215,7 +226,7 @@ public sealed class ProviderDslTests
     {
         var exception = Assert.Throws<ConnectionException>(
             () => ProviderDsl.LoadFile("/nonexistent/beacon-dsl.yaml"));
-        Assert.Contains("DSL 文件不存在", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.dsl.file_missing").Split('{')[0], exception.Message);
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
     }
 
@@ -257,7 +268,7 @@ public sealed class ProviderDslTests
         {
             File.WriteAllText(path, "provider: x\n\ttab: 1");
             var exception = Assert.Throws<ConnectionException>(() => ProviderDsl.LoadFile(path));
-            Assert.Contains("DSL 文件解析失败", exception.Message);
+            Assert.Contains("DSL file parse failed", exception.Message);
             Assert.Contains("Tab", exception.Message);
             Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
         }
@@ -434,7 +445,7 @@ public sealed class ProviderDslTests
         var exception = await Assert.ThrowsAsync<ConnectionException>(
             () => provider.GetStateAsync(widget, connection, Ctx(), CancellationToken.None));
         Assert.Equal(ConnectionHealthState.Degraded, exception.Health);
-        Assert.Contains("DSL 文件不存在", exception.Message);
+        Assert.Contains(UiStrings.Get("conn.err.dsl.file_missing").Split('{')[0], exception.Message);
     }
 
     [Fact]

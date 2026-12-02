@@ -6,8 +6,17 @@ namespace Beacon.Core.Tests;
 /// SVG path 读取器命令面收口（Batch 5）：T/t 反射二次贝塞尔（有/无前驱）、非法命令字母、
 /// 弧标志缺失、科学计数法、非法数字、同命令隐式重复参数组。均走 public Parse 纯函数。
 /// </summary>
-public sealed class SvgPathReaderEdgeTests
+[Collection("UiStrings")]
+public sealed class SvgPathReaderEdgeTests : IDisposable
 {
+    public SvgPathReaderEdgeTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private static SvgPoint P(double x, double y) => new(x, y);
 
     [Fact]
@@ -44,7 +53,7 @@ public sealed class SvgPathReaderEdgeTests
     {
         // 首位即数字：非命令字母处解析器报语法残缺（M 的隐式重复参数组是合法后续，故不在此类）
         var ex = Assert.Throws<FormatException>(() => SvgPathParser.Parse("5 5"));
-        Assert.Contains("命令字母", ex.Message);
+        Assert.Contains("command letter", ex.Message);
     }
 
     [Fact]
@@ -78,7 +87,7 @@ public sealed class SvgPathReaderEdgeTests
     public void Parse_InvalidNumber_Throws()
     {
         var ex = Assert.Throws<FormatException>(() => SvgPathParser.Parse("Mx0 0"));
-        Assert.Contains("数字", ex.Message); // 数字缺失（非数字非法——后者只在 TryParse 失败时）
+        Assert.Contains("number missing", ex.Message); // 数字缺失位（非数字非法——后者只在 TryParse 失败时）
     }
 
     [Fact]

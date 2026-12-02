@@ -167,7 +167,7 @@ public static class SvgPathParser
                             closed = true;
                             break;
                         default:
-                            throw new FormatException($"SVG path 命令不支持：{command}（位置 {reader.Position}）");
+                            throw new FormatException(string.Format(UiStrings.Get("svg.err.unsupported_command"), command, reader.Position));
                     }
                 }
                 implicitLine = true;
@@ -202,7 +202,7 @@ public static class SvgPathParser
             var c = text[_position];
             if (!char.IsAsciiLetter(c))
             {
-                throw new FormatException($"SVG path 语法残缺：期望命令字母，实际 '{c}'（位置 {_position}）");
+                throw new FormatException(string.Format(UiStrings.Get("svg.err.expected_command"), c, _position));
             }
             _position++;
             return c;
@@ -231,7 +231,7 @@ public static class SvgPathParser
             SkipSeparators();
             if (End || text[_position] is not ('0' or '1'))
             {
-                throw new FormatException($"SVG path 弧标志缺失/非法（位置 {_position}）");
+                throw new FormatException(string.Format(UiStrings.Get("svg.err.arc_flags"), _position));
             }
             var flag = text[_position] == '1';
             _position++;
@@ -263,7 +263,7 @@ public static class SvgPathParser
             }
             if (mantissaDigits == 0)
             {
-                throw new FormatException($"SVG path 数字缺失（位置 {start}）");
+                throw new FormatException(string.Format(UiStrings.Get("svg.err.number_missing"), start));
             }
             if (!End && text[_position] is 'e' or 'E')
             {
@@ -286,7 +286,7 @@ public static class SvgPathParser
             var slice = text[start.._position];
             if (!double.TryParse(slice, System.Globalization.CultureInfo.InvariantCulture, out var value))
             {
-                throw new FormatException($"SVG path 数字非法：{slice}（位置 {start}）");
+                throw new FormatException(string.Format(UiStrings.Get("svg.err.number_invalid"), slice, start));
             }
             return value;
         }

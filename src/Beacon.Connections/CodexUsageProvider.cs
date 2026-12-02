@@ -55,7 +55,7 @@ public sealed class CodexUsageProvider : IWidgetProvider
         var dir = ResolveDir(connection);
         if (!Directory.Exists(dir))
         {
-            throw new ConnectionException($"Codex 会话目录不存在：{dir}", ConnectionHealthState.Degraded);
+            throw new ConnectionException(string.Format(UiStrings.Get("conn.err.codex.no_session_dir"), dir), ConnectionHealthState.Degraded);
         }
 
         var days = widget.Config.TryGetValue("days", out var daysRaw) && int.TryParse(daysRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) && d > 0 ? d : 7;
@@ -204,5 +204,5 @@ public sealed class CodexConnectionProvider : IConnectionProvider
     public Task<ConnectionTestResult> TestAsync(ConnectionConfig connection, ConnectionContext context, CancellationToken cancellationToken)
         => Task.FromResult(Directory.Exists(CodexUsageProvider.ResolveDir(connection))
             ? ConnectionTestResult.Ok()
-            : new ConnectionTestResult(ConnectionHealthState.Degraded, "未找到 Codex 会话目录（Codex 未安装或未登录）"));
+            : new ConnectionTestResult(ConnectionHealthState.Degraded, UiStrings.Get("conn.err.codex.test_no_session_dir")));
 }

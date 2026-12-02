@@ -6,8 +6,17 @@ using Beacon.Core.Services;
 namespace Beacon.Core.Tests;
 
 /// <summary>B-207 验收：失败→受影响 Widget 转陈旧态（灰灯+Last update），恢复自动复位，任何错误不产生未捕获异常。</summary>
-public sealed class WidgetHostTests
+[Collection("UiStrings")]
+public sealed class WidgetHostTests : IDisposable
 {
+    public WidgetHostTests()
+    {
+        UiStrings.SetLanguage("en"); // 批 2b-1：异常文案按语言解析，钉 en 断言（双语覆盖由门测试承担）
+    }
+
+    public void Dispose() => UiStrings.SetLanguage("en"); // 收尾归位（语言是静态全局量）
+
+
     private sealed class HostFixture
     {
         public EventBus Bus { get; } = new();
@@ -246,7 +255,7 @@ public sealed class WidgetHostTests
 
         var state = Assert.Single(fixture.States).State;
         Assert.Equal(Severity.Warning, state.Severity);
-        Assert.Equal("拉取失败：down", state.Summary); // 首错直显（原 "Unable to refresh" 零信息）
+        Assert.Equal(string.Format(UiStrings.Get("widget.fetch.failed"), "down"), state.Summary); // 首错直显（原 "Unable to refresh" 零信息）
         Assert.True(state.IsStale);
     }
 
