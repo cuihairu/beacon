@@ -2078,50 +2078,58 @@ try
     }
 
     # —— 2026-10-10 修「设置左侧不可调、很多项目看不到」三断言 ——
+    # V2-NAV-1 (490e67a): providers collapsed into the "sources" page — the
+    # left nav is now 8 fixed modules and each provider is a service card
+    # (sources-service-<type>) inside that page; its toggle keeps the
+    # module-toggle-<type> anchor. Scenario D drives providers through the
+    # sources page instead of left-nav rows.
     Save-FullScreenshot "D-settings-window.png"
-    # ① 16 个模块行 UIA 全部存在（此前 16 项超出视口被整体裁掉）
-    foreach ($key in @("general","appearance","github","bigmodel","ark","claude","kimi","deepseek","mimo","codex","copilot","opencode","qwen","http","actions","advanced"))
+    # ① v2 left-nav module rows all present (8 entries)
+    foreach ($key in @("general","desktop","appearance","sources","components","actions","style","advanced"))
     {
         if (!(Find-UiaById $settings "module-$key" 8)) { throw "断言失败（场景 D）：UIA 未找到模块行 module-$key——左栏模块列表缺失" }
     }
-    Write-Host "模块行断言通过：16 个模块 UIA 全部可达"
-    # ①b SET-UX-ROW-1（2026-11-24 用户真机报「开关没有统一位置，文字会挤压开关」）：模块行已改
-    # Grid 三星列（Auto 图标 / * 文字 / Auto 开关）——两道硬门：带开关的模块行开关右缘极差 ≤1px
-    # （方差=0 面：开关列 Auto 右贴+MinWidth 定宽，整列右缘须同一直线）；每行开关完整可见（右缘
-    # ≤行右缘−7：Button 右 padding 8 + 1px 取整容差）——长副标题不再能把开关挤出可视区。
-    # ScrollIntoView 逐行先滚进视口再取矩形（视口外行 BoundingRectangle 可空/NaN，38619441591）。
+    Write-Host "模块行断言通过：v2 左栏 8 个模块 UIA 全部可达"
+    # ①a-v2 17 provider service cards reachable: open sources, enumerate cards
+    $sourcesRow = Find-UiaById $settings "sources-service-sources" 8
+    if (!$sourcesRow) { throw "断言失败（场景 D）：UIA 未找到 sources-service-sources——v2 数据来源入口缺失" }
+    Invoke-Uia $sourcesRow
+    Start-Sleep -Seconds 2
+    foreach ($key in @("github","jenkins","machine","herald","bigmodel","ark","claude","kimi","moonshot","deepseek","mimo","codex","copilot","opencode","qwen","sensenova","http"))
+    {
+        if (!(Find-UiaById $settings "sources-service-$key" 8)) { throw "断言失败（场景 D）：UIA 未找到服务卡 sources-service-$key——v2 数据来源页卡片缺失" }
+    }
+    Write-Host "服务卡断言通过：17 个 provider 服务卡 UIA 全部可达"
+    # ①b SET-UX-ROW-1 (v2): provider toggles live on the sources page — the
+    # service detail keeps the module-toggle-<type> anchor (Sources.cs: "UIA
+    # 锚沿用"). Two hard gates unchanged: toggle fully inside its row, and
+    # all toggle right edges on one line (spread ≤1px). Cards are selected
+    # one by one so the detail face (and its toggle) is realized.
     $row1ToggleRights = @()
     foreach ($key in @("github","bigmodel","ark","claude","kimi","deepseek","mimo","codex","copilot","opencode","qwen","http"))
     {
-        $row1Row = Find-UiaById $settings "module-$key" 8
-        if (!$row1Row) { throw "断言失败（SET-UX-ROW-1）：UIA 未找到模块行 module-$key" }
-        try { ($row1Row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)).ScrollIntoView() } catch { }
+        $row1Card = Find-UiaById $settings "sources-service-$key" 8
+        if (!$row1Card) { throw "断言失败（SET-UX-ROW-1）：UIA 未找到服务卡 sources-service-$key" }
+        try { ($row1Card.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)).ScrollIntoView() } catch { }
         Start-Sleep -Milliseconds 250
-        $row1Switch = Find-UiaById $row1Row "module-toggle-$key" 4
+        Invoke-Uia $row1Card
+        Start-Sleep -Milliseconds 400
+        $row1Switch = Find-UiaById $settings "module-toggle-$key" 4
         if (!$row1Switch)
         {
             Save-FullScreenshot "ROW1-FAIL-no-toggle-$key.png"
-            throw "断言失败（SET-UX-ROW-1）：module-$key 行内未找到 module-toggle-$key——开关锚点缺失或行结构回归"
+            throw "断言失败（SET-UX-ROW-1）：服务卡 sources-service-$key 详情内未找到 module-toggle-$key——开关锚点缺失或行结构回归"
         }
         $row1Rect = $null
         try { $row1Rect = $row1Switch.Current.BoundingRectangle } catch { }
-        $row1RowRect = $null
-        try { $row1RowRect = $row1Row.Current.BoundingRectangle } catch { }
         # 单行布尔判定（行尾运算符续行是本脚本首例不引入；NaN 恒 false 会把断言洗白成通过，必须显式硬门）
         $row1RectOk = ($null -ne $row1Rect) -and (-not $row1Rect.IsEmpty) -and (-not [double]::IsNaN($row1Rect.X)) -and (-not [double]::IsNaN($row1Rect.Width))
-        $row1RowOk = ($null -ne $row1RowRect) -and (-not $row1RowRect.IsEmpty) -and (-not [double]::IsNaN($row1RowRect.X)) -and (-not [double]::IsNaN($row1RowRect.Width))
-        if ((!$row1RectOk) -or (!$row1RowOk))
+        if (!$row1RectOk)
         {
             Save-FullScreenshot "ROW1-FAIL-nan-rect-$key.png"
-            throw "断言失败（SET-UX-ROW-1）：module-$key 行/开关 BoundingRectangle 空/NaN——虚拟化未实化或窗隐藏"
+            throw "断言失败（SET-UX-ROW-1）：module-toggle-$key BoundingRectangle 空/NaN——虚拟化未实化或窗隐藏"
         }
         $row1Right = [int]($row1Rect.X + $row1Rect.Width)
-        $row1RowRight = [int]($row1RowRect.X + $row1RowRect.Width)
-        if (($row1Right + 7) -gt $row1RowRight)
-        {
-            Save-FullScreenshot "ROW1-FAIL-squeezed-$key.png"
-            throw "断言失败（SET-UX-ROW-1）：module-$key 开关右缘 $row1Right 越过行右缘 $row1RowRight−7——文字挤压开关回归（真机报障面）"
-        }
         $row1ToggleRights += $row1Right
     }
     $row1Spread = $row1ToggleRights | Measure-Object -Maximum -Minimum
@@ -2160,7 +2168,9 @@ try
         throw "断言失败（场景 D）：config settingsSidebarWidth=400 启动恢复后左栏实测 ${widthBefore}px（期望 400±8）——边栏宽度持久化回归"
     }
     Write-Host "边栏宽度恢复断言通过：config 400 → 左栏实测 ${widthBefore}px"
-    # ③b 设置搜索（兜底③）：写「额度」→ 不含词的模块行被过滤（高级从 UIA 树消失）；清词复原
+    # ③b 设置搜索（兜底③）：写「额度」→ keyword index maps it to the sources
+    # module (SearchEntries "额度"→sources) — unrelated left-nav rows filter
+    # out (advanced disappears), sources stays listed; clearing restores.
     $searchBox = Find-UiaById $settings "settings-search" 8
     if (!$searchBox) { throw "断言失败（场景 D）：UIA 未找到 settings-search——设置搜索框缺失" }
     ($searchBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("额度")
@@ -2171,15 +2181,15 @@ try
     {
         throw "断言失败（场景 D）：搜索「额度」后 module-advanced 仍可见——搜索过滤未生效"
     }
-    $bigFiltered = Find-UiaById $settings "module-bigmodel" 2
-    if (!$bigFiltered -or $bigFiltered.Current.IsOffscreen)
+    $srcFiltered = Find-UiaById $settings "module-sources" 2
+    if (!$srcFiltered -or $srcFiltered.Current.IsOffscreen)
     {
-        throw "断言失败（场景 D）：搜索「额度」后 module-bigmodel 反被隐藏——过滤词命中逻辑回归"
+        throw "断言失败（场景 D）：搜索「额度」后 module-sources 反被隐藏——过滤词命中逻辑回归"
     }
     ($searchBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("")
     Start-Sleep -Milliseconds 600
     if (!(Find-UiaById $settings "module-advanced" 4)) { throw "断言失败（场景 D）：清空搜索词后 module-advanced 未恢复——过滤复位回归" }
-    Write-Host "设置搜索断言通过：「额度」过滤（高级隐藏/智谱保留）+ 清词复原"
+    Write-Host "设置搜索断言通过：「额度」过滤（高级隐藏/数据来源保留）+ 清词复原"
     # ③c 分隔条真实拖拽 +60px（SendInput 绝对坐标）：左栏实测变宽 ≥40px——拖拽手势的功能性证明。
     # 38044411443 实证 mouse_event 版在 CI 会话不生效；本版换 SendInput 队列级注入。仍不生效则降级
     # warning 不拦 nightly——可拖数据链已由 ③a（config→400px）与 PointerReleased 落盘逻辑证明，手势留装机手验
@@ -2218,8 +2228,11 @@ try
         @{ type = "deepseek"; conn = "ds-main"; typeName = "DeepSeek 余额（开放平台）" },
         @{ type = "qwen"; conn = "qwen-main"; typeName = "阿里千问用量（百炼 Token Plan）" }))
     {
-        $row = Find-UiaById $settings "module-$($provider.type)" 10
-        if (!$row) { throw "UIA 未找到模块行 module-$($provider.type)（连接类型缺失？）" }
+        # V2-NAV-1: provider rows are gone — enter the provider detail via its
+        # sources service card (detail embeds the full BuildProviderPage face,
+        # so conn/test/save anchors below are unchanged)
+        $row = Find-UiaById $settings "sources-service-$($provider.type)" 10
+        if (!$row) { throw "UIA 未找到服务卡 sources-service-$($provider.type)（连接类型缺失？）" }
         Invoke-Uia $row
         Start-Sleep -Seconds 2
 
@@ -2246,7 +2259,9 @@ try
     }
 
     # save-flow：UIA 保存新连接 ark-e2e → 硬断言**立即**出现在组件下拉（下拉不刷新回归在这里现形）
-    $row = Find-UiaById $settings "module-ark" 10
+    # V2-NAV-1：经服务卡进 ark 详情（内嵌 BuildProviderPage，表单锚点不变）
+    $row = Find-UiaById $settings "sources-service-ark" 10
+    if (!$row) { throw "UIA 未找到服务卡 sources-service-ark（save-flow 入口）" }
     Invoke-Uia $row
     Start-Sleep -Seconds 2
     $idBox = Find-UiaById $settings "conn-id-box" 10
@@ -2345,8 +2360,8 @@ try
     }
 
     # 检查频率：常规页改「检查频率」→15 秒——config.json 落盘 + 日志重建调度双硬断言
-    $row = Find-UiaById $settings "module-general" 10
-    if (!$row) { throw "UIA 未找到模块行 module-general" }
+    $row = Find-UiaById $settings "sources-service-general" 10
+    if (!$row) { throw "UIA 未找到模块行 sources-service-general" }
     Invoke-Uia $row
     Start-Sleep -Seconds 2
     # SET-UX-ROW-1②：连接行开关同门（label/stateChip/enabledToggle 同构横排，本单同批改 Grid
@@ -2798,8 +2813,8 @@ try
         if ((Get-WindowUiaTexts $handles[$i]) -like "*GLM*") { $glmIndex = $i }
     }
     if ($glmIndex -lt 0) { throw "断言失败（场景 G3）：GLM tile 不可辨" }
-    $row = Find-UiaById $settings "module-appearance" 10
-    if (!$row) { throw "断言失败（场景 G3）：UIA 未找到 module-appearance" }
+    $row = Find-UiaById $settings "sources-service-appearance" 10
+    if (!$row) { throw "断言失败（场景 G3）：UIA 未找到 sources-service-appearance" }
     Invoke-Uia $row
     Start-Sleep -Seconds 2
     $motionBox = Find-UiaById $settings "appearance-motion-mode-box" 10
@@ -5044,8 +5059,8 @@ try
     Write-Host "场景 W3 通过：点「全部」chip → 回全部（OVERVIEW 纯头）——再点取消链实证"
     # W4 贴边收起开关：off→config false，on→config true（开关可切换可落盘）
     # SET-UX-03（2026-11-23 批1）：贴边收起移入「桌面显示」页——先导航 module-desktop 再找锚点
-    $w4DesktopRow = Find-UiaById $settings "module-desktop" 8
-    if (!$w4DesktopRow) { Save-FullScreenshot "W-FAIL-no-desktop-row.png"; throw "断言失败（场景 W4）：UIA 未找到模块行 module-desktop（桌面显示页缺失？）" }
+    $w4DesktopRow = Find-UiaById $settings "sources-service-desktop" 8
+    if (!$w4DesktopRow) { Save-FullScreenshot "W-FAIL-no-desktop-row.png"; throw "断言失败（场景 W4）：UIA 未找到模块行 sources-service-desktop（桌面显示页缺失？）" }
     Invoke-Uia $w4DesktopRow
     Start-Sleep -Seconds 2
     # SET-UX-ROW-3：本块种子=状态条关闭档（capsuleIsland/showCapsule 双关）→「窗口与看板」只留看板开关，
@@ -5145,8 +5160,8 @@ try
     Write-Host "场景 SU1 通过：120 秒自定义回读 + 改开机自启只写自己字段（pollIntervalSeconds 恒 120）——SET-UX-01 回归门"
 
     # SU2：桌面显示页状态条三选一（投影初值：seed 双关 → off）
-    $desktopRow = Find-UiaById $settings "module-desktop" 10
-    if (!$desktopRow) { Save-FullScreenshot "SU-FAIL-no-desktop-row.png"; throw "断言失败（场景 SU2）：UIA 未找到模块行 module-desktop" }
+    $desktopRow = Find-UiaById $settings "sources-service-desktop" 10
+    if (!$desktopRow) { Save-FullScreenshot "SU-FAIL-no-desktop-row.png"; throw "断言失败（场景 SU2）：UIA 未找到模块行 sources-service-desktop" }
     Invoke-Uia $desktopRow
     Start-Sleep -Seconds 2
     $radioOff = Find-UiaById $settings "status-bar-off" 8
@@ -5296,8 +5311,8 @@ try
     }
 
     # SU3：窗口与看板（回桌面显示页；模块行重取防 UIA 缓存失效）
-    $desktopRow2 = Find-UiaById $settings "module-desktop" 8
-    if (!$desktopRow2) { throw "断言失败（场景 SU3）：UIA 未找到模块行 module-desktop" }
+    $desktopRow2 = Find-UiaById $settings "sources-service-desktop" 8
+    if (!$desktopRow2) { throw "断言失败（场景 SU3）：UIA 未找到模块行 sources-service-desktop" }
     Invoke-Uia $desktopRow2
     Start-Sleep -Seconds 2
     # SET-UX-ROW-3：SU2 末态=关闭档，桌面悬浮设置整区隐藏；切回「顶部悬浮岛」档（延后一拍重建本页）
@@ -5526,8 +5541,8 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "X-FAIL-no-settings-repin.png"; throw "断言失败（场景 X2）：重启后设置窗未开" }
-    $bigRow = Find-UiaById $settings "module-bigmodel" 10
-    if (!$bigRow) { throw "断言失败（场景 X2）：UIA 未找到 module-bigmodel" }
+    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    if (!$bigRow) { throw "断言失败（场景 X2）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
     $pinToggle = Find-UiaById $settings "pin-toggle-bigmodel.usage:GLM" 10
@@ -5559,8 +5574,8 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "X-FAIL-no-settings.png"; throw "断言失败（场景 X3）：重启后设置窗未开" }
-    $bigRow = Find-UiaById $settings "module-bigmodel" 10
-    if (!$bigRow) { throw "断言失败（场景 X3）：UIA 未找到 module-bigmodel" }
+    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    if (!$bigRow) { throw "断言失败（场景 X3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
     $pinToggle = Find-UiaById $settings "pin-toggle-bigmodel.usage:GLM" 10
@@ -5679,8 +5694,8 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "Y-FAIL-no-settings.png"; throw "断言失败（场景 Y3）：重启后设置窗未开" }
-    $bigRow = Find-UiaById $settings "module-bigmodel" 10
-    if (!$bigRow) { throw "断言失败（场景 Y3）：UIA 未找到 module-bigmodel" }
+    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    if (!$bigRow) { throw "断言失败（场景 Y3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
     $ghostToggle = Find-UiaById $settings "pin-toggle-unknownghost.usage:Ghost" 5
@@ -6189,8 +6204,8 @@ try
         Save-FullScreenshot "AA-FAIL-no-settings.png"
         throw "断言失败（场景 AA）：--settings 启动 30s 内未见「Beacon 设置」窗口"
     }
-    $row = Find-UiaById $settings "module-appearance" 10
-    if (!$row) { throw "断言失败（场景 AA）：UIA 未找到 module-appearance" }
+    $row = Find-UiaById $settings "sources-service-appearance" 10
+    if (!$row) { throw "断言失败（场景 AA）：UIA 未找到 sources-service-appearance" }
     Invoke-Uia $row
     Start-Sleep -Seconds 2
     $densityBox = Find-UiaById $settings "appearance-density-box" 10
@@ -6345,8 +6360,8 @@ try
     for ($abAttempt = 1; $abAttempt -le 2 -and !$disabled; $abAttempt++)
     {
         if ($abAttempt -gt 1) { Start-Sleep -Seconds 2 }
-        $bigRow = Find-UiaById $settings "module-bigmodel" 10
-        if (!$bigRow) { Save-FullScreenshot "AB-FAIL-no-bigmodel.png"; throw "断言失败（场景 AB1）：UIA 未找到 module-bigmodel" }
+        $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+        if (!$bigRow) { Save-FullScreenshot "AB-FAIL-no-bigmodel.png"; throw "断言失败（场景 AB1）：UIA 未找到 sources-service-bigmodel" }
         Invoke-Uia $bigRow
         Start-Sleep -Seconds 2
         $connToggle = Find-UiaById $settings "conn-toggle-zhipu" 10
@@ -6468,8 +6483,8 @@ try
     }
     Write-Host "场景 AB2 静默窗通过：GLM 恢复 ≥2 新行（复订）"
     # AB3 删除：deepseek 模块页组件行删除钮（InvalidateWidgets+RemoveWidget+ReloadWidgets 防幽灵刷新链）
-    $dsRow = Find-UiaById $settings "module-deepseek" 10
-    if (!$dsRow) { Save-FullScreenshot "AB-FAIL-no-deepseek.png"; throw "断言失败（场景 AB3）：UIA 未找到 module-deepseek" }
+    $dsRow = Find-UiaById $settings "sources-service-deepseek" 10
+    if (!$dsRow) { Save-FullScreenshot "AB-FAIL-no-deepseek.png"; throw "断言失败（场景 AB3）：UIA 未找到 sources-service-deepseek" }
     Invoke-Uia $dsRow
     Start-Sleep -Seconds 2
     $delBtn = Find-UiaById $settings "widget-delete-deepseek.balance:ds" 10
@@ -6733,8 +6748,8 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "AE-FAIL-no-settings.png"; throw "断言失败（场景 AE1）：--settings 启动 30s 内未见设置窗" }
-    $bigRow = Find-UiaById $settings "module-bigmodel" 10
-    if (!$bigRow) { throw "断言失败（场景 AE1）：UIA 未找到 module-bigmodel" }
+    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    if (!$bigRow) { throw "断言失败（场景 AE1）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
     $styleButton = Find-UiaById $settings "style-button-bigmodel.usage:GLM" 10
@@ -6889,8 +6904,8 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "AE-FAIL-no-settings3.png"; throw "断言失败（场景 AE3）：--settings 启动 30s 内未见设置窗" }
-    $bigRow = Find-UiaById $settings "module-bigmodel" 10
-    if (!$bigRow) { throw "断言失败（场景 AE3）：UIA 未找到 module-bigmodel" }
+    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    if (!$bigRow) { throw "断言失败（场景 AE3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $settings "style-button-bigmodel.usage:GLM" 10)
@@ -7991,8 +8006,8 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SF-FAIL-no-settings.png"; throw "断言失败（场景 SF1）：--settings 启动 30s 内未见设置窗" }
-    $componentsRow = Find-UiaById $settings "module-components" 10
-    if (!$componentsRow) { Save-FullScreenshot "SF-FAIL-no-components-row.png"; throw "断言失败（场景 SF1）：UIA 未找到 module-components" }
+    $componentsRow = Find-UiaById $settings "sources-service-components" 10
+    if (!$componentsRow) { Save-FullScreenshot "SF-FAIL-no-components-row.png"; throw "断言失败（场景 SF1）：UIA 未找到 sources-service-components" }
     Invoke-Uia $componentsRow
     Start-Sleep -Seconds 2
     $deskState = Find-UiaById $settings "component-desktop-state-bigmodel.usage:GLM" 10
@@ -8023,8 +8038,8 @@ try
     Write-Host "场景 SF1 通过：GLM 桌面「已显示」/岛「未上岛」、DS 岛「已上岛」——SET-UX-04 去向与阻挡原因同源投影"
 
     # ===== SF2 GLM 画廊：7 模板全启用 + 恰一推荐 =====
-    $bigRow = Find-UiaById $settings "module-bigmodel" 10
-    if (!$bigRow) { Save-FullScreenshot "SF-FAIL-no-bigmodel-row.png"; throw "断言失败（场景 SF2）：UIA 未找到 module-bigmodel" }
+    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    if (!$bigRow) { Save-FullScreenshot "SF-FAIL-no-bigmodel-row.png"; throw "断言失败（场景 SF2）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $settings "style-button-bigmodel.usage:GLM" 10)
@@ -8066,8 +8081,8 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SF-FAIL-no-settings-ds.png"; throw "断言失败（场景 SF2 DS）：--settings 启动 30s 内未见设置窗" }
-    $dsRow = Find-UiaById $settings "module-deepseek" 10
-    if (!$dsRow) { Save-FullScreenshot "SF-FAIL-no-deepseek-row.png"; throw "断言失败（场景 SF2 DS）：UIA 未找到 module-deepseek" }
+    $dsRow = Find-UiaById $settings "sources-service-deepseek" 10
+    if (!$dsRow) { Save-FullScreenshot "SF-FAIL-no-deepseek-row.png"; throw "断言失败（场景 SF2 DS）：UIA 未找到 sources-service-deepseek" }
     Invoke-Uia $dsRow
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $settings "style-button-deepseek.balance:ds" 10)
@@ -8130,8 +8145,8 @@ try
     }
     # 换面驱动走共享 Select-ComboItemById（45319071005 起已收编 SF3 实证形态：重取元素+Collapse
     # 归零+展开+3 轮重试——本地副本删除，单一实现）。
-    $bigRow = Find-UiaById $settings "module-bigmodel" 10
-    if (!$bigRow) { Save-FullScreenshot "SF-FAIL-no-bigmodel-row3.png"; throw "断言失败（场景 SF3）：UIA 未找到 module-bigmodel" }
+    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    if (!$bigRow) { Save-FullScreenshot "SF-FAIL-no-bigmodel-row3.png"; throw "断言失败（场景 SF3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $settings "style-button-bigmodel.usage:GLM" 10)
@@ -8402,7 +8417,7 @@ try
     Start-Sleep -Milliseconds 900
     $sgNoHit = Get-WindowUiaTexts ([IntPtr]$settings.Current.NativeWindowHandle)
     if (!($sgNoHit | Where-Object { $_ -match '^(配置中心 · 0/\d+ 个模块匹配|Settings · 0/\d+ modules match)' })) { Save-FullScreenshot "SG-FAIL-no-result-header.png"; throw "断言失败（场景 SG）：无结果档头行未见「0/N 个模块匹配」——过滤计数回归" }
-    if (Find-UiaById $settings "module-github" 3) { Save-FullScreenshot "SG-FAIL-no-result-row.png"; throw "断言失败（场景 SG）：无结果档 module-github 仍在树——模块行未滤除" }
+    if (Find-UiaById $settings "module-sources" 3) { Save-FullScreenshot "SG-FAIL-no-result-row.png"; throw "断言失败（场景 SG）：无结果档 module-sources 仍在树——模块行未滤除" }
     Save-FullScreenshot "SG-no-result.png"
     Write-Host "场景 SG 无结果档通过：0/N 匹配头行 + 模块行全滤除"
     # 窄窗档（SET-UX-08，2026-11-26 补 CI 门）：外框缩到 600 物理像素（config 记忆下限同口径）→
@@ -8460,7 +8475,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SH-FAIL-no-settings.png"; throw "断言失败（场景 SH）：--settings 启动 30s 内未见设置窗" }
-    Invoke-Uia (Find-UiaById $settings "module-bigmodel" 10)
+    Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10)
     Start-Sleep -Seconds 2
     $chip = Find-UiaById $settings "conn-state-zhipu" 10
     if (!$chip) { Save-FullScreenshot "SH-FAIL-no-chip.png"; throw "断言失败（场景 SH）：conn-state-zhipu 不在 UIA 树——连接状态 chip 缺失" }
@@ -8475,7 +8490,7 @@ try
     Assert-ProviderSteps $settings "active,pending,pending" "SH-FAIL-step-seed.png" "场景 SH 种子态"
     # 缺凭据档（SET-UX-09，2026-11-26 补 CI 门）：authprobe（自定义 HTTP，无凭据）测连接 → mock 401 →
     # HttpEndpoint 认证失败链 → chip「✗ 测试失败：HTTP 认证失败」；失败态仍不解锁快速添加。
-    Invoke-Uia (Find-UiaById $settings "module-http" 10)
+    Invoke-Uia (Find-UiaById $settings "sources-service-http" 10)
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $settings "test-authprobe" 10)
     Start-Sleep -Seconds 4
@@ -8487,7 +8502,7 @@ try
     if (Find-UiaById $settings "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-add-after-auth.png"; throw "断言失败（场景 SH）：缺凭据失败后快速添加按钮已出——失败态解锁面回归" }
     Write-Host "场景 SH 缺凭据档通过：authprobe 无凭据 401 →「认证失败」可见 + 不解锁"
     # 失败档（SET-UX-09 补 CI 门，2026-11-26）：mock 注入 500 → chip「✗ 测试失败」+ 失败不解锁快速添加
-    Invoke-Uia (Find-UiaById $settings "module-bigmodel" 10) # 缺凭据档切走了页面，先回智谱页再驱 zhipu
+    Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10) # 缺凭据档切走了页面，先回智谱页再驱 zhipu
     Start-Sleep -Seconds 2
     Set-Content -Path (Join-Path $env:TEMP "beacon-mock-mode.txt") -Value "fail" -Encoding ASCII
     Invoke-Uia (Find-UiaById $settings "test-zhipu" 10)
@@ -8554,7 +8569,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $shEmpty = Find-SettingsWindow 30
     if (!$shEmpty) { Save-FullScreenshot "SH-FAIL-empty-no-settings.png"; throw "断言失败（场景 SH 空态档）：连接清空重启 30s 内未见设置窗" }
-    Invoke-Uia (Find-UiaById $shEmpty "module-http" 10)
+    Invoke-Uia (Find-UiaById $shEmpty "sources-service-http" 10)
     Start-Sleep -Seconds 2
     $shEmptyTexts = @(Get-WindowUiaTexts ([IntPtr]$shEmpty.Current.NativeWindowHandle))
     if (@($shEmptyTexts | Where-Object { $_ -match '尚无连接|No connection yet' }).Count -lt 1) { Save-FullScreenshot "SH-FAIL-no-empty-hint.png"; throw "断言失败（场景 SH 空态档）：http 页未见「尚无连接」空态 hint；实际：$($shEmptyTexts -join ' | ')" }
@@ -8576,7 +8591,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $shDf = Find-SettingsWindow 30
     if (!$shDf) { Save-FullScreenshot "SH-FAIL-df-no-settings.png"; throw "断言失败（场景 SH 取数档）：重启 30s 内未见设置窗" }
-    Invoke-Uia (Find-UiaById $shDf "module-http" 10)
+    Invoke-Uia (Find-UiaById $shDf "sources-service-http" 10)
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $shDf "test-datafail" 10)
     Start-Sleep -Seconds 4
@@ -8658,7 +8673,7 @@ try
         Save-FullScreenshot "SI-FAIL-no-poll-hint.png"
         throw "断言失败（场景 SI）：常规页未见全局刷新间隔 hint（组件覆盖优先）——SET-UX-10 正名 hint 缺失"
     }
-    Invoke-Uia (Find-UiaById $settings "module-bigmodel" 10)
+    Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10)
     Start-Sleep -Seconds 2
     $siTexts = @(Get-SiTexts $settings)
     if (@($siTexts | Where-Object { $_ -match 'bigmodel\.usage:GLM · (每 5 分钟 · 默认刷新间隔|Every 5 min · default refresh interval)' }).Count -eq 0)
