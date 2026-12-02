@@ -2148,6 +2148,16 @@ try
             Start-Sleep -Milliseconds (500 * $row1Try)
             $row1Switch = Find-UiaById $settings "module-toggle-$key" 4
             if (!$row1Switch) { continue }
+            if ($row1Try -gt 1)
+            {
+                # 46934119278 截图定谳：卡选中态已翻但详情沉在卡网格下方、滚动视口外——rect NaN
+                # 是「折叠线下」不是重建竞态。ScrollItem 无参 ScrollIntoView 成例（SetScrollPercent
+                # 5.1 重载解析失败弃用），拉入视口后重取元素再读。
+                try { ($row1Switch.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)).ScrollIntoView() } catch { }
+                Start-Sleep -Milliseconds 400
+                $row1Switch = Find-UiaById $settings "module-toggle-$key" 4
+                if (!$row1Switch) { continue }
+            }
             $row1Rect = $null
             try { $row1Rect = $row1Switch.Current.BoundingRectangle } catch { }
             $row1RectOk = ($null -ne $row1Rect) -and (-not $row1Rect.IsEmpty) -and (-not [double]::IsNaN($row1Rect.X)) -and (-not [double]::IsNaN($row1Rect.Width))
@@ -2155,7 +2165,7 @@ try
         if (!$row1RectOk)
         {
             Save-FullScreenshot "ROW1-FAIL-nan-rect-$key.png"
-            throw "断言失败（SET-UX-ROW-1）：module-toggle-$key BoundingRectangle 空/NaN（3 轮重取均不可读）——整页重建竞态或窗隐藏"
+            throw "断言失败（SET-UX-ROW-1）：module-toggle-$key BoundingRectangle 空/NaN（重取+ScrollIntoView 3 轮均不可读）——详情未实化或滚动链断裂"
         }
         $row1Right = [int]($row1Rect.X + $row1Rect.Width)
         $row1ToggleRights += $row1Right
@@ -4644,7 +4654,7 @@ try
     $deadline = (Get-Date).AddSeconds(15)
     while ((Get-Date) -lt $deadline)
     {
-        if ((Get-WindowUiaTexts $detailHandle) | Where-Object { $_ -match 'GitHub 服务端错误' }) { $failText = $true; break }
+        if ((Get-WindowUiaTexts $detailHandle) | Where-Object { $_ -match 'GitHub 服务端错误|GitHub server error' }) { $failText = $true; break }
         Start-Sleep -Milliseconds 500
     }
     Remove-Item (Join-Path $env:TEMP "beacon-gh-rerun-mode.txt") -Force -ErrorAction SilentlyContinue
@@ -6919,7 +6929,7 @@ try
         if ($h -ne [IntPtr]::Zero)
         {
             $texts = @(Get-WindowUiaTexts $h)
-            if (@($texts | Where-Object { $_ -like "拉取失败*" }).Count -gt 0) { $missingTexts = $texts }
+            if (@($texts | Where-Object { $_ -like "拉取失败*" -or $_ -like "Fetch failed*" }).Count -gt 0) { $missingTexts = $texts }
         }
         if (!$missingTexts) { Start-Sleep -Seconds 2 }
     }
@@ -8121,6 +8131,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SF-FAIL-no-settings-ds.png"; throw "断言失败（场景 SF2 DS）：--settings 启动 30s 内未见设置窗" }
+    Enter-SourcesPage $settings
     $dsRow = Find-UiaById $settings "sources-service-deepseek" 10
     if (!$dsRow) { Save-FullScreenshot "SF-FAIL-no-deepseek-row.png"; throw "断言失败（场景 SF2 DS）：UIA 未找到 sources-service-deepseek" }
     Invoke-Uia $dsRow
@@ -8541,7 +8552,7 @@ try
     $chipAuth = Find-UiaById $settings "conn-state-authprobe" 8
     $chipAuthText = ""
     try { $chipAuthText = $chipAuth.Current.Name } catch { }
-    if (($chipAuthText -notlike "*认证失败*") -and ($chipAuthText -notlike "*authentication failed*")) { Save-FullScreenshot "SH-FAIL-chip-not-auth.png"; throw "断言失败（场景 SH）：缺凭据探针 chip=「$chipAuthText」（期望含「认证失败」/「authentication failed」，语言随设置走）——401 映射链回归" }
+    if (($chipAuthText -notlike "*认证失败*") -and ($chipAuthText -notlike "*auth failed*")) { Save-FullScreenshot "SH-FAIL-chip-not-auth.png"; throw "断言失败（场景 SH）：缺凭据探针 chip=「$chipAuthText」（期望含「认证失败」/「auth failed」，语言随设置走）——401 映射链回归" }
     Save-FullScreenshot "SH-chip-authfail.png"
     if (Find-UiaById $settings "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-add-after-auth.png"; throw "断言失败（场景 SH）：缺凭据失败后快速添加按钮已出——失败态解锁面回归" }
     Write-Host "场景 SH 缺凭据档通过：authprobe 无凭据 401 → 认证失败文案可见（zh/en 双语任一） + 不解锁"
