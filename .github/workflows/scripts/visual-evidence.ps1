@@ -2126,8 +2126,25 @@ try
     $row1ToggleRights = @()
     foreach ($key in @("github","bigmodel","ark","claude","kimi","deepseek","mimo","codex","copilot","opencode","qwen","http"))
     {
+        # 46971867373：前两键 toggle ScrollIntoView 后视口沉底、ark 卡直寻 8s 落空——找不到时先拉
+        # 页顶锚 sources-add-service（标准 Button peer 恒在树）复位视口再重试一轮；仍失败落截图留证
         $row1Card = Find-UiaById $settings "sources-service-$key" 8
-        if (!$row1Card) { throw "断言失败（SET-UX-ROW-1）：UIA 未找到服务卡 sources-service-$key" }
+        if (!$row1Card)
+        {
+            try
+            {
+                $row1Top = Find-UiaById $settings "sources-add-service" 4
+                if ($row1Top) { ($row1Top.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)).ScrollIntoView() }
+            }
+            catch { }
+            Start-Sleep -Milliseconds 600
+            $row1Card = Find-UiaById $settings "sources-service-$key" 8
+        }
+        if (!$row1Card)
+        {
+            Save-FullScreenshot "ROW1-FAIL-no-card-$key.png"
+            throw "断言失败（SET-UX-ROW-1）：UIA 未找到服务卡 sources-service-$key（含页顶复位重试）——卡片离树或滚动链断裂"
+        }
         try { ($row1Card.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)).ScrollIntoView() } catch { }
         Start-Sleep -Milliseconds 250
         Invoke-Uia $row1Card
@@ -2139,8 +2156,8 @@ try
             throw "断言失败（SET-UX-ROW-1）：服务卡 sources-service-$key 详情内未找到 module-toggle-$key——开关锚点缺失或行结构回归"
         }
         # 单行布尔判定（行尾运算符续行是本脚本首例不引入；NaN 恒 false 会把断言洗白成通过，必须显式硬门）。
-        # 卡 Invoke 触发 _rightHost 整页重建——400ms 内找到的常是重建前旧树僵尸 peer（rect NaN），
-        # 重取元素 + 递增等待 3 轮重试（647fe94 combo 卡 Expanded 同族成例，46911819484 D 红）。
+        # toggle 多半沉在卡网格下方的详情里（视口外 rect 也 NaN，46934119278 截图定谳）——重取元素 +
+        # 递增等待、轮 2 起 ScrollIntoView（无参成例，SetScrollPercent 5.1 弃用），共 3 轮。
         $row1Rect = $null
         $row1RectOk = $false
         for ($row1Try = 1; $row1Try -le 3 -and !$row1RectOk; $row1Try++)
