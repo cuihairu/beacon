@@ -2138,14 +2138,24 @@ try
             Save-FullScreenshot "ROW1-FAIL-no-toggle-$key.png"
             throw "断言失败（SET-UX-ROW-1）：服务卡 sources-service-$key 详情内未找到 module-toggle-$key——开关锚点缺失或行结构回归"
         }
+        # 单行布尔判定（行尾运算符续行是本脚本首例不引入；NaN 恒 false 会把断言洗白成通过，必须显式硬门）。
+        # 卡 Invoke 触发 _rightHost 整页重建——400ms 内找到的常是重建前旧树僵尸 peer（rect NaN），
+        # 重取元素 + 递增等待 3 轮重试（647fe94 combo 卡 Expanded 同族成例，46911819484 D 红）。
         $row1Rect = $null
-        try { $row1Rect = $row1Switch.Current.BoundingRectangle } catch { }
-        # 单行布尔判定（行尾运算符续行是本脚本首例不引入；NaN 恒 false 会把断言洗白成通过，必须显式硬门）
-        $row1RectOk = ($null -ne $row1Rect) -and (-not $row1Rect.IsEmpty) -and (-not [double]::IsNaN($row1Rect.X)) -and (-not [double]::IsNaN($row1Rect.Width))
+        $row1RectOk = $false
+        for ($row1Try = 1; $row1Try -le 3 -and !$row1RectOk; $row1Try++)
+        {
+            Start-Sleep -Milliseconds (500 * $row1Try)
+            $row1Switch = Find-UiaById $settings "module-toggle-$key" 4
+            if (!$row1Switch) { continue }
+            $row1Rect = $null
+            try { $row1Rect = $row1Switch.Current.BoundingRectangle } catch { }
+            $row1RectOk = ($null -ne $row1Rect) -and (-not $row1Rect.IsEmpty) -and (-not [double]::IsNaN($row1Rect.X)) -and (-not [double]::IsNaN($row1Rect.Width))
+        }
         if (!$row1RectOk)
         {
             Save-FullScreenshot "ROW1-FAIL-nan-rect-$key.png"
-            throw "断言失败（SET-UX-ROW-1）：module-toggle-$key BoundingRectangle 空/NaN——虚拟化未实化或窗隐藏"
+            throw "断言失败（SET-UX-ROW-1）：module-toggle-$key BoundingRectangle 空/NaN（3 轮重取均不可读）——整页重建竞态或窗隐藏"
         }
         $row1Right = [int]($row1Rect.X + $row1Rect.Width)
         $row1ToggleRights += $row1Right
@@ -4552,7 +4562,8 @@ try
         throw "断言失败（场景 U2）：详情窗缺 run_id/12345 数据行（实际：$($detailTexts -join ' | ')）"
     }
     $detailEl = [System.Windows.Automation.AutomationElement]::FromHandle($detailHandle)
-    $retryButton = Find-UiaByName $detailEl "Retry Failed Jobs" 8
+    # 批 5b：动作按钮文案随语言（UiStrings detail.action.retry），标题式「Retry Failed Jobs」已不存在（46911819484 U2 红）
+    $retryButton = Find-UiaByNameAny $detailEl "重试失败作业" "Retry failed jobs" 10
     if (!$retryButton)
     {
         throw "断言失败（场景 U2）：详情窗无「Retry Failed Jobs」按钮——失败 run 动作区回归"
