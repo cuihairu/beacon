@@ -26,8 +26,21 @@ internal sealed partial class SettingsWindow
     private UIElement BuildDesktopPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle(UiStrings.PageDesktopTitle));
-        page.Children.Add(Hint(UiStrings.PageDesktopHint));
+        // V2-DESKTOP-1：页头 + 「看实际效果」（桌面实况预览入口，原型 data-open-stage）
+        var head = new Grid { ColumnSpacing = 12 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var headText = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        headText.Children.Add(new TextBlock { Text = UiStrings.PageDesktopTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        headText.Children.Add(Hint(UiStrings.PageDesktopSubtitle));
+        Grid.SetColumn(headText, 0);
+        head.Children.Add(headText);
+        var openStage = new Button { Content = UiStrings.PageDesktopOpenStage, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(openStage, "desktop-open-stage");
+        openStage.Click += (_, _) => OpenDesktopStage(); // V2-STAGE-1 桌面实况（浮游岛等 5 视图）
+        Grid.SetColumn(openStage, 1);
+        head.Children.Add(openStage);
+        page.Children.Add(head);
 
         // —— 桌面状态条：三选一 + 位置示意（读投影岛优先/胶囊其次，选档成组保存）——
         page.Children.Add(SectionTitle(UiStrings.PageDesktopStatusBarTitle));
@@ -51,11 +64,24 @@ internal sealed partial class SettingsWindow
         _statusBarOff.Checked += (_, _) => SaveStatusBarMode(StatusBarMode.Off);
         _statusBarCapsule.Checked += (_, _) => SaveStatusBarMode(StatusBarMode.Capsule);
         _statusBarIsland.Checked += (_, _) => SaveStatusBarMode(StatusBarMode.Island);
-        var choices = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        choices.Children.Add(_statusBarOff);
-        choices.Children.Add(_statusBarCapsule);
-        choices.Children.Add(_statusBarIsland);
+        // SOURCES-UX：三档状态条等宽 Grid（原横排按内容宽度不一）
+        var choices = new Grid { ColumnSpacing = 8 };
+        for (var i = 0; i < 3; i++)
+        {
+            choices.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        }
+        var statusChoices = new[] { _statusBarOff, _statusBarCapsule, _statusBarIsland };
+        for (var i = 0; i < statusChoices.Length; i++)
+        {
+            Grid.SetColumn(statusChoices[i], i);
+            choices.Children.Add(statusChoices[i]);
+        }
         page.Children.Add(choices);
+
+        // —— V2-DESKTOP-1「组件放在哪里」：真实 WidgetConfig 清单 + ComponentPlacement 桌面/岛判定 ——
+        page.Children.Add(SectionTitle(UiStrings.PageDesktopPlacement));
+        page.Children.Add(Hint(UiStrings.PageDesktopPlacementNote));
+        page.Children.Add(BuildDesktopPlacementTable());
 
         // —— 窗口与看板（SET-UX-ROW-3：按状态条选档联动显隐——摆的项都是当前形态真有作用的）——
         page.Children.Add(SectionTitle(UiStrings.PageDesktopWindowsTitle));
@@ -147,6 +173,15 @@ internal sealed partial class SettingsWindow
             _edgeCollapseToggle.Toggled += (_, _) => SaveEdgeCollapse();
             page.Children.Add(_edgeCollapseToggle);
             page.Children.Add(Hint(UiStrings.PageDesktopEdgeHint));
+            // V2-DESKTOP-1：岛档下五项全显——底部给确认反馈（原型「当前为悬浮岛形态，以上选项全部可用」）
+            page.Children.Add(new TextBlock
+            {
+                Text = UiStrings.PageDesktopIslandAllAvailable,
+                FontSize = DesignTokens.FontFootnote + 1,
+                Foreground = new SolidColorBrush(ThemeColors.StatusOk()),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 0),
+            });
         }
         else
         {
@@ -158,6 +193,152 @@ internal sealed partial class SettingsWindow
         }
 
         return page;
+    }
+
+    /// <summary>V2-DESKTOP-1「组件放在哪里」表：真实组件清单，桌面/悬浮岛两列由 ComponentPlacement
+    /// 单源判定（与组件中心行同口径），第三列直达组件样式/数据来源；不重复勾选入口（显隐在组件中心）。</summary>
+    private UIElement BuildDesktopPlacementTable()
+    {
+        var app = _runtime.Config.App;
+        var islandOn = StatusBarMode.Read(app) == StatusBarMode.Island;
+        var groups = ComponentCenterCatalog.Group(_runtime.Config.Widgets);
+        var items = groups.Where(g => g.Key != ComponentCenterCatalog.CategoryIsland)
+            .SelectMany(g => g.Items)
+            .Where(item => _runtime.Config.Widgets.Any(w => w.Id == item.WidgetId)) // 虚拟环/条不占桌面
+            .ToList();
+        if (items.Count == 0)
+        {
+            return new Border
+            {
+                Padding = new Thickness(12, 8, 12, 8),
+                CornerRadius = DesignTokens.RadiusCard,
+                Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+                Child = Hint(UiStrings.PageDesktopPlacementEmpty),
+            };
+        }
+
+        var card = new Border
+        {
+            Padding = new Thickness(10, 8, 10, 8),
+            CornerRadius = DesignTokens.RadiusCard,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+        };
+        var list = new StackPanel { Spacing = 6 };
+        foreach (var item in items)
+        {
+            var widget = _runtime.Config.Widgets.First(w => w.Id == item.WidgetId);
+            var descriptor = AllWidgetDescriptors().FirstOrDefault(d => d.Type == widget.Type);
+            var connection = _runtime.Config.Connections.FirstOrDefault(c => c.Id == widget.ConnectionId);
+            var desktop = ComponentPlacement.DescribeDesktop(widget, descriptor, app,
+                connectionEnabled: connection?.Enabled ?? true,
+                numericFloatingEnabled: app.NumericFloatingEnabled,
+                floatingMode: string.Equals(app.PinDisplayMode, "floating", StringComparison.OrdinalIgnoreCase));
+            var islandRank = app.IslandComponents.IndexOf(item.WidgetId) + 1;
+            var island = ComponentPlacement.DescribeIsland(app, item.WidgetId, islandOn, islandRank);
+
+            var row = new Grid { ColumnSpacing = 10, Padding = new Thickness(2, 4, 2, 4) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100, GridUnitType.Pixel) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100, GridUnitType.Pixel) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var label = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            label.Children.Add(new TextBlock
+            {
+                Text = item.Label,
+                FontSize = DesignTokens.FontBody,
+                Foreground = new SolidColorBrush(ThemeColors.Label()),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            label.Children.Add(new TextBlock
+            {
+                Text = connection is null ? UiStrings.PageDesktopPlacementSourceMissing : connection.Id,
+                FontSize = DesignTokens.FontFootnote,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            Grid.SetColumn(label, 0);
+            row.Children.Add(label);
+            // 桌面列：ComponentPlacement 状态（真数据，与组件中心行同口径）
+            var desktopChip = new TextBlock
+            {
+                Text = ComponentPlacement.DesktopLabel(desktop.State),
+                FontSize = DesignTokens.FontFootnote + 1,
+                Foreground = new SolidColorBrush(desktop.Shown ? ThemeColors.StatusOk() : ThemeColors.TextSecondary()),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(desktopChip, 1);
+            row.Children.Add(desktopChip);
+            // 岛列：已上岛=状态 chip，未上岛=加入悬浮岛链接（白名单尾插，落库后刷新）
+            FrameworkElement islandCell;
+            if (island.Shown)
+            {
+                islandCell = new TextBlock
+                {
+                    Text = ComponentPlacement.IslandLabel(island.State),
+                    FontSize = DesignTokens.FontFootnote + 1,
+                    Foreground = new SolidColorBrush(ThemeColors.StatusOk()),
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+            }
+            else
+            {
+                var add = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementAddIsland, FontSize = DesignTokens.FontFootnote + 1 };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(add, $"desktop-add-island-{item.WidgetId}");
+                var capturedId = item.WidgetId;
+                add.Click += (_, _) => AddWidgetToIsland(capturedId);
+                islandCell = add;
+            }
+            Grid.SetColumn(islandCell, 2);
+            row.Children.Add(islandCell);
+            // 操作列：组件样式 / 数据来源（来源未连接直达数据来源）
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            var styleLink = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementEditStyle, FontSize = DesignTokens.FontFootnote + 1 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(styleLink, $"desktop-edit-style-{item.WidgetId}");
+            var captured = item.WidgetId;
+            styleLink.Click += (_, _) => OpenWidgetStyle(captured);
+            actions.Children.Add(styleLink);
+            if (connection is null || !connection.Enabled)
+            {
+                var sourceLink = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementOpenSource, FontSize = DesignTokens.FontFootnote + 1 };
+                sourceLink.Click += (_, _) => OpenSourcesService(connection?.Type ?? "http");
+                actions.Children.Add(sourceLink);
+            }
+            Grid.SetColumn(actions, 3);
+            row.Children.Add(actions);
+            list.Children.Add(row);
+        }
+        card.Child = list;
+        return card;
+    }
+
+    /// <summary>V2-STAGE-1：打开桌面实况窗口（5 视图，真数据）；已开则前置（单例）。</summary>
+    private void OpenDesktopStage()
+    {
+        _stageWindow ??= new DesktopStageWindow(_runtime, _focusWidgetId);
+        _stageWindow.Activate();
+    }
+
+    /// <summary>加入悬浮岛（白名单尾插，落库 + PinsChanged + 本页重建刷新岛列）。</summary>
+    private void AddWidgetToIsland(string widgetId)
+    {
+        if (!_runtime.Config.App.IslandComponents.Contains(widgetId))
+        {
+            _runtime.Config.App.IslandComponents.Add(widgetId);
+            _runtime.Config.SaveApp();
+            PinsChanged?.Invoke();
+        }
+        _rightHost.Content = BuildDesktopPage();
+    }
+
+    /// <summary>直达组件样式页（V2-NAV-1：切左栏到 style 并带入组件焦点，原型 data-go=style）。</summary>
+    private void OpenWidgetStyle(string widgetId)
+    {
+        _focusWidgetId = widgetId;
+        var style = _modules.FirstOrDefault(m => m.Key == "style");
+        if (style is not null)
+        {
+            SelectModule(style);
+        }
     }
 
     /// <summary>状态条选项卡：单选 + 位置示意（显示器小图）+ 名称 + 副题（原型 choice 卡等价物）。</summary>

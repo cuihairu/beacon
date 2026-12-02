@@ -321,14 +321,11 @@ internal sealed class PinTile
 
         // 显示路径：bar=底部线性进度条（默认，2026-10-11 用户令翻转）；pool=圆池注水（旧特效，显式选择）；
         // aquarium=整行水族箱（AQUA-001，2026-11-15 用户令，显式选择）。
-        // 组件级 widgets.json config.progressStyle 可覆盖外观设置（向后兼容）；组件级值与外观值同过
-        // Core ProgressStyles 三值解析（非法一律落 bar）。加载中=bar 空轨/空池环+「加载中」（水族箱加载中不显带）
-        var style = widget.Config.GetValueOrDefault("progressStyle");
-        if (string.IsNullOrEmpty(style))
-        {
-            style = _motion.ProgressStyle;
-        }
-        style = ProgressStyles.Resolve(style);
+        // V2-STYLE-3：按位置样式优先级 = config["progressStyle.desktop"] > 组件级 "progressStyle" >
+        // 全局外观档，统一走 Core ProgressStyles.ResolveFor（非法 fail-open 回 bar）。加载中=bar 空轨/
+        // 空池环+「加载中」（水族箱加载中不显带）。构造期 waveHost 尚未创建，只置标志位
+        // （下方建池层时按 _barMode/_aquariumMode 定显隐）。
+        var style = ResolveSurfaceStyle(widget);
         _barMode = string.Equals(style, ProgressStyles.Bar, StringComparison.Ordinal);
         _aquariumMode = string.Equals(style, ProgressStyles.Aquarium, StringComparison.Ordinal);
         var labelBrush = new SolidColorBrush(ThemeColors.Label());
@@ -439,13 +436,36 @@ internal sealed class PinTile
     /// <summary>配置对象刷新（P3-01）：UpsertWidget 是替换语义，宿主 ReloadTiles 把新 WidgetConfig
     /// 交给已存 tile——树变更下一帧即重渲生效；无树→有树、有树→无树（清空配置回传统面）都在此收口。
     /// 声明式在位时高度随模板重算（评审 P2 裁切：换更高模板即放大行高，不用等重建）。</summary>
+    /// <summary>V2-STYLE-3：桌面位置样式解析（config["progressStyle.desktop"] > 组件级 progressStyle > 全局档）。</summary>
+    private string ResolveSurfaceStyle(WidgetConfig widget)
+        => ProgressStyles.ResolveFor(widget.Config, ProgressStyles.SurfaceDesktop, _motion.ProgressStyle);
+
+    /// <summary>V2-STYLE-3：把解析出的档位刷到三枚渲染标志；pool 的波层显隐随之更新（无 Progress 时由 UpdateProgress 收起）。</summary>
+    private void ApplySurfaceStyle(string style)
+    {
+        _barMode = string.Equals(style, ProgressStyles.Bar, StringComparison.Ordinal);
+        _aquariumMode = string.Equals(style, ProgressStyles.Aquarium, StringComparison.Ordinal);
+        if (_waveHost is not null)
+        {
+            _waveHost.Visibility = _barMode || _aquariumMode
+                ? Microsoft.UI.Xaml.Visibility.Collapsed
+                : Microsoft.UI.Xaml.Visibility.Visible;
+        }
+        // 立刻收起旧档几何：新档进度由下一拍 Update（或 SizeChanged）绘制；
+        // aquarium 桶身几何由既有 SizeChanged → ApplyAquariumGeometry(w,h) 负责，此处不重算。
+        CollapseBar();
+        CollapseAquarium();
+    }
+
     public void RefreshConfig(WidgetConfig widget)
     {
         _widget = widget;
         var declarative = WidgetInstanceResolver.Resolve(widget, "tile");
         if (declarative is null && _declarative is null)
         {
-            return; // 双方都无声明树：传统面无动作（传统元素已建）
+            // V2-STYLE-3：传统面样式档可能在设置页改动（无需重建 tile）——重解析位置档让下一拍生效
+            ApplySurfaceStyle(ResolveSurfaceStyle(widget));
+            return;
         }
         _declarative = declarative;
         if (declarative is not null)

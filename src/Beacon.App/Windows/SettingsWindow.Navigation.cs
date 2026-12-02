@@ -84,30 +84,29 @@ internal sealed partial class SettingsWindow
         new("components", "", ["组件中心", "显隐", "上岛", "传统渲染", "组件树", "components"]),
         new("actions", "", ["自定义动作", "动作", "打包", "webhook", "actions"]),
         new("advanced", "", ["导入", "导出", "备份", "诊断", "日志", "通知规则", "import", "export", "backup", "diagnostics", "notification rules"]),
-        new("github", "conn-save-button", ["GitHub", "仓库", "拉取请求", "repos", "pull request"]),
-        new("jenkins", "conn-save-button", ["Jenkins", "build status"]),
-        new("machine", "conn-save-button", ["本机", "CPU", "内存", "Git", "memory", "network"]),
-        new("herald", "conn-save-button", ["Herald", "事件台账", "event ledger"]),
-        new("bigmodel", "conn-save-button", ["智谱", "GLM", "额度", "quota"]),
-        new("ark", "conn-save-button", ["火山方舟", "火山", "方舟", "Ark"]),
-        new("claude", "conn-save-button", ["Claude"]),
-        new("kimi", "conn-save-button", ["Kimi"]),
-        new("moonshot", "conn-save-button", ["Moonshot"]),
-        new("deepseek", "conn-save-button", ["DeepSeek"]),
-        new("mimo", "conn-save-button", ["小米", "MiMo", "Xiaomi"]),
-        new("codex", "conn-save-button", ["Codex", "OpenAI"]),
-        new("copilot", "conn-save-button", ["Copilot"]),
-        new("opencode", "conn-save-button", ["OpenCode"]),
-        new("qwen", "conn-save-button", ["千问", "百炼", "通义", "Qwen"]),
-        new("sensenova", "conn-save-button", ["商汤", "SenseNova", "SenseTime"]),
-        new("http", "conn-save-button", ["HTTP", "自定义接口", "状态接口", "custom endpoint"]),
+        new("sources", "conn-save-button", ["GitHub", "仓库", "拉取请求", "repos", "pull request"]),
+        new("sources", "conn-save-button", ["Jenkins", "build status"]),
+        new("sources", "conn-save-button", ["本机", "CPU", "内存", "Git", "memory", "network"]),
+        new("sources", "conn-save-button", ["Herald", "事件台账", "event ledger"]),
+        new("sources", "conn-save-button", ["智谱", "GLM", "额度", "quota"]),
+        new("sources", "conn-save-button", ["火山方舟", "火山", "方舟", "Ark"]),
+        new("sources", "conn-save-button", ["Claude"]),
+        new("sources", "conn-save-button", ["Kimi"]),
+        new("sources", "conn-save-button", ["Moonshot"]),
+        new("sources", "conn-save-button", ["DeepSeek"]),
+        new("sources", "conn-save-button", ["小米", "MiMo", "Xiaomi"]),
+        new("sources", "conn-save-button", ["Codex", "OpenAI"]),
+        new("sources", "conn-save-button", ["Copilot"]),
+        new("sources", "conn-save-button", ["OpenCode"]),
+        new("sources", "conn-save-button", ["千问", "百炼", "通义", "Qwen"]),
+        new("sources", "conn-save-button", ["商汤", "SenseNova", "SenseTime"]),
+        new("sources", "conn-save-button", ["HTTP", "自定义接口", "状态接口", "custom endpoint"]),
     ];
 
-    /// <summary>左栏分组（SET-UX-08）：Provider 模块归「数据来源」，动作/高级归「备份与诊断」；
-    /// 前四个一级入口（常规/桌面显示/外观/组件中心）不设头。null = 无分组。</summary>
+    /// <summary>左栏分组（SET-UX-08）：动作/高级归「备份与诊断」；其余一级入口不设头。
+    /// V2-NAV-1：Provider 行收编进数据来源页后，不再有 ConnectionType 行归 sources 组。</summary>
     private static string? GroupOf(ModuleDef module)
-        => module.ConnectionType is not null ? "sources"
-        : module.Key is "actions" or "advanced" ? "advanced"
+        => module.Key is "actions" or "advanced" ? "advanced"
         : null;
 
     /// <summary>拖拽分隔条：6px 命中区 + 居中 3px 高亮线，按指针位移重设左栏列宽（DIP 同单位，无需 DPI 换算）。</summary>
@@ -553,6 +552,8 @@ internal sealed partial class SettingsWindow
             "general" => SeverityPalette.Rgb(255, 59, 130, 246), // 常规蓝 #3B82F6
             "desktop" => SeverityPalette.Rgb(255, 6, 182, 212), // 桌面显示青 #06B6D4（TVMonitor 字形）
             "appearance" => SeverityPalette.Rgb(255, 168, 85, 247), // 外观紫 #A855F7
+            "sources" => SeverityPalette.Rgb(255, 63, 185, 80), // V2-SOURCES-1：数据来源绿（承 HTTP 绿）
+            "style" => SeverityPalette.Rgb(255, 224, 96, 127), // V2-STYLE-1：组件样式=新品牌粉 #E0607F
             "github" => SeverityPalette.Rgb(255, 36, 41, 47), // GitHub 墨黑 #24292F
             "jenkins" => SeverityPalette.Rgb(255, 211, 56, 51), // Jenkins 红 #D33833
             "machine" => SeverityPalette.Rgb(255, 16, 124, 16), // Windows 绿 #107C10
@@ -624,20 +625,30 @@ internal sealed partial class SettingsWindow
             "general" => BuildGeneralPage(),
             "desktop" => BuildDesktopPage(), // SET-UX-02/03：状态条三选一 + 窗口与看板（桌面显示统一入口）
             "appearance" => BuildAppearancePage(),
+            "sources" => BuildSourcesPage(), // V2-SOURCES-1：服务卡网格 + 选中服务 Provider 详情
             "components" => BuildComponentCenterPage(),
             "actions" => BuildActionsPage(),
+            "style" => BuildStylePage(), // V2-STYLE-1：样式选择 + 预览 + 高级 JSON
             "advanced" => BuildAdvancedPage(),
+            // V2-NAV-1：Provider 类型不再有左栏行（兜底保底——直连 ModuleDef 的旧调用点仍不炸）
             _ => BuildProviderPage(module),
         };
     }
 
-    /// <summary>外部直达入口（托盘「组件中心」）：按模块键选中左栏并重建右栏；键不存在保持当前页（不抛）。</summary>
+    /// <summary>外部直达入口（托盘「组件中心」）：按模块键选中左栏并重建右栏；键不存在保持当前页（不抛）。
+    /// V2-NAV-1：Provider 类型键（github/kimi/http…）不在左栏了——转「数据来源」页并选中对应服务卡。</summary>
     public void OpenModule(string key)
     {
         var module = _modules.FirstOrDefault(m => m.Key == key);
         if (module is not null)
         {
             SelectModule(module);
+            return;
+        }
+        // 旧类型跳转兼容（组件中心行「打开数据来源」OpenModule(widget.Type.Split('.')[0]) 等）
+        if (ProviderTypes.Contains(key))
+        {
+            OpenSourcesService(key);
         }
     }
 

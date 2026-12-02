@@ -141,6 +141,31 @@ internal sealed class DetailWindow : Window
         });
         root.Children.Add(header);
 
+        // V2-STYLE-3：详情位置样式——有真实 Progress 才画（不造假）；bar=条 / pool=环 / aquarium=满宽条。
+        var detailWidget = _runtime.Config.FindWidget(_state.WidgetId);
+        if (detailWidget is not null && _state.Progress is { } fraction)
+        {
+            var style = ProgressStyles.ResolveFor(detailWidget.Config, ProgressStyles.SurfaceDetail,
+                _runtime.Config.App.Appearance.ProgressStyle);
+            var color = _palette.SeverityColor(_state.Severity, widgetOverride: detailWidget.ColorOverride);
+            var track = ThemeColors.Halo(color, 64);
+            var progress = Math.Clamp(fraction, 0.0, 1.0);
+            var gauge = string.Equals(style, ProgressStyles.Pool, StringComparison.Ordinal)
+                ? Components.RingProgressBadge.Build(38, 3, progress, color, track, $"{progress:P0}", ThemeColors.Label())
+                : Components.BarProgressBadge.Build(string.Equals(style, ProgressStyles.Aquarium, StringComparison.Ordinal) ? 220 : 140,
+                    6, progress, color, track);
+            var gaugeRow = ComponentLayout.Row(DesignTokens.Spacing(8, density));
+            gaugeRow.Children.Add(gauge);
+            gaugeRow.Children.Add(new TextBlock
+            {
+                Text = $"{progress:P0} · {ProgressStyles.Resolve(style)}",
+                FontSize = DesignTokens.FontCaption,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            root.Children.Add(gaugeRow);
+        }
+
         var meta = new TextBlock
         {
             Text = $"{_state.WidgetType} · {_state.Severity}"

@@ -77,7 +77,7 @@ public static class IslandDisplayPlan
                 continue; // 白名单里的陈旧 id / 组件中心勾掉的组件：跳过不占位（ISLAND-RING-1 口径）
             }
             var state = states.TryGetValue(widgetId, out var snapshot) ? snapshot : null;
-            candidates.Add(WidgetFace(widget, state) with { Metric = MetricOf(state) });
+            candidates.Add(WidgetFace(widget, state, app.Appearance.ProgressStyle) with { Metric = MetricOf(state) });
         }
 
         var mode = NormalizeMode(app.IslandDisplayMode);
@@ -93,13 +93,15 @@ public static class IslandDisplayPlan
     }
 
     /// <summary>真实组件 → 数据面：进度有值走条面，否则灯点 chip 面；零数据/断连/过期占位不造假。</summary>
-    private static IslandFace WidgetFace(WidgetConfig widget, WidgetState? state)
+    private static IslandFace WidgetFace(WidgetConfig widget, WidgetState? state, string? globalStyle)
     {
         var label = ComponentCenterCatalog.ItemLabel(widget);
+        // V2-STYLE-3：岛位置样式档（config["progressStyle.island"] > 组件级 > 全局）
+        var style = ProgressStyles.ResolveFor(widget.Config, ProgressStyles.SurfaceIsland, globalStyle);
         if (state is null || state.IsStale || !state.ConnectionHealthy)
         {
             // 占位：不造进度不造摘要；级别仍如实（断连保留最后一次真实级别，零数据退 Info 灰点）
-            return new IslandFace(widget.Id, "chip", null, state?.Severity ?? Severity.Info, label, null, Placeholder: true);
+            return new IslandFace(widget.Id, "chip", null, state?.Severity ?? Severity.Info, label, null, Placeholder: true, Style: style);
         }
         string kind;
         double? progress;
@@ -113,7 +115,7 @@ public static class IslandDisplayPlan
             kind = "chip";
             progress = null;
         }
-        return new IslandFace(widget.Id, kind, progress, state.Severity, label, state.Summary, Placeholder: false);
+        return new IslandFace(widget.Id, kind, progress, state.Severity, label, state.Summary, Placeholder: false, Style: style);
     }
 
     /// <summary>轮转窗：第 i 拍取池内单面，负下标归一回卷（((i % n) + n) % n）；空池给空窗。</summary>
@@ -200,6 +202,7 @@ public sealed record IslandContext(
 /// <param name="Summary">真实摘要（chip tooltip 用；虚拟面/占位面 null）。</param>
 /// <param name="Placeholder">true=零数据/断连/过期占位（App 画灰点淡字，不渲染真实数值）。</param>
 /// <param name="Metric">收起面主读数（SET-UX-07 ②：周期+主值成对，如「5h 65%」；无结构化值空串）。</param>
+/// <param name="Style">V2-STYLE-3 位置样式档（bar/pool/aquarium，从 config["progressStyle.island"] 解析）。</param>
 public sealed record IslandFace(
     string WidgetId,
     string Kind,
@@ -208,7 +211,8 @@ public sealed record IslandFace(
     string Text,
     string? Summary,
     bool Placeholder,
-    string Metric = "");
+    string Metric = "",
+    string Style = ProgressStyles.Bar);
 
 /// <summary>岛收起态展示计划（Compute 输出）：Faces=本拍可见面（已按档裁窗）、
 /// OverflowCount=溢出池大小（Faces.Count+OverflowCount=候选总数）、Badge=轮播徽标、

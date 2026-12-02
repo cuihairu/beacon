@@ -27,8 +27,14 @@ internal sealed partial class SettingsWindow
     private UIElement BuildGeneralPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle(UiStrings.PageGeneralTitle));
-        _hotkeyBox = new TextBox { Header = UiStrings.PageGeneralHotkeyHeader, Text = _runtime.Config.App.Hotkey, Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
+        // V2-GENERAL-1（2026-12-02 v2 原型落地）：页头 + 「启动与入口」「刷新」两分区，
+        // 控件与 UIA 锚全部沿用（SET-UX-* 自动化不断链），只重组织与补省电开关。
+        var head = new StackPanel { Spacing = 2 };
+        head.Children.Add(new TextBlock { Text = UiStrings.PageGeneralTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        head.Children.Add(Hint(UiStrings.PageGeneralSubtitle));
+        page.Children.Add(head);
+
+        _hotkeyBox = new TextBox { Header = UiStrings.PageGeneralHotkeyHeader, Text = _runtime.Config.App.Hotkey, MaxWidth = 280, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_hotkeyBox, "hotkey-box"); // UIA 取证：热键驱动（SET-UX-11 场景 SJ）
         _hotkeyBox.LostFocus += (_, _) => SaveHotkey(); // SET-UX-01 单项保存：只写 Hotkey，不碰其他字段
         // SET-UX-11：生效时机与影响面写在控件旁；失败反馈行紧贴热键框（修复入口=上方框，改完即再注册）
@@ -40,7 +46,7 @@ internal sealed partial class SettingsWindow
         // BEACON-THEME-002：主题入口迁「外观」页卡片选择器（theme-box/theme-card-* 锚随迁），本页留指路
         // 界面语言（2026-10-14 用户单②）：看板/托盘即时生效（UiStrings.LanguageChanged 广播重画）；
         // 设置页正文已随 I18N-SETTINGS-1 批 4 全经 UiStrings 取词（切语言整窗重建）。语言名按惯例用本名不翻译。
-        _languageBox = new ComboBox { Header = UiStrings.SettingsLanguage, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
+        _languageBox = new ComboBox { Header = UiStrings.SettingsLanguage, MaxWidth = 240, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_languageBox, "language-box"); // UIA 取证：语言切换驱动
         foreach (var item in new[] { ("", UiStrings.SettingsLanguageAuto), ("zh", "中文"), ("en", "English") })
         {
@@ -54,7 +60,7 @@ internal sealed partial class SettingsWindow
         // 全局检查频率（2026-10-09 用户令）：组件级「检测间隔」优先，未设组件级的按此走；改后立即重建调度。
         // SET-UX-01：预设外合法旧值（如 120 秒）补「自定义」项按原值回显——此前无档可选且全字段回写会把它洗回默认。
         // SET-UX-10 正名：「检查频率」→「默认刷新间隔」（与组件行「此组件刷新频率」同一套继承词汇）。
-        _pollBox = new ComboBox { Header = UiStrings.PageGeneralPollHeader, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        _pollBox = new ComboBox { Header = UiStrings.PageGeneralPollHeader, MaxWidth = 300, HorizontalAlignment = HorizontalAlignment.Left };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_pollBox, "poll-interval-box"); // UIA 取证：检查频率改动驱动
         foreach (var preset in PollIntervalOptions.Presets)
         {
@@ -71,25 +77,47 @@ internal sealed partial class SettingsWindow
         }
         _pollBox.SelectedIndex = IndexOfTag(_pollBox, configuredPoll > 0 ? configuredPoll.ToString(CultureInfo.InvariantCulture) : "0");
         _pollBox.SelectionChanged += (_, _) => SavePoll(); // SET-UX-01 单项保存：只写 PollIntervalSeconds
+        // —— 分区 1：启动与入口（原型「启动与入口 / 改完立即生效」）——
+        page.Children.Add(SectionTitle(UiStrings.PageGeneralSectionStart));
+        page.Children.Add(Hint(UiStrings.PageGeneralSectionStartNote));
         page.Children.Add(new StackPanel
         {
             Spacing = 10,
             Children =
             {
-                _hotkeyBox,
-                Hint(UiStrings.PageGeneralHotkeyHint),
-                _hotkeyFeedback!,
                 _startupToggle,
                 // SET-UX-11：生效时机与影响面注明（写 HKCU Run 键保存即落，下次登录随 explorer 拉起）
                 Hint(UiStrings.PageGeneralStartupHint),
+                _hotkeyBox,
+                Hint(UiStrings.PageGeneralHotkeyHint),
+                _hotkeyFeedback!,
                 Hint(UiStrings.PageGeneralThemePointerHint),
                 _languageBox,
                 // SET-UX-11：语言覆盖面注明（看板/托盘/设置窗口即时，I18N-SETTINGS-1 批 4 起设置页正文已全迁）
                 Hint(UiStrings.PageGeneralLanguageHint),
-                _pollBox,
-                Hint(UiStrings.PageGeneralPollHint),
             },
         });
+        // —— 分区 2：刷新（原型「刷新 / 只影响没有单独设置频率的组件」）——
+        page.Children.Add(SectionTitle(UiStrings.PageGeneralSectionRefresh));
+        page.Children.Add(Hint(UiStrings.PageGeneralSectionRefreshNote));
+        _lowPowerToggle = new ToggleSwitch
+        {
+            Header = UiStrings.PageGeneralLowPower,
+            IsOn = _runtime.Config.App.LowPowerReducePolling,
+        };
+        page.Children.Add(new StackPanel
+        {
+            Spacing = 10,
+            Children =
+            {
+                _pollBox,
+                Hint(UiStrings.PageGeneralPollHint),
+                _lowPowerToggle,
+                Hint(UiStrings.PageGeneralLowPowerDesc),
+            },
+        });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_lowPowerToggle, "low-power-poll-toggle");
+        _lowPowerToggle.Toggled += (_, _) => SaveLowPowerPolling();
         page.Children.Add(Hint(UiStrings.PageGeneralDesktopPointerHint));
         page.Children.Add(BuildAboutSection());
         return page;
@@ -142,7 +170,76 @@ internal sealed partial class SettingsWindow
                 }
             }
         }
+
+        // V2-COMPONENTS-1（2026-12-02 用户令 v2 原型落地，原型 §components）：数据能力 → 可用样式对照。
+        // 说明性卡片区（只读，无开关）——UI 筛选样式的唯一依据是什么、每类数据能选哪些样式。
+        page.Children.Add(SectionTitle(UiStrings.PageComponentsCapabilityTitle));
+        page.Children.Add(Hint(UiStrings.PageComponentsCapabilityNote));
+        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapPercent, UiStrings.PageComponentsCapPercentDesc,
+            [UiStrings.PageComponentsStyleBar, UiStrings.PageComponentsStylePool, UiStrings.PageComponentsStyleAquarium]));
+        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapMultiWindow, UiStrings.PageComponentsCapMultiWindowDesc,
+            [UiStrings.PageComponentsStyleBar, UiStrings.PageComponentsStylePool, UiStrings.PageComponentsStyleAquarium]));
+        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapMultiMetric, UiStrings.PageComponentsCapMultiMetricDesc,
+            [UiStrings.PageComponentsStyleLine]));
+        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapAmount, UiStrings.PageComponentsCapAmountDesc,
+            [UiStrings.PageComponentsStyleLine]));
+        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapStatus, UiStrings.PageComponentsCapStatusDesc,
+            [UiStrings.PageComponentsStyleLine]));
         return page;
+    }
+
+    /// <summary>数据能力对照单行（V2-COMPONENTS-1）：左侧能力名+依据描述，右侧样式 chip 组；
+    /// 只读展示（原型语义「这是 UI 筛选样式的唯一依据」）。</summary>
+    private UIElement BuildCapabilityRow(string title, string desc, string[] chips)
+    {
+        var card = new Border
+        {
+            Padding = new Thickness(12, 8, 12, 8),
+            CornerRadius = DesignTokens.RadiusCard,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+        };
+        var grid = new Grid { ColumnSpacing = 12 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = DesignTokens.FontBody,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        });
+        left.Children.Add(new TextBlock
+        {
+            Text = desc,
+            FontSize = DesignTokens.FontFootnote + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        Grid.SetColumn(left, 0);
+        grid.Children.Add(left);
+        var chipRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var chip in chips)
+        {
+            chipRow.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+                BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+                BorderThickness = new Thickness(1),
+                CornerRadius = DesignTokens.RadiusControl,
+                Padding = new Thickness(7, 1, 7, 2),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = chip,
+                    FontSize = DesignTokens.FontFootnote + 1,
+                    Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                },
+            });
+        }
+        Grid.SetColumn(chipRow, 1);
+        grid.Children.Add(chipRow);
+        card.Child = grid;
+        return card;
     }
 
     /// <summary>组件中心四列表头（SET-UX-04，2026-11-24 原型落地批2）：与行内 Grid 同列宽，
@@ -542,10 +639,13 @@ internal sealed partial class SettingsWindow
             }
         };
 
-        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        links.Children.Add(checkButton);
-        links.Children.Add(downloadButton);
-        links.Children.Add(AboutLinkButton(UiStrings.PageAboutHomepage, "https://github.com/cuihairu/beacon"));
+        // SOURCES-UX：4 按钮 2×2 等宽 Grid（原横排窄列会截掉末尾两个）
+        var links = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
+        for (var i = 0; i < 2; i++)
+        {
+            links.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+            links.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
         var galleryButton = new Button { Content = UiStrings.PageCenterTitle, HorizontalAlignment = HorizontalAlignment.Left };
         galleryButton.Click += (_, _) =>
         {
@@ -555,7 +655,13 @@ internal sealed partial class SettingsWindow
                 _gallery.Activate();
             }
         };
-        links.Children.Add(galleryButton);
+        var linkButtons = new[] { checkButton, downloadButton, AboutLinkButton(UiStrings.PageAboutHomepage, "https://github.com/cuihairu/beacon"), galleryButton };
+        for (var i = 0; i < linkButtons.Length; i++)
+        {
+            Grid.SetRow(linkButtons[i], i / 2);
+            Grid.SetColumn(linkButtons[i], i % 2);
+            links.Children.Add(linkButtons[i]);
+        }
         panel.Children.Add(links);
 
         panel.Children.Add(new TextBlock
@@ -666,6 +772,14 @@ internal sealed partial class SettingsWindow
         _runtime.Config.App.PollIntervalSeconds = int.TryParse(TagOf(_pollBox), NumberStyles.Integer, CultureInfo.InvariantCulture, out var pollSeconds) && pollSeconds > 0 ? pollSeconds : 0;
         _runtime.Config.SaveApp();
         SettingsApplied?.Invoke(); // 频率变更重建调度走 ApplySettingsEffects（未变不动，避免全量重拉）
+    }
+
+    /// <summary>V2-GENERAL-1：省电时减少刷新落库（偏好字段；运行时拉长间隔由 WidgetHost 读本字段实现）。</summary>
+    private void SaveLowPowerPolling()
+    {
+        _runtime.Config.App.LowPowerReducePolling = _lowPowerToggle.IsOn;
+        _runtime.Config.SaveApp();
+        SettingsApplied?.Invoke(); // 重建调度让省电档下一拍即为新间隔
     }
     // —— 导入导出（B-802）：五份配置单文件（含自定义动作）；secrets 绝不入包，导入后按 credentialRef 提示重录 ——
 

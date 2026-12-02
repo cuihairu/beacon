@@ -138,6 +138,10 @@ public partial class App : Application
     private void Startup()
     {
         Dispatcher = DispatcherQueue.GetForCurrentThread();
+        // V2-GENERAL-1 省电档：Core 平台无关，电池状态在此注入（WinRT PowerManager；
+        // 无电池台式机 BatteryStatus=NotPresent → false，零行为变更）。设置改动重建调度时重读。
+        LowPowerState.IsBatteryPowered = static () =>
+            global::Windows.System.Power.PowerManager.BatteryStatus != global::Windows.System.Power.BatteryStatus.NotPresent;
         Services = BuildServices();
         _logger = Services.GetRequiredService<ILogger<App>>();
         DispatcherQueueGuard.SetLogger(_logger); // 派发兜底日志面（此前 CrashLog 独立兜底）

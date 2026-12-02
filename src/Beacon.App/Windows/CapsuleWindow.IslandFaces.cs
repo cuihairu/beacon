@@ -87,6 +87,26 @@ public sealed partial class CapsuleWindow
     {
         var color = _palette.SeverityColor(face.Severity);
         var track = ThemeColors.Halo(color, 80);
+        // V2-STYLE-3：岛位置样式档改变进度几何——pool=环、bar/aquarium=条（岛空间紧，
+        // aquarium 以整条满宽呈现，波纹由条填充表达，不放整行水族箱）。无进度/chip 面不受影响。
+        if (face.Kind == "bar" && string.Equals(face.Style, ProgressStyles.Pool, StringComparison.Ordinal))
+        {
+            return Components.RingProgressBadge.Build(IslandRingSize, IslandRingThickness,
+                face.Progress ?? 0, color, track, face.Metric.Length > 0 ? face.Metric : face.Text, ThemeColors.IslandText());
+        }
+        if (face.Kind == "bar" && string.Equals(face.Style, ProgressStyles.Aquarium, StringComparison.Ordinal))
+        {
+            var aqua = Components.BarProgressBadge.Build(IslandBarWidth + 18, IslandBarThickness + 2,
+                face.Progress ?? 0, color, track);
+            if (face.Metric.Length == 0)
+            {
+                return aqua;
+            }
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(new TextBlock { Text = face.Metric, FontSize = 11, Foreground = new SolidColorBrush(ThemeColors.IslandText()) });
+            row.Children.Add(aqua);
+            return row;
+        }
         return face.Kind switch
         {
             "ring" => Components.RingProgressBadge.Build(IslandRingSize, IslandRingThickness,

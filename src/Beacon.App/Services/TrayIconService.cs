@@ -114,7 +114,7 @@ internal sealed class TrayIconService : IDisposable
         _nid.uFlags = NativeMethods.NIF_MESSAGE | NativeMethods.NIF_ICON | NativeMethods.NIF_TIP;
     }
 
-    /// <summary>随总体 Severity 着色（B-503 绿/黄/红/灰；B-706 起按配置色运行时绘制）：聚合变化 ≤1 刷新周期内调用。</summary>
+    /// <summary>随总体 Severity 着色（5 级 + 离线；B-706 起按配置色运行时绘制）：聚合变化 ≤1 刷新周期内调用。</summary>
     public void SetSeverity(Severity severity)
     {
         if (!_added)
@@ -145,9 +145,11 @@ internal sealed class TrayIconService : IDisposable
         }
         var file = severity switch
         {
-            Severity.Success or Severity.Info => "tray-success.ico",
+            Severity.Success => "tray-success.ico",
+            Severity.Info => "tray-info.ico",
             Severity.Warning => "tray-warning.ico",
-            Severity.Error or Severity.Critical => "tray-error.ico",
+            Severity.Error => "tray-error.ico",
+            Severity.Critical => "tray-critical.ico",
             _ => "tray-idle.ico",
         };
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", file);

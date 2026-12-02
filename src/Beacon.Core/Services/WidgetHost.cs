@@ -165,11 +165,14 @@ public sealed class WidgetHost : IAsyncDisposable
     private void RegisterWidgets()
     {
         var globalPoll = _config.App.PollIntervalSeconds;
+        // V2-GENERAL-1 省电档：用户开启 + 宿主报告电池供电时，把生效间隔 ×2（不做平台判断——
+        // Core 平台无关，电池状态由 App 注入 LowPowerState.IsBatteryPowered；未注入默认 false 零行为变更）。
+        var lowPower = _config.App.LowPowerReducePolling && LowPowerState.IsBatteryPowered();
         foreach (var widget in _config.Widgets)
         {
             // 覆盖间隔：null=调度器按刷新档策略表走（manual 档=不自动刷新）
             TimeSpan? intervalOverride = RefreshIntervalResolver.EffectiveOverrideSeconds(widget.RefreshIntervalSeconds, globalPoll) is { } seconds
-                ? TimeSpan.FromSeconds(seconds)
+                ? TimeSpan.FromSeconds(seconds * (lowPower ? LowPowerState.IntervalFactor : 1))
                 : null;
             _scheduler.Register(new WidgetRegistration(widget.Id, widget.ConnectionId, widget.RefreshTier, intervalOverride));
         }

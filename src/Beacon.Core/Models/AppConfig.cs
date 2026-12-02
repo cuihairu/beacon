@@ -30,6 +30,10 @@ public sealed class AppConfig
     /// <summary>全局检查频率（秒，0=按各组件刷新档策略表，默认）。设置「检查频率」落点：
     /// 组件级检测间隔优先，未设组件级的按此值走（2026-10-09 用户令：轮询节奏可配）。</summary>
     public int PollIntervalSeconds { get; set; } = 0;
+    /// <summary>V2-GENERAL-1（2026-12-02 v2 原型落地）：省电时减少刷新——电池供电时自动拉长间隔。
+    /// 增量可选字段默认 true（存量配置缺键=沿用原型默认）；运行时尚未接电池状态检测，
+    /// 当前仅作偏好落库与 UI 呈现（不假装在运行时生效——接线点见 RefreshScheduler 电池感知待办）。</summary>
+    public bool LowPowerReducePolling { get; set; } = true;
     /// <summary>界面语言（2026-10-14 用户单②）："" = 跟随系统 UI 文化（zh 族 → 中文，其余英文）；
     /// "zh"/"en" 显式。切换即时生效面 = 看板 + 托盘菜单（设置页存量中文文案暂未整体迁移）。</summary>
     public string Language { get; set; } = "";

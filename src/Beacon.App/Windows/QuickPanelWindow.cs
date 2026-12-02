@@ -28,7 +28,7 @@ internal sealed record RecentEvent(DateTimeOffset At, WidgetState State);
 /// 尺寸/位置记忆走 shell-state（ShellStateStore.QuickPanelLayout，PinLayoutMath 锚点口径）；
 /// 事件动态（时间线 时刻/级别/来源/摘要）为左主区。
 /// 重设计方案 B（2026-11-11 用户拍板，主从反转；原型 board-redesign.html 方案 B）：
-/// 头带（点阵把手 affordance + 品牌标 #d4234a）→ 左「现在」296px 固定列（聚合状态灯 + OverallSummary +
+/// 头带（点阵把手 affordance + 品牌标 #e0607f）→ 左「现在」296px 固定列（聚合状态灯 + OverallSummary +
 /// 「需要关注」告警项列表占最大视觉权重 + 概览来源卡收底）与右时间线主区（rail 时间轴 + 跨日日期）+ 通知段
 /// （MaxHeight 硬顶全消、段内滚动）→ 状态脚条（运行中/正常计数 + 交互提示）；空态文案三处。
 /// 常驻档（config.keepQuickPanelOpen，托盘菜单 Keep Panel Open 打勾）：失焦不自隐，面板一直在。
@@ -371,7 +371,7 @@ public sealed partial class QuickPanelWindow : Window
     }
 
     /// <summary>主题/品牌 chrome 色挂载（方案 B）：脚条色点走 UiPalette 实时读 config、把手点阵弱灰、
-    /// 品牌标恒 #d4234a（ThemeColors.Brand，级别色两系不混用）。
+    /// 品牌标恒 #e0607f（ThemeColors.Brand，级别色两系不混用）。
     /// Loaded 与 ActualThemeChanged 双挂。</summary>
     private void ApplyBoardChrome()
     {

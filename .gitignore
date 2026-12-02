@@ -36,7 +36,9 @@
 # Executables
 *.exe
 *.out
-*.app
+# macOS app bundles are not used in this Windows project. The previous `*.app`
+# rule matched the Beacon.App source directory (case-insensitive on Windows) and
+# silently hid every new .cs file under src/Beacon.App/** from git status.
 
 # Build directories
 build/

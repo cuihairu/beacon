@@ -28,9 +28,130 @@ internal sealed partial class SettingsWindow
     private UIElement BuildActionsPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle(UiStrings.ProviderActions));
-        page.Children.Add(BuildActionEditorSection());
+        // V2-ACTIONS-1（2026-12-02 v2 原型落地）：页头 + 两种起点说明 + 信号→建议动作 + 动作库编辑器
+        // + 执行结果说明。原有编辑器/落库链/UIA 锚全部保留（新分区只加说明卡，不重写执行链）。
+        var head = new StackPanel { Spacing = 2 };
+        head.Children.Add(new TextBlock { Text = UiStrings.ProviderActions, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        head.Children.Add(Hint(UiStrings.PageActionsSubtitle));
+        page.Children.Add(head);
+
+        page.Children.Add(SectionTitle(UiStrings.PageActionsOrigins));
+        page.Children.Add(Hint(UiStrings.PageActionsOriginsNote));
+        var origins = new Grid { ColumnSpacing = 10 };
+        origins.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        origins.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        origins.Children.Add(BuildOriginCard(UiStrings.PageActionsOriginPassive, UiStrings.PageActionsOriginPassiveTag,
+            UiStrings.PageActionsOriginPassiveFlow, UiStrings.PageActionsOriginPassiveDesc, 0));
+        origins.Children.Add(BuildOriginCard(UiStrings.PageActionsOriginActive, UiStrings.PageActionsOriginActiveTag,
+            UiStrings.PageActionsOriginActiveFlow, UiStrings.PageActionsOriginActiveDesc, 1));
+        page.Children.Add(origins);
+        page.Children.Add(Hint(UiStrings.PageActionsOriginsFooter));
+
+        page.Children.Add(SectionTitle(UiStrings.PageActionsSignals));
+        page.Children.Add(Hint(UiStrings.PageActionsSignalsNote));
+        page.Children.Add(BuildSignalActionTable());
+
+        page.Children.Add(SectionTitle(UiStrings.PageActionsLibrary));
+        page.Children.Add(Hint(UiStrings.PageActionsLibraryNote));
+        page.Children.Add(BuildActionEditorSection()); // 原有「动作库清单 + 新建动作表单」完整保留
+
+        page.Children.Add(SectionTitle(UiStrings.PageActionsOutcome));
+        page.Children.Add(Hint(UiStrings.PageActionsOutcomeNote));
+        page.Children.Add(new Border
+        {
+            Padding = new Thickness(12, 8, 12, 8),
+            CornerRadius = DesignTokens.RadiusCard,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+            Child = new TextBlock
+            {
+                Text = UiStrings.PageActionsOutcomeDesc,
+                FontSize = DesignTokens.FontBody,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                TextWrapping = TextWrapping.Wrap,
+            },
+        });
         return page;
+    }
+
+    /// <summary>两种起点卡（状态在前 / 动作在前）：类型徽标 + 流程线 + 说明（v2 原型 origin-card 等价物）。</summary>
+    private UIElement BuildOriginCard(string title, string tag, string flow, string desc, int column)
+    {
+        var card = new Border
+        {
+            Padding = new Thickness(12),
+            CornerRadius = DesignTokens.RadiusCard,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+        };
+        var body = new StackPanel { Spacing = 8 };
+        var head = new Grid { ColumnSpacing = 8 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.Children.Add(new TextBlock { Text = title, FontSize = DesignTokens.FontBody, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        var chip = new Border
+        {
+            Background = new SolidColorBrush(column == 0 ? ThemeColors.AccentFill() : ThemeColors.StatusWarn()),
+            CornerRadius = DesignTokens.RadiusControl,
+            Padding = new Thickness(6, 1, 6, 2),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Child = new TextBlock
+            {
+                Text = tag,
+                FontSize = DesignTokens.FontFootnote,
+                Foreground = new SolidColorBrush(ThemeColors.IconOnTint(column == 0 ? ThemeColors.AccentFill() : ThemeColors.StatusWarn())),
+            },
+        };
+        Grid.SetColumn(chip, 1);
+        head.Children.Add(chip);
+        body.Children.Add(head);
+        body.Children.Add(new TextBlock
+        {
+            Text = flow,
+            FontSize = DesignTokens.FontFootnote + 1,
+            Foreground = new SolidColorBrush(ThemeColors.AccentText()),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        body.Children.Add(new TextBlock
+        {
+            Text = desc,
+            FontSize = DesignTokens.FontFootnote + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        card.Child = body;
+        Grid.SetColumn(card, column);
+        return card;
+    }
+
+    /// <summary>信号 → 建议动作表：从真实 WidgetTypeDescriptor.Actions 派生的只读说明（不替用户决定）。
+    /// 只读呈现「有哪些动作可用」，执行入口仍在组件行内/详情窗（副作用先确认）。</summary>
+    private UIElement BuildSignalActionTable()
+    {
+        var card = new Border
+        {
+            Padding = new Thickness(10, 8, 10, 8),
+            CornerRadius = DesignTokens.RadiusCard,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+        };
+        var list = new StackPanel { Spacing = 4 };
+        foreach (var descriptor in AllWidgetDescriptors().Where(d => WidgetActionCatalog.HasActions(d.Type)).Take(8))
+        {
+            // 真实内置动作键 → UiStrings 人话标签（与详情窗 ACTIONS 区同源，不另编文案）
+            var capability = WidgetActionCatalog.Of(descriptor.Type);
+            var actions = string.Join(" · ", capability.BuiltIn.Concat(capability.Configurable));
+            list.Children.Add(new TextBlock
+            {
+                Text = $"{descriptor.DisplayName}  →  {actions}",
+                FontSize = DesignTokens.FontBody,
+                Foreground = new SolidColorBrush(ThemeColors.Label()),
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        if (list.Children.Count == 0)
+        {
+            list.Children.Add(Hint("当前没有组件声明可用动作。"));
+        }
+        card.Child = list;
+        return card;
     }
 
     // —— 页面：高级（诊断 + 导入导出 + 通知规则） ——
@@ -38,11 +159,23 @@ internal sealed partial class SettingsWindow
     private UIElement BuildAdvancedPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle(UiStrings.ProviderDiagnose));
-        page.Children.Add(Hint(UiStrings.ProviderDiagnoseHint));
-        page.Children.Add(SectionTitle(UiStrings.ProviderImportExport));
-        page.Children.Add(BuildImportExportSection());
-        page.Children.Add(SectionTitle(UiStrings.ProviderNotificationRules));
+        // V2-ADVANCED-1（2026-12-02 v2 原型落地）：页头 + 「配置」「诊断」两分区；
+        // 原导入导出/通知规则/诊断日志全保留，新增「恢复默认布局」（只重置桌面位置，不删连接/组件）。
+        var head = new StackPanel { Spacing = 2 };
+        head.Children.Add(new TextBlock { Text = UiStrings.PageAdvancedTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        head.Children.Add(Hint(UiStrings.PageAdvancedSubtitle));
+        page.Children.Add(head);
+
+        page.Children.Add(SectionTitle(UiStrings.PageAdvancedConfig));
+        page.Children.Add(new Border
+        {
+            Padding = new Thickness(12, 8, 12, 8),
+            CornerRadius = DesignTokens.RadiusCard,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+            Child = new StackPanel { Spacing = 6, Children = { BuildImportExportSection() } },
+        });
+        page.Children.Add(SectionTitle(UiStrings.PageAdvancedRules));
+        page.Children.Add(Hint(UiStrings.PageAdvancedRulesDesc));
         page.Children.Add(new TextBlock
         {
             FontSize = DesignTokens.FontBody,
@@ -57,7 +190,34 @@ internal sealed partial class SettingsWindow
             Text = UiStrings.ProviderRulesHint,
             TextWrapping = TextWrapping.Wrap,
         });
+
+        page.Children.Add(SectionTitle(UiStrings.PageAdvancedDiagnostics));
+        page.Children.Add(Hint(UiStrings.ProviderDiagnoseHint));
+        var resetLayout = new Button { Content = UiStrings.PageAdvancedResetLayout };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(resetLayout, "advanced-reset-layout");
+        resetLayout.Click += (_, _) => ResetDesktopLayout();
+        page.Children.Add(new StackPanel { Spacing = 6, Children = { Hint(UiStrings.PageAdvancedResetLayoutDesc), resetLayout } });
         return page;
+    }
+
+    /// <summary>恢复默认布局（v2 原型 §advanced）：只重置 PinLayout 到默认锚点，不删连接/组件/隐藏集。</summary>
+    private void ResetDesktopLayout()
+    {
+        var defaultLayout = new PinLayout
+        {
+            Monitor = MonitorService.Primary() is { } primary ? PinnedHostWindow.Identity(primary) : "",
+            Anchor = PinAnchor.TopRight,
+            OffsetDips = PinLayoutMath.DefaultOffset,
+            Collapsed = false,
+        };
+        foreach (var widget in _runtime.Config.Widgets)
+        {
+            widget.PinLayout = defaultLayout;
+            _runtime.Config.UpsertWidget(widget);
+        }
+        _runtime.Config.Pins.Tiles.Clear();
+        _runtime.Config.SaveApp();
+        PinsChanged?.Invoke(); // L0 重建取新位置
     }
 
     // —— 动作编辑器（自定义动作页全局库 / 向导步骤③按类型限定共用，actions.json；详情窗 ACTIONS 区按 widgetType 过滤出现）：
@@ -68,7 +228,7 @@ internal sealed partial class SettingsWindow
     {
         _actionListScope = presetScope;
         var types = limitTypes ?? ["http", "webhook", "local.command", "open.url", WidgetActionCatalog.WorkflowDispatchType];
-        _actionTypeBox = new ComboBox { Header = UiStrings.ActionType, Width = 220 };
+        _actionTypeBox = new ComboBox { Header = UiStrings.ActionType };
         foreach (var type in types)
         {
             _actionTypeBox.Items.Add(new ComboBoxItem { Content = UiStrings.ActionTypeLabel(type), Tag = type });
@@ -76,25 +236,25 @@ internal sealed partial class SettingsWindow
         _actionTypeBox.SelectedIndex = 0;
         _actionTypeBox.SelectionChanged += (_, _) => SyncActionFields();
 
-        _actionNameBox = new TextBox { Header = UiStrings.ActionsName, Width = 160, PlaceholderText = UiStrings.ActionsNamePlaceholder };
+        _actionNameBox = new TextBox { Header = UiStrings.ActionsName, PlaceholderText = UiStrings.ActionsNamePlaceholder };
         _actionConfirmBox = new ToggleSwitch { Header = UiStrings.ActionsConfirm, IsOn = true, OnContent = "", OffContent = "", Margin = new Thickness(0, 0, 8, 0) };
+        // SOURCES-UX：长说明从 Header 下沉，短 Header 防窄列换行
         _actionScopeBox = new TextBox
         {
-            Header = UiStrings.ActionsScope,
-            Width = 240,
+            Header = UiStrings.ActionsScopeShort,
             PlaceholderText = "http.status / github.actions.runs …",
             Text = presetScope ?? "",
         };
 
-        _actionUrlBox = new TextBox { Header = UiStrings.ActionsUrl, Width = 300, PlaceholderText = "http://192.168.5.9:8080/build" };
-        _actionMethodBox = new TextBox { Header = UiStrings.ActionsMethod, Width = 160, PlaceholderText = "POST" };
-        _actionBodyBox = new TextBox { Header = UiStrings.ActionsBody, Width = 300, PlaceholderText = "{\"job\":\"release\"}" };
-        _actionCommandBox = new TextBox { Header = UiStrings.ActionsCommand, Width = 300, PlaceholderText = "C:\\build\\trigger.cmd" };
-        _actionArgsBox = new TextBox { Header = UiStrings.ActionsArgs, Width = 300, PlaceholderText = "--job release" };
-        _actionWorkDirBox = new TextBox { Header = UiStrings.ActionsWorkDir, Width = 300 };
+        _actionUrlBox = new TextBox { Header = UiStrings.ActionsUrl, PlaceholderText = "http://192.168.5.9:8080/build" };
+        _actionMethodBox = new TextBox { Header = UiStrings.ActionsMethod, PlaceholderText = "POST" };
+        _actionBodyBox = new TextBox { Header = UiStrings.ActionsBody, PlaceholderText = "{\"job\":\"release\"}" };
+        _actionCommandBox = new TextBox { Header = UiStrings.ActionsCommand, PlaceholderText = "C:\\build\\trigger.cmd" };
+        _actionArgsBox = new TextBox { Header = UiStrings.ActionsArgs, PlaceholderText = "--job release" };
+        _actionWorkDirBox = new TextBox { Header = UiStrings.ActionsWorkDir };
         // gh.workflow_dispatch：workflow 缺省可由组件状态 payload 回落（GitHubWorkflowArgs.Resolve），branch 缺省 main
-        _actionWorkflowBox = new TextBox { Header = UiStrings.ActionsWorkflow, Width = 300, PlaceholderText = "ci.yml" };
-        _actionBranchBox = new TextBox { Header = UiStrings.ActionsBranch, Width = 160, PlaceholderText = "main" };
+        _actionWorkflowBox = new TextBox { Header = UiStrings.ActionsWorkflow, PlaceholderText = "ci.yml" };
+        _actionBranchBox = new TextBox { Header = UiStrings.ActionsBranch, PlaceholderText = "main" };
 
         var save = new Button { Content = UiStrings.ActionsSave };
         save.Click += (_, _) => SaveAction();
@@ -102,27 +262,45 @@ internal sealed partial class SettingsWindow
         _actionFeedback = new TextBlock { FontSize = DesignTokens.FontBody, TextWrapping = TextWrapping.Wrap };
         _actionList = new StackPanel { Spacing = 4 };
 
+        // SOURCES-UX：并排字段走等宽两列 Grid（MinWidth=0 防挤压），不再定宽横排留白/截断
+        static Grid FieldRow(params FrameworkElement[] fields)
+        {
+            var grid = new Grid { ColumnSpacing = 10 };
+            foreach (var _ in fields)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+            }
+            for (var i = 0; i < fields.Length; i++)
+            {
+                Grid.SetColumn(fields[i], i);
+                grid.Children.Add(fields[i]);
+            }
+            return grid;
+        }
+
         var form = new StackPanel { Spacing = 8 };
-        form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _actionTypeBox, _actionNameBox } });
-        // UI/UX 审计：URL+Method、命令+参数各并一行——原 9 行纵向表单按类型显隐后可视 5 行，
-        // 压缩到 6 行容器（可视 4 行），动作列表不再被推出首屏
-        form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _actionUrlBox, _actionMethodBox } });
+        form.Children.Add(FieldRow(_actionTypeBox, _actionNameBox));
+        form.Children.Add(FieldRow(_actionUrlBox, _actionMethodBox));
         form.Children.Add(_actionBodyBox);
-        form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _actionCommandBox, _actionArgsBox } });
+        form.Children.Add(FieldRow(_actionCommandBox, _actionArgsBox));
         form.Children.Add(_actionWorkDirBox);
-        form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _actionWorkflowBox, _actionBranchBox } });
-        form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _actionScopeBox, _actionConfirmBox, save } });
+        form.Children.Add(FieldRow(_actionWorkflowBox, _actionBranchBox));
+        form.Children.Add(FieldRow(_actionScopeBox, _actionConfirmBox));
+        form.Children.Add(FieldHint(UiStrings.ActionsScope));
+        // 主操作居右（WinUI 惯例），与连接表单同语言
+        form.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = DesignTokens.RowInline,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 4, 0, 0),
+            Children = { save },
+        });
         form.Children.Add(_actionFeedback);
         form.Children.Add(_actionList);
         SyncActionFields();
         RebuildActionList();
-        return new Border
-        {
-            Padding = new Thickness(10),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(SeverityPalette.Rgb(30, 31, 38, 40)),
-            Child = form,
-        };
+        return Card(form);
     }
 
     /// <summary>参数字段按类型显隐：http=URL/Method/Body；webhook=URL/Body；local.command=命令/参数/目录；open.url=URL；
@@ -256,12 +434,17 @@ internal sealed partial class SettingsWindow
             var scope = scopeType is null
                 ? (scoped ? $" · {widgetType}" : "")
                 : (scoped ? $" · {UiStrings.ProviderStepScopeType}" : $" · {UiStrings.ProviderStepScopeAll}");
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            // SOURCES-UX：Grid 星号列放动作名（省略）+ Auto 列放删除，避免长名字把删除挤出
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(new TextBlock
             {
                 Text = $"{action.Name ?? action.Id} · {UiStrings.ActionTypeLabel(action.Type)}{(action.RequireConfirmation ? $" · {UiStrings.ActionsNeedsConfirm}" : "")}{scope}",
                 FontSize = DesignTokens.FontBody,
                 VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.NoWrap,
             });
             if (deletable)
             {
@@ -274,6 +457,7 @@ internal sealed partial class SettingsWindow
                     SettingsApplied?.Invoke(); // 删除同保存口径：详情窗按钮即时消失
                     RebuildActionList();
                 };
+                Grid.SetColumn(delete, 1);
                 row.Children.Add(delete);
             }
             _actionList.Children.Add(row);
@@ -288,7 +472,9 @@ internal sealed partial class SettingsWindow
 
     private StackPanel? _sourceRecommend; // SET-UX-09：下一步推荐区（测试状态驱动重建）
 
-    private UIElement BuildProviderPage(ModuleDef module)
+    /// <param name="fromSources">SOURCES-UX：从「数据来源」页内嵌时外层 StatusRow 已显示服务名，
+    /// 这里不再重复一遍图标+名字+状态，避免同名两次；独立导航（旧路径）仍自建页头。</param>
+    private UIElement BuildProviderPage(ModuleDef module, bool fromSources = false)
     {
         var type = module.ConnectionType!;
         var connections = _runtime.Config.Connections.Where(c => c.Type == type).ToList();
@@ -297,38 +483,43 @@ internal sealed partial class SettingsWindow
             .ToList();
 
         var page = PageShell();
-        page.Children.Add(new StackPanel
+        if (!fromSources)
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            Children =
+            page.Children.Add(new StackPanel
             {
-                MakeModuleIcon(module),
-                new StackPanel
+                Orientation = Orientation.Horizontal,
+                Spacing = 12,
+                Children =
                 {
-                    Spacing = 2,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Children =
+                    MakeModuleIcon(module),
+                    new StackPanel
                     {
-                        new TextBlock { Text = module.DisplayName, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
-                        new TextBlock
+                        Spacing = 2,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Children =
                         {
-                            Text = ProviderStatus(module, connections, widgets.Count),
-                            FontSize = DesignTokens.FontCaptionEmphasis,
-                            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-                            TextWrapping = TextWrapping.Wrap,
+                            new TextBlock { Text = module.DisplayName, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+                            new TextBlock
+                            {
+                                Text = ProviderStatus(module, connections, widgets.Count),
+                                FontSize = DesignTokens.FontCaptionEmphasis,
+                                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                                TextWrapping = TextWrapping.Wrap,
+                            },
                         },
                     },
                 },
-            },
-        });
+            });
+        }
         // SET-UX-09：页头直给能力一句话——用户不用先建连接才知道这页能读到什么
         page.Children.Add(Hint(ProviderReads(type)));
         // WIZARD-3STEP-1：三步步骤条（数据源 → 展示 → 动作），原型 03-sources 三段式；节点状态随连接测试、
         // 组件增删、类型选择刷新（RefreshProviderSteps），UIA 锚 provider-step-{source|display|action} + ItemStatus
         page.Children.Add(BuildProviderStepBar());
 
-        page.Children.Add(SectionTitle(UiStrings.ProviderStepSource));
+        // SOURCES-UX：步骤条已标「1. 数据源」，这里不再重复该大字，改用原型 §sources 的「连接设置」分区语言
+        page.Children.Add(SectionTitle(UiStrings.PageSourcesConnectionsTitle));
+        page.Children.Add(Hint(UiStrings.PageSourcesConnectionsNote));
         _connectionList = new StackPanel { Spacing = 6 };
         _connectionStateLabels.Clear(); // SET-UX-09：页面重建后旧 chip 引用作废
         foreach (var connection in connections)
@@ -348,7 +539,7 @@ internal sealed partial class SettingsWindow
         page.Children.Add(_connFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connFeedback, "conn-feedback"); // UIA 取证：测试反馈文本可硬断言
 
-        page.Children.Add(SectionTitle(UiStrings.ProviderStepDisplay));
+        page.Children.Add(SectionTitle(UiStrings.ProviderWidgetsSection));
         _widgetList = new StackPanel { Spacing = 6 };
         foreach (var widget in widgets)
         {
@@ -370,7 +561,7 @@ internal sealed partial class SettingsWindow
         page.Children.Add(_widgetFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap });
         // WIZARD-3STEP-1 步骤③：按步骤②选中的组件类型联动——有动作能力才展开（内置动作只读清单 + 本类型已生效动作
         // + 内嵌动作编辑器，作用域预填本类型）；两步组件显示「无可用动作」而非隐藏整步
-        page.Children.Add(SectionTitle(UiStrings.ProviderStepAction));
+        page.Children.Add(SectionTitle(UiStrings.ProviderActionsSection));
         page.Children.Add(BuildActionStep());
         // SET-UX-09：组件树编辑器收进折叠区（高级语义；编辑器无既有 UIA 锚，折叠不影响取证）
         page.Children.Add(new Expander

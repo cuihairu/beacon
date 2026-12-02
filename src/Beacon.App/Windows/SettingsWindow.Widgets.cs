@@ -93,13 +93,7 @@ internal sealed partial class SettingsWindow
         form.Children.Add(_widgetColorBox);
         form.Children.Add(_widgetPinBox);
         form.Children.Add(save);
-        var root = new Border
-        {
-            Padding = new Thickness(10),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(SeverityPalette.Rgb(30, 31, 38, 40)),
-            Child = form,
-        };
+        var root = Card(form);
         RebuildWidgetFields();
         RefreshWidgetConnectionOptions();
         return root;
@@ -286,8 +280,15 @@ internal sealed partial class SettingsWindow
                    + (missingConnection ? UiStrings.WidgetRowMissingConnection : ""),
             FontSize = DesignTokens.FontSubtitle,
             VerticalAlignment = VerticalAlignment.Center,
+            // SOURCES-UX：长标签省略而非把右侧按钮挤出可视区
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
         };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        // SOURCES-UX：Grid 星号列放标签 + Auto 列放按钮组（与连接行同语言）
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
 
         if (descriptor is { PinSupported: true })
         {
@@ -302,7 +303,7 @@ internal sealed partial class SettingsWindow
                 _runtime.ReloadWidgets(widget.Pinned ? [widget.Id] : null); // 开钉=重建注册+立即拉数（用户实测：以前首开不出数，关/开几次才显）
                 PinsChanged?.Invoke();
             };
-            row.Children.Add(pin);
+            actions.Children.Add(pin);
         }
 
         var delete = new Button { Content = UiStrings.CommonDelete };
@@ -329,10 +330,13 @@ internal sealed partial class SettingsWindow
         // UIA 取证/CI 入口（评审场景 AE）：每行样式入口稳定锚（与 widget-delete-{id} 同排布）
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(styleButton, $"style-button-{widget.Id}");
         styleButton.Click += (_, _) => OpenComponentStyleCenter(widget);
+        actions.Children.Add(styleButton);
+        actions.Children.Add(treeButton);
+        actions.Children.Add(delete);
+        Grid.SetColumn(label, 0);
+        Grid.SetColumn(actions, 1);
         row.Children.Add(label);
-        row.Children.Add(styleButton);
-        row.Children.Add(treeButton);
-        row.Children.Add(delete);
+        row.Children.Add(actions);
         return row;
     }
 

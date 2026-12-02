@@ -14,6 +14,19 @@ public static class ProgressStyles
 
     public const string Aquarium = "aquarium";
 
+    // —— V2-STYLE-3 按位置独立样式的位置键（四位置封闭词表，UI page.style.surface.* 同序）——
+    public const string SurfaceDesktop = "desktop";
+    public const string SurfaceIsland = "island";
+    public const string SurfaceBoard = "board";
+    public const string SurfaceDetail = "detail";
+
+    /// <summary>全部位置键（样式页 tabs / 批量读写 / 测试共用单源）。</summary>
+    public static readonly string[] Surfaces = [SurfaceDesktop, SurfaceIsland, SurfaceBoard, SurfaceDetail];
+
+    /// <summary>位置样式配置键前缀：widgets.json config 里按 "progressStyle.{surface}" 存各位置档
+    /// （与既有 "progressStyle" 全局组件覆盖同族；大小写不敏感字典、值仍走 Resolve fail-open）。</summary>
+    public const string SurfaceKeyPrefix = "progressStyle.";
+
     /// <summary>解析显示方式：缺省/空白/非法一律回 bar（fail-open 同 UiDensity 口径——
     /// 配置打错不构成换默认渲染路径的理由）。</summary>
     public static string Resolve(string? raw)
@@ -23,6 +36,37 @@ public static class ProgressStyles
             "aquarium" => Aquarium,
             _ => Bar,
         };
+
+    /// <summary>V2-STYLE-3 按位置解析显示方式（同一组件在各位置不同呈现的 Core 单源）：
+    /// ① 位置覆盖 config["progressStyle.{surface}"] 有值 → Resolve（非法回 bar）；
+    /// ② 旧组件级 config["progressStyle"] 有值 → Resolve（存量兼容，原 PinTile 行为）；
+    /// ③ 都没有 → Resolve(global)（外观/全局档）。未知 surface 直接走 ②③（fail-open，不炸）。
+    /// </summary>
+    public static string ResolveFor(
+        IReadOnlyDictionary<string, string>? config,
+        string? surface,
+        string? globalStyle)
+    {
+        if (config is not null && !string.IsNullOrWhiteSpace(surface)
+            && config.TryGetValue(SurfaceKeyPrefix + surface, out var perSurface)
+            && !string.IsNullOrWhiteSpace(perSurface))
+        {
+            return Resolve(perSurface);
+        }
+        if (config is not null && config.TryGetValue("progressStyle", out var legacy) && !string.IsNullOrWhiteSpace(legacy))
+        {
+            return Resolve(legacy);
+        }
+        return Resolve(globalStyle);
+    }
+
+    /// <summary>位置样式原始值（null=未设，继承全局/组件档）——设置页显示「跟随默认」用。</summary>
+    public static string? SurfaceOverride(IReadOnlyDictionary<string, string>? config, string? surface)
+        => config is not null && !string.IsNullOrWhiteSpace(surface)
+            && config.TryGetValue(SurfaceKeyPrefix + surface, out var value)
+            && !string.IsNullOrWhiteSpace(value)
+                ? value
+                : null;
 
     /// <summary>装饰性循环动画是否放行（水族箱波纹的 off 档静止门，B-707 同一纪律）：
     /// motion mode 显式 "off" = 静止；reduced/full/缺省 = 放行（波纹是常驻装饰，不是 full 档专属）。</summary>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Beacon info">
+  <defs>
+    <mask id="beacon-cutout-info">
+      <rect width="64" height="64" fill="#fff"/>
+      <circle cx="32" cy="32" r="14" fill="#000"/>
+    </mask>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="20" fill="#58a6ff" mask="url(#beacon-cutout-info)"/>
+</svg>

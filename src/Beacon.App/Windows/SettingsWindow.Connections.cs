@@ -46,16 +46,17 @@ internal sealed partial class SettingsWindow
         _connIdBox.Text = PrefillConnectionId(lockType); // 预填唯一 Id：不改即用，改了以用户为准（不再强制手填）
         _connTypeBox.SelectionChanged += (_, _) => PrefillConnectionIdIfUntouched();
         _connTypeBox.SelectionChanged += (_, _) => SyncUsageBoxVisibility();
-        _connEndpointBox = new TextBox { Header = ConnectionEndpointHeader(lockType), Width = 280, PlaceholderText = ConnectionEndpointHint(lockType) };
+        // SOURCES-UX：长说明从 Header 挪到输入框下方 hint（Header 超长会换行成三行，见截图）；
+        // Header 只留短标签，宽度按卡片自治（不再固定 280 导致右侧留白）。
+        _connEndpointBox = new TextBox { Header = ConnectionEndpointShortLabel(lockType), PlaceholderText = ConnectionEndpointHint(lockType) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connEndpointBox, "conn-endpoint-box");
         _connUsageBox = new TextBox
         {
             Header = UiStrings.ConnUsageEndpoint,
-            Width = 280,
             PlaceholderText = UiStrings.ConnUsageEndpointPlaceholder,
             Visibility = Visibility.Collapsed,
         };
-        _connTokenBox = new PasswordBox { Header = ConnectionTokenHeader(lockType), Width = 280 };
+        _connTokenBox = new PasswordBox { Header = ConnectionTokenShortLabel(lockType) };
         _connConsoleBox = new PasswordBox
         {
             Header = UiStrings.ConnConsoleCookie,
@@ -81,17 +82,27 @@ internal sealed partial class SettingsWindow
         var cancel = new Button { Content = UiStrings.ConnCancelEdit };
         cancel.Click += (_, _) => ResetConnectionEditor();
 
-        var form = new StackPanel { Spacing = 8, Padding = new Thickness(0, 4, 0, 0) };
-        form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _connTypeBox, _connIdBox } });
+        var form = new StackPanel { Spacing = 10, Padding = new Thickness(0, 2, 0, 0) };
+        // SOURCES-UX：类型/名称等宽并排（原固定宽度并排后右侧一大块留白）
+        var idRow = new Grid { ColumnSpacing = 12 };
+        idRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        idRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        Grid.SetColumn(_connTypeBox, 0);
+        Grid.SetColumn(_connIdBox, 1);
+        idRow.Children.Add(_connTypeBox);
+        idRow.Children.Add(_connIdBox);
+        form.Children.Add(idRow);
+        // 每个字段：短 Header 的控件 + 下方浅色说明（长说明曾塞进 Header，换行成三行）
         form.Children.Add(_connEndpointBox);
+        form.Children.Add(FieldHint(ConnectionEndpointHeader(lockType)));
         form.Children.Add(_connUsageBox);
         form.Children.Add(_connTokenBox);
+        form.Children.Add(FieldHint(ConnectionTokenHeader(lockType)));
         form.Children.Add(_connConsoleBox);
         form.Children.Add(gitHubRow);
         form.Children.Add(_connMimoLoginButton);
         SyncUsageBoxVisibility();
-        // 病灶 E（BEACON-FIX-1126）：保存/取消贴 form 底部、右对齐——WinUI 惯例主操作居右
-        // （「保存连接」最右，「取消编辑」在其左），长表单编辑完不再回找顶部
+        // 保存/取消贴 form 底部、右对齐（WinUI 惯例主操作居右）
         form.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -100,13 +111,7 @@ internal sealed partial class SettingsWindow
             Margin = new Thickness(0, 4, 0, 0),
             Children = { cancel, _connSaveButton },
         });
-        return new Border
-        {
-            Padding = new Thickness(10),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(SeverityPalette.Rgb(30, 31, 38, 40)),
-            Child = form,
-        };
+        return Card(form, 14);
     }
 
     /// <summary>GitHub Device Flow 登录向导（BEACON-OAUTH-001）：申请 device/user code → 浏览器
@@ -393,8 +398,17 @@ internal sealed partial class SettingsWindow
         _ => "github-main",
     };
 
-    /// <summary>Endpoint 框头按类型定制（conn.endpoint.{type}，未登记类型退默认句）。</summary>
+    /// <summary>Endpoint 框头按类型定制（conn.endpoint.{type}，未登记类型退默认句）。长句下沉为控件下方说明。</summary>
     private static string ConnectionEndpointHeader(string? lockType) => UiStrings.ConnEndpointHeaderText(lockType);
+
+    /// <summary>Endpoint 短框头：框上方只留字段名，长说明放框下方，避免窄列换行成三行。</summary>
+    private static string ConnectionEndpointShortLabel(string? lockType) => lockType switch
+    {
+        "claude" or "codex" => "会话目录",
+        "machine" => "Endpoint（可留空）",
+        "jenkins" or "herald" or "http" => "Endpoint（必填）",
+        _ => "Endpoint（可空）",
+    };
 
     private static string ConnectionEndpointHint(string? lockType) => lockType switch
     {
@@ -415,8 +429,19 @@ internal sealed partial class SettingsWindow
         _ => "https://api.github.com",
     };
 
-    /// <summary>Token 框头按类型定制（conn.token.{type}，未登记类型退默认句）。</summary>
+    /// <summary>Token 框头按类型定制（conn.token.{type}，未登记类型退默认句）。长句下沉为控件下方说明。</summary>
     private static string ConnectionTokenHeader(string? lockType) => UiStrings.ConnTokenHeaderText(lockType);
+
+    /// <summary>Token 短框头：区分 API Key / PAT / user:apiToken / 无需，避免长句在框头换行。</summary>
+    private static string ConnectionTokenShortLabel(string? lockType) => lockType switch
+    {
+        "github" or "copilot" => "PAT 访问令牌",
+        "jenkins" => "user:apiToken",
+        "ark" => "AccessKey:SecretKey",
+        "claude" or "machine" or "codex" => "无需凭据（留空）",
+        "sensenova" => "控制台 JWT",
+        _ => "API Key",
+    };
 
     private void ResetConnectionEditor()
     {

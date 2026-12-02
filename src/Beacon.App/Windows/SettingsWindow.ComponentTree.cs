@@ -162,13 +162,7 @@ internal sealed partial class SettingsWindow
         form.Children.Add(_componentJsonBox);
         form.Children.Add(save);
         form.Children.Add(_componentFeedback);
-        return new Border
-        {
-            Padding = new Thickness(10),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(SeverityPalette.Rgb(30, 31, 38, 40)),
-            Child = form,
-        };
+        return Card(form);
     }
 
     private void OpenComponentTreeEditor(WidgetConfig widget)

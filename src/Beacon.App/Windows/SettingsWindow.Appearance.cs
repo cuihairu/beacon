@@ -36,12 +36,17 @@ internal sealed partial class SettingsWindow
     private UIElement BuildAppearancePage()
     {
         var page = PageShell();
+        // V2-APPEARANCE-1：页头 + 主题/整体节奏分区（v2 原型 §appearance），旧分区与 UIA 锚全保留。
+        var head = new StackPanel { Spacing = 2 };
+        head.Children.Add(new TextBlock { Text = UiStrings.PageAppearanceTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        head.Children.Add(Hint(UiStrings.PageAppearanceSubtitle));
+        page.Children.Add(head);
         page.Children.Add(SectionTitle(UiStrings.PageThemeTitle));
         page.Children.Add(BuildThemeCardsSection());
         page.Children.Add(SectionTitle(UiStrings.PageThemePaletteTitle));
         page.Children.Add(BuildPaletteSection());
         page.Children.Add(Hint(UiStrings.PageThemeHint));
-        page.Children.Add(SectionTitle(UiStrings.PageAppearanceTitle));
+        page.Children.Add(SectionTitle(UiStrings.PageAppearanceRhythm));
         page.Children.Add(BuildAppearanceSection());
         return page;
     }
@@ -53,17 +58,25 @@ internal sealed partial class SettingsWindow
     /// The container keeps the legacy "theme-box" automation anchor (search jump / CI forensics).</summary>
     private UIElement BuildThemeCardsSection()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        foreach (var (tag, label) in new[] { ("system", UiStrings.PageThemeCardSystem), ("light", UiStrings.PageThemeCardLight), ("dark", UiStrings.PageThemeCardDark) })
+        // SOURCES-UX：3 张主题卡等宽 Grid（原固定 150 宽横排留白，与来源/样式卡语言不一致）
+        var row = new Grid { ColumnSpacing = 10 };
+        for (var i = 0; i < 3; i++)
         {
-            row.Children.Add(BuildThemeCard(tag, label));
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        }
+        var themeCards = new[] { ("system", UiStrings.PageThemeCardSystem), ("light", UiStrings.PageThemeCardLight), ("dark", UiStrings.PageThemeCardDark) };
+        for (var i = 0; i < themeCards.Length; i++)
+        {
+            var card = BuildThemeCard(themeCards[i].Item1, themeCards[i].Item2);
+            Grid.SetColumn(card, i);
+            row.Children.Add(card);
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(row, "theme-box"); // UIA 取证/搜索跳转锚（SET-UX-08 场景 SG 沿用）
         ApplyThemeCardSelection(NormalizeTheme(_runtime.Config.App.Theme)); // 首挂/页重建即按 config 现值高亮（重建后字典指向新卡）
         return row;
     }
 
-    private UIElement BuildThemeCard(string tag, string label)
+    private Button BuildThemeCard(string tag, string label)
     {
         var check = new TextBlock
         {
@@ -106,7 +119,6 @@ internal sealed partial class SettingsWindow
         // is the proven channel in this codebase.
         var card = new Button
         {
-            Width = ThemeCardWidth,
             Padding = new Thickness(DesignTokens.Space8),
             CornerRadius = DesignTokens.RadiusCard,
             Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
@@ -251,7 +263,7 @@ internal sealed partial class SettingsWindow
                 Header = UiStrings.PageThemeColorHeader(ColorLabel(key), DefaultHex(key)),
                 Text = _runtime.Config.App.Appearance.SeverityColors.GetValueOrDefault(key, ""),
                 PlaceholderText = DefaultHex(key),
-                Width = 300,
+                MaxWidth = 340,
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
             var captured = key;
@@ -264,7 +276,7 @@ internal sealed partial class SettingsWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(reset, "appearance-reset-button"); // UIA 取证：重置默认驱动
         reset.Click += (_, _) => ResetSeverityColors();
 
-        _motionModeBox = new ComboBox { Header = UiStrings.PageMotionModeHeader, Width = 170 };
+        _motionModeBox = new ComboBox { Header = UiStrings.PageMotionModeHeader, MaxWidth = 200 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_motionModeBox, "appearance-motion-mode-box"); // UIA 取证：动效档位驱动
         foreach (var (value, label) in new[] { ("full", UiStrings.PageMotionModeFull), ("reduced", UiStrings.PageMotionModeReduced), ("off", UiStrings.PageMotionModeOff) })
         {
@@ -282,7 +294,7 @@ internal sealed partial class SettingsWindow
             Maximum = 2.0,
             StepFrequency = 0.1,
             Value = Math.Clamp(_runtime.Config.App.Appearance.Motion.Intensity, 0.5, 2.0),
-            Width = 240,
+            MaxWidth = 280,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_motionIntensitySlider, "appearance-motion-intensity"); // UIA 取证：动效强度驱动
         _motionIntensitySlider.ValueChanged += (_, _) => SaveMotion();
@@ -301,7 +313,7 @@ internal sealed partial class SettingsWindow
         // 进度条（默认）在前，圆池注水（旧特效）在后；第三档 aquarium（2026-11-15 用户令「整个一行都
         // 是进度条…做成水族箱」立档，2026-11-17 用户令横向改版「整个就是注水桶」——桶身=整个 tile，
         // 水从左往右灌满，标签随之改注水桶）。保存走既有 SaveProgressStyle（SettingsApplied 已广播，即时重建）。
-        _progressStyleBox = new ComboBox { Header = UiStrings.PageProgressHeader, Width = 260 };
+        _progressStyleBox = new ComboBox { Header = UiStrings.PageProgressHeader, MaxWidth = 300 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_progressStyleBox, "appearance-progress-style-box"); // UIA 取证：显示方式锚点（对齐 appearance-density-box 命名法）
         foreach (var (value, label) in new[]
         {
@@ -317,7 +329,7 @@ internal sealed partial class SettingsWindow
 
         // Phase 5 行 5：界面密度（regular 恒等 / compact 间距 ×0.75，Core UiDensity 单源 fail-open）。
         // 与 progressStyle 同「构造期实时读」口径：保存即广播 SettingsApplied 重建两宿主（SET-INST-001 已补）。
-        _densityBox = new ComboBox { Header = UiStrings.PageDensityHeader, Width = 260 };
+        _densityBox = new ComboBox { Header = UiStrings.PageDensityHeader, MaxWidth = 300 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_densityBox, "appearance-density-box"); // UIA 取证：密度档锚点（场景 AA 驱动）
         foreach (var (value, label) in new[]
         {
@@ -336,14 +348,8 @@ internal sealed partial class SettingsWindow
         _progressStyleBox.SelectionChanged += (_, _) => SaveProgressStyle();
 
         _previewLight = new Ellipse { Width = 24, Height = 24, Fill = new SolidColorBrush(SeverityPalette.Rgb(255, 63, 185, 80)) };
-        _previewHost = new Border
-        {
-            Padding = new Thickness(12),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(SeverityPalette.Rgb(30, 31, 38, 40)),
-            Child = _previewLight,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        _previewHost = Card(_previewLight, 12);
+        _previewHost.HorizontalAlignment = HorizontalAlignment.Left;
 
         Button PreviewButton(string label, string family)
         {
@@ -363,23 +369,35 @@ internal sealed partial class SettingsWindow
         {
             Text = UiStrings.PageProgressNote,
             FontSize = DesignTokens.FontCaption,
-            Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 148, 163, 184)),
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextWrapping = TextWrapping.Wrap,
-            Width = 260,
         });
         form.Children.Add(_densityBox);
         // SET-UX-11：密度档生效时机注明（SaveDensity 广播重建两宿主，桌面 tile 即刻重排；已开详情窗构造期读，下次打开生效）
         form.Children.Add(Hint(UiStrings.PageDensityHint));
-        form.Children.Add(new StackPanel
+        // SOURCES-UX：6 个预览按钮 + 预览块横排会被截 → 按钮走 3 列等宽 Grid，预览块另起一行
+        var previewGrid = new Grid { ColumnSpacing = 6, RowSpacing = 6 };
+        for (var i = 0; i < 3; i++)
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            Children =
-            {
-                PreviewButton(UiStrings.PageMotionPreviewTransition, "transition"), PreviewButton(UiStrings.PageMotionPreviewFlash, "flash"), PreviewButton(UiStrings.PageMotionPreviewBreath, "breath"),
-                PreviewButton(UiStrings.PageMotionPreviewPulse, "pulse"), PreviewButton(UiStrings.PageMotionPreviewSlide, "slide"), PreviewButton(UiStrings.PageMotionPreviewStop, "stop"), _previewHost,
-            },
-        });
+            previewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        }
+        previewGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        previewGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var previewButtons = new[]
+        {
+            PreviewButton(UiStrings.PageMotionPreviewTransition, "transition"), PreviewButton(UiStrings.PageMotionPreviewFlash, "flash"), PreviewButton(UiStrings.PageMotionPreviewBreath, "breath"),
+            PreviewButton(UiStrings.PageMotionPreviewPulse, "pulse"), PreviewButton(UiStrings.PageMotionPreviewSlide, "slide"), PreviewButton(UiStrings.PageMotionPreviewStop, "stop"),
+        };
+        for (var i = 0; i < previewButtons.Length; i++)
+        {
+            Grid.SetRow(previewButtons[i], i / 3);
+            Grid.SetColumn(previewButtons[i], i % 3);
+            previewGrid.Children.Add(previewButtons[i]);
+        }
+        Grid.SetRow(_previewHost, 1);
+        Grid.SetColumnSpan(_previewHost, 3);
+        previewGrid.Children.Add(_previewHost);
+        form.Children.Add(previewGrid);
         form.Children.Add(_appearanceFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap });
         form.Children.Add(new TextBlock
         {
@@ -388,7 +406,7 @@ internal sealed partial class SettingsWindow
             Text = UiStrings.PageMotionPreviewNote,
             TextWrapping = TextWrapping.Wrap,
         });
-        return new Border { Padding = new Thickness(10), CornerRadius = DesignTokens.RadiusCard, Background = new SolidColorBrush(SeverityPalette.Rgb(30, 31, 38, 40)), Child = form };
+        return Card(form);
     }
 
     private void SaveSeverityColor(string key, string text)

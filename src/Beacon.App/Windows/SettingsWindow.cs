@@ -40,10 +40,13 @@ internal sealed partial class SettingsWindow : Window
     private readonly BeaconRuntime _runtime;
     private readonly MotionEngine _motion;
     private SampleGalleryWindow? _gallery; // 组件中心单实例（关于区入口）
+    private DesktopStageWindow? _stageWindow; // V2-STAGE-1：桌面实况单实例（5 视图）
 
+    private string? _focusWidgetId; // V2-DESKTOP-1：从组件放置表「编辑样式」跳转时带入的组件焦点
     private TextBox _hotkeyBox = null!;
     private TextBlock? _hotkeyFeedback; // SET-UX-11：热键注册结果控件旁反馈（常规页构建时赋值）
     private ToggleSwitch _startupToggle = null!;
+    private ToggleSwitch _lowPowerToggle = null!; // V2-GENERAL-1：省电时减少刷新（LowPowerReducePolling）
     private ComboBox _languageBox = null!;
     private ComboBox _pollBox = null!;
     private ComboBox _islandModeBox = null!; // 岛收起态展示方式档（ISLAND-D1 single|stack|carousel）：岛组内
@@ -209,29 +212,17 @@ internal sealed partial class SettingsWindow : Window
     {
         _modules =
         [
-            // 显示名/副标题走 UiStrings nav.module.{key}.*（I18N-SETTINGS-1 批 3），此处只留键/字形/连接类型
+            // 显示名/副标题走 UiStrings nav.module.{key}.*（I18N-SETTINGS-1 批 3），此处只留键/字形/连接类型。
+            // V2-NAV-1（2026-12-02 用户令 v2 原型落地）：侧栏收敛为 8 项（常规/桌面显示/外观/数据来源/
+            // 组件/动作/组件样式/备份与诊断），17 个 Provider 不再各占一行——收编进「数据来源」页服务卡
+            // 网格（SettingsWindow.Sources.cs），类型跳转（OpenModule(type)）经 OpenSourcesService 兼容。
             new ModuleDef("general", "\ue713", null),
             new ModuleDef("desktop", "\ue7f4", null), // TVMonitor 字形（SET-UX-02/03 桌面显示统一入口）
             new ModuleDef("appearance", "\ue790", null),
+            new ModuleDef("sources", "\ue774", null), // V2-SOURCES-1：数据来源统一入口（含全部 Provider）
             new ModuleDef("components", "\ue71d", null),
-            new ModuleDef("github", "\ue943", "github"),
-            new ModuleDef("jenkins", "\ue9d5", "jenkins"),
-            new ModuleDef("machine", "\ue772", "machine"),
-            new ModuleDef("herald", "\ue7be", "herald"),
-            new ModuleDef("bigmodel", "\ue945", "bigmodel"),
-            new ModuleDef("ark", "\uE7C3", "ark"),
-            new ModuleDef("claude", "\ue8bd", "claude"),
-            new ModuleDef("kimi", "\ue823", "kimi"),
-            new ModuleDef("moonshot", "\ue8c7", "moonshot"),
-            new ModuleDef("deepseek", "\ue7bf", "deepseek"),
-            new ModuleDef("mimo", "\uE7F8", "mimo"),
-            new ModuleDef("codex", "\uE99A", "codex"),
-            new ModuleDef("copilot", "\uE99B", "copilot"),
-            new ModuleDef("opencode", "\uEA8F", "opencode"),
-            new ModuleDef("qwen", "\uE753", "qwen"),
-            new ModuleDef("sensenova", "\uE706", "sensenova"),
-            new ModuleDef("http", "\ue774", "http"),
             new ModuleDef("actions", "\ue945", null), // UI/UX 审计：原与诊断/导入导出/通知规则堆一页，动作编辑器占首屏把后半压到视口外
+            new ModuleDef("style", "\uE8D3", null), // V2-STYLE-1：组件样式（Color 字形）
             new ModuleDef("advanced", "\ue90f", null),
         ];
 
@@ -291,8 +282,10 @@ internal sealed partial class SettingsWindow : Window
         _rightHost = new ScrollViewer
         {
             // 左内边距 16：右栏内容不贴分隔条黑线（2026-10-10 用户令「常规不要贴着黑线，保持一点距离」）；
-            // 与左栏 ScrollViewer 右侧 10 的滚动条留白对称，两栏各自离中线有呼吸位
-            Padding = new Thickness(16, 0, 0, 0),
+            // 与左栏 ScrollViewer 右侧 10 的滚动条留白对称，两栏各自离中线有呼吸位。
+            // V2-FIX 2026-12-02：右侧补 16——此前右边距为 0，卡片网格（样式卡 3 列）撑满时贴住滚动条
+            // 被裁切，用户截图反馈「右边没有边距」。顶/底也补 8 让首末行不粘窗口边。
+            Padding = new Thickness(16, 8, 16, 8),
             // UI/UX 审计：Auto 档在内容略溢出时只出细滚动条，底部还有内容这件事无提示——常驻 Visible
             VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -345,6 +338,33 @@ internal sealed partial class SettingsWindow : Window
         Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
         TextWrapping = TextWrapping.Wrap,
     };
+
+    // —— SOURCES-UX 共用视觉原语：各页统一语言，避免脏灰/定宽/深浅主题不一致 ——
+
+    /// <summary>控件下方的字段说明（短 Header 配套）：脚注字号 + 三级文字 + 紧凑上边距。</summary>
+    private static TextBlock FieldHint(string text) => new()
+    {
+        Text = text,
+        FontSize = DesignTokens.FontFootnote,
+        Foreground = new SolidColorBrush(ThemeColors.TextTertiary()),
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(0, -4, 0, 0),
+    };
+
+    /// <summary>表单/编辑器外层卡片：替换旧的固定近黑半透明灰（深浅主题都发脏），改主题感知卡片底 + 1px 描边。</summary>
+    private static Border Card(UIElement child, double padding = 10) => new()
+    {
+        Padding = new Thickness(padding),
+        CornerRadius = DesignTokens.RadiusCard,
+        Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+        BorderThickness = new Thickness(1),
+        BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+        Child = child,
+    };
+
+    /// <summary>选中态卡片底色：低透明品牌色，深浅主题都可读（替换旧的 Rgb(60,127,127,127) 脏灰）。</summary>
+    private static Brush SelectedCardBackground(bool selected)
+        => new SolidColorBrush(selected ? ThemeColors.BrandHalo() : Microsoft.UI.Colors.Transparent);
 
     private static StackPanel PageShell() => new() { Spacing = 14, Padding = new Thickness(4, 2, 4, 16) };
     private static void SetVisible(FrameworkElement? element, bool visible)

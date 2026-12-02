@@ -485,6 +485,27 @@ public sealed partial class QuickPanelWindow
         row.Children.Add(dot);
         row.Children.Add(time);
         row.Children.Add(label);
+        // V2-STYLE-3：看板位置样式——有真实 Progress 才画进度几何（不造假）；默认 bar=细条，
+        // pool=环，aquarium=满宽条。无 Progress 的状态行维持原样（文本+级别点）。
+        var widget = _runtime.Config.FindWidget(state.WidgetId);
+        if (widget is not null && state.Progress is { } fraction)
+        {
+            var style = ProgressStyles.ResolveFor(widget.Config, ProgressStyles.SurfaceBoard,
+                _runtime.Config.App.Appearance.ProgressStyle);
+            var color = _palette.SeverityColor(state.Severity, widgetOverride: widget.ColorOverride);
+            var track = ThemeColors.Halo(color, 64);
+            var progress = Math.Clamp(fraction, 0.0, 1.0);
+            if (string.Equals(style, ProgressStyles.Pool, StringComparison.Ordinal))
+            {
+                row.Children.Add(Components.RingProgressBadge.Build(18, 2.5, progress, color, track,
+                    $"{progress:P0}", ThemeColors.TextPrimary()));
+            }
+            else
+            {
+                var width = string.Equals(style, ProgressStyles.Aquarium, StringComparison.Ordinal) ? 108 : 64;
+                row.Children.Add(Components.BarProgressBadge.Build(width, 5, progress, color, track));
+            }
+        }
         return row;
     }
 }
