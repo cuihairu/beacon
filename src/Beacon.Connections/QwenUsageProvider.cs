@@ -16,16 +16,16 @@ public static class QwenWidgetDescriptors
     public static WidgetTypeDescriptor Usage { get; } = new()
     {
         Type = UsageType,
-        DisplayName = "阿里千问用量（百炼 Token Plan）",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.ProgressOnly, // 类型级能力：产百分比（评审 P1 语义描述）
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "千问"),
-            new WidgetFieldDescriptor("warn_percent", "告警阈值（%）", Placeholder: "默认 60"),
-            new WidgetFieldDescriptor("error_percent", "错误阈值（%）", Placeholder: "默认 90"),
+            new WidgetFieldDescriptor("label", "qwen.usage.label", PlaceholderKey: "qwen.usage.label"),
+            new WidgetFieldDescriptor("warn_percent", "qwen.usage.warn_percent", PlaceholderKey: "qwen.usage.warn_percent"),
+            new WidgetFieldDescriptor("error_percent", "qwen.usage.error_percent", PlaceholderKey: "qwen.usage.error_percent"),
         ],
     };
 

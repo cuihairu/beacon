@@ -28,7 +28,6 @@ public sealed class ComponentPlacementTests
     private static readonly WidgetTypeDescriptor PinnedNumeric = new()
     {
         Type = "bigmodel.usage",
-        DisplayName = "GLM 额度",
         PinSupported = true,
         FloatingOptIn = true,
     };
@@ -36,14 +35,12 @@ public sealed class ComponentPlacementTests
     private static readonly WidgetTypeDescriptor PinnedPlain = new()
     {
         Type = "github.actions.runs",
-        DisplayName = "构建状态",
         PinSupported = true,
     };
 
     private static readonly WidgetTypeDescriptor NotPinnable = new()
     {
         Type = "unpinnable.thing",
-        DisplayName = "不可钉",
         PinSupported = false,
     };
 

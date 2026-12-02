@@ -9,7 +9,7 @@ namespace Beacon.Core.Tests;
 public sealed class WidgetDisplayPolicyTests
 {
     private static WidgetTypeDescriptor Descriptor(bool floatingOptIn = false, bool floatingSupported = false)
-        => new() { Type = "test.type", DisplayName = "t", PinSupported = true, FloatingOptIn = floatingOptIn, FloatingSupported = floatingSupported };
+        => new() { Type = "test.type", PinSupported = true, FloatingOptIn = floatingOptIn, FloatingSupported = floatingSupported };
 
     [Fact]
     public void NumericOptIn_SwitchOff_Suppressed()
@@ -52,6 +52,6 @@ public sealed class WidgetDisplayPolicyTests
     [Fact]
     public void PanelCarries_NonPinSupported_NeverCarried()
         => Assert.False(WidgetDisplayPolicy.PanelCarries(
-            new WidgetTypeDescriptor { Type = "test.type", DisplayName = "t", PinSupported = false },
+            new WidgetTypeDescriptor { Type = "test.type", PinSupported = false },
             numericFloatingEnabled: true, floatingMode: false, floatingEligible: false));
 }

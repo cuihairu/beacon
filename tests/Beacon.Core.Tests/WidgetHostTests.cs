@@ -16,7 +16,7 @@ public sealed class WidgetHostTests
         public FakeClock Clock { get; } = new();
         public FakeWidgetProvider Provider { get; } = new()
         {
-            DescriptorValue = new WidgetTypeDescriptor { Type = "test.type", DisplayName = "Test" },
+            DescriptorValue = new WidgetTypeDescriptor { Type = "test.type" },
         };
         public List<WidgetStateChanged> States { get; } = [];
         public List<ConnectionHealthChanged> Healths { get; } = [];

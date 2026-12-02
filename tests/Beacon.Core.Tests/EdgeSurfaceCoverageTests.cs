@@ -153,7 +153,7 @@ public sealed class EdgeSurfaceCoverageTests
         var island = new CapsuleIslandLayout { Monitor = "DP-1", OffsetDips = new PinOffset(0, 8) };
         Assert.Equal(0, island.OffsetDips.X);
 
-        var field = new WidgetFieldDescriptor("icon", "图标", Required: true, Placeholder: "选择", Choices: ["a", "b"]);
+        var field = new WidgetFieldDescriptor("icon", "test.icon", Required: true, PlaceholderKey: "test.icon.ph", Choices: ["a", "b"]);
         Assert.Equal("icon", field.Key);
         Assert.Equal(2, field.Choices!.Count);
 

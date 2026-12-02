@@ -14,14 +14,14 @@ public static class MiMoWidgetDescriptors
     public static WidgetTypeDescriptor Usage { get; } = new()
     {
         Type = UsageType,
-        DisplayName = "小米 MiMo 用量（开放平台）",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.ProgressOnly, // 类型级能力：产百分比（评审 P1 语义描述）
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "MiMo"),
+            new WidgetFieldDescriptor("label", "mimo.usage.label", PlaceholderKey: "mimo.usage.label"),
         ],
     };
 

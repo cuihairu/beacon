@@ -13,15 +13,15 @@ public static class GitWorkspaceDescriptors
     public static WidgetTypeDescriptor Git { get; } = new()
     {
         Type = Type,
-        DisplayName = "Git 仓库状态（↑↓ · 改 · stash）",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值类：设置「数量悬浮窗」开关放行（2026-10-11 用户令默认开）
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：仓库状态读数，无百分比
         SuggestedTier = RefreshTiers.Default, // 每刷 3 次 git 子进程，60s 档够用（15s 档纯浪费）
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "beacon"),
-            new WidgetFieldDescriptor("repo_path", "仓库路径", Required: true, Placeholder: "C:\\code\\beacon"),
+            new WidgetFieldDescriptor("label", "machine.git.label", PlaceholderKey: "machine.git.label"),
+            new WidgetFieldDescriptor("repo_path", "machine.git.repo_path", Required: true, PlaceholderKey: "machine.git.repo_path"),
         ],
     };
 

@@ -15,16 +15,16 @@ public static class SenseNovaWidgetDescriptors
     public static WidgetTypeDescriptor Usage { get; } = new()
     {
         Type = UsageType,
-        DisplayName = "商汤套餐池额度（Token Plan）",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.ProgressOnly, // 类型级能力：产百分比（评审 P1 语义描述）
         FloatingOptIn = true,
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "商汤"),
-            new WidgetFieldDescriptor("warn_percent", "告警阈值（%）", Placeholder: "默认 80"),
-            new WidgetFieldDescriptor("error_percent", "错误阈值（%）", Placeholder: "默认 95"),
+            new WidgetFieldDescriptor("label", "sensenova.tokenplan.label", PlaceholderKey: "sensenova.tokenplan.label"),
+            new WidgetFieldDescriptor("warn_percent", "sensenova.tokenplan.warn_percent", PlaceholderKey: "sensenova.tokenplan.warn_percent"),
+            new WidgetFieldDescriptor("error_percent", "sensenova.tokenplan.error_percent", PlaceholderKey: "sensenova.tokenplan.error_percent"),
         ],
     };
 

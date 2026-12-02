@@ -14,20 +14,20 @@ public static class HttpWidgetDescriptors
     public static WidgetTypeDescriptor Status { get; } = new()
     {
         Type = StatusType,
-        DisplayName = "HTTP 状态（自定义接口）",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：纯状态型（状态词映射读数，无百分比）
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "打包机 A"),
-            new WidgetFieldDescriptor("icon", "图标", Placeholder: "默认按连接品牌", Choices: BrandIcons.PickerKeys),
-            new WidgetFieldDescriptor("status_path", "状态字段路径", Required: true, Placeholder: "$.status"),
-            new WidgetFieldDescriptor("summary_path", "摘要字段路径", Placeholder: "$.message"),
-            new WidgetFieldDescriptor("url_path", "详情链接路径", Placeholder: "$.html_url"),
-            new WidgetFieldDescriptor("success_values", "成功状态词（逗号分隔）", Placeholder: "默认 success,ok,done,passed,healthy,finished"),
-            new WidgetFieldDescriptor("warning_values", "进行中状态词（逗号分隔）", Placeholder: "默认 running,building,pending,queued"),
-            new WidgetFieldDescriptor("error_values", "失败状态词（逗号分隔）", Placeholder: "默认 failed,failure,error,critical"),
+            new WidgetFieldDescriptor("label", "http.status.label", PlaceholderKey: "http.status.label"),
+            new WidgetFieldDescriptor("icon", "http.status.icon", PlaceholderKey: "http.status.icon", Choices: BrandIcons.PickerKeys),
+            new WidgetFieldDescriptor("status_path", "http.status.status_path", Required: true, PlaceholderKey: "http.status.status_path"),
+            new WidgetFieldDescriptor("summary_path", "http.status.summary_path", PlaceholderKey: "http.status.summary_path"),
+            new WidgetFieldDescriptor("url_path", "http.status.url_path", PlaceholderKey: "http.status.url_path"),
+            new WidgetFieldDescriptor("success_values", "http.status.success_values", PlaceholderKey: "http.status.success_values"),
+            new WidgetFieldDescriptor("warning_values", "http.status.warning_values", PlaceholderKey: "http.status.warning_values"),
+            new WidgetFieldDescriptor("error_values", "http.status.error_values", PlaceholderKey: "http.status.error_values"),
         ],
     };
 
@@ -35,21 +35,21 @@ public static class HttpWidgetDescriptors
     {
         Type = QuotaType,
         DataKinds = DisplayTemplateKinds.ProgressOnly, // 类型级能力：产百分比（评审 P1 语义描述）
-        DisplayName = "HTTP 额度（数值卡，任意配额 JSON）",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "GLM 额度"),
-            new WidgetFieldDescriptor("icon", "图标", Placeholder: "默认按连接品牌", Choices: BrandIcons.PickerKeys),
-            new WidgetFieldDescriptor("total_path", "总量字段路径", Required: true, Placeholder: "$.data.total"),
-            new WidgetFieldDescriptor("used_path", "已用字段路径（与剩余二选一）", Placeholder: "$.data.used"),
-            new WidgetFieldDescriptor("remaining_path", "剩余字段路径（与已用二选一）", Placeholder: "$.data.remaining"),
-            new WidgetFieldDescriptor("reset_path", "重置时间路径（epoch 秒/毫秒/ISO 自动识别）", Placeholder: "$.data.reset_at"),
-            new WidgetFieldDescriptor("unit", "单位（如 tokens / 元）", Placeholder: "tokens"),
-            new WidgetFieldDescriptor("warn_percent", "告警阈值（已用 %）", Placeholder: "默认 60"),
-            new WidgetFieldDescriptor("error_percent", "错误阈值（已用 %）", Placeholder: "默认 90"),
+            new WidgetFieldDescriptor("label", "http.quota.label", PlaceholderKey: "http.quota.label"),
+            new WidgetFieldDescriptor("icon", "http.quota.icon", PlaceholderKey: "http.quota.icon", Choices: BrandIcons.PickerKeys),
+            new WidgetFieldDescriptor("total_path", "http.quota.total_path", Required: true, PlaceholderKey: "http.quota.total_path"),
+            new WidgetFieldDescriptor("used_path", "http.quota.used_path", PlaceholderKey: "http.quota.used_path"),
+            new WidgetFieldDescriptor("remaining_path", "http.quota.remaining_path", PlaceholderKey: "http.quota.remaining_path"),
+            new WidgetFieldDescriptor("reset_path", "http.quota.reset_path", PlaceholderKey: "http.quota.reset_path"),
+            new WidgetFieldDescriptor("unit", "http.quota.unit", PlaceholderKey: "http.quota.unit"),
+            new WidgetFieldDescriptor("warn_percent", "http.quota.warn_percent", PlaceholderKey: "http.quota.warn_percent"),
+            new WidgetFieldDescriptor("error_percent", "http.quota.error_percent", PlaceholderKey: "http.quota.error_percent"),
         ],
     };
 

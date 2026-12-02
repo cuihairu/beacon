@@ -15,16 +15,16 @@ public static class BigModelWidgetDescriptors
     public static WidgetTypeDescriptor Usage { get; } = new()
     {
         Type = UsageType,
-        DisplayName = "GLM Coding Plan 额度（智谱）",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.ProgressAndWindows, // SET-UX-07：主值百分比 + 5h/周/月窗口并列读数（payload 三窗键实证）
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "GLM"),
-            new WidgetFieldDescriptor("warn_percent", "告警阈值（%）", Placeholder: "默认 60"),
-            new WidgetFieldDescriptor("error_percent", "错误阈值（%）", Placeholder: "默认 90"),
+            new WidgetFieldDescriptor("label", "bigmodel.usage.label", PlaceholderKey: "bigmodel.usage.label"),
+            new WidgetFieldDescriptor("warn_percent", "bigmodel.usage.warn_percent", PlaceholderKey: "bigmodel.usage.warn_percent"),
+            new WidgetFieldDescriptor("error_percent", "bigmodel.usage.error_percent", PlaceholderKey: "bigmodel.usage.error_percent"),
         ],
     };
 

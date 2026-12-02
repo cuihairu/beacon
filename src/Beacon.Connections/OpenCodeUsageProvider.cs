@@ -14,16 +14,16 @@ public static class OpenCodeWidgetDescriptors
     public static WidgetTypeDescriptor Usage { get; } = new()
     {
         Type = UsageType,
-        DisplayName = "OpenCode Go 用量",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.ProgressOnly, // 类型级能力：产百分比（评审 P1 语义描述）
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         SuggestedTier = RefreshTiers.Default, // 月度预算窗口（resets_at 按 UTC 自然月）
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "默认 OpenCode Go $10/月"),
-            new WidgetFieldDescriptor("warn_percent", "告警阈值（已用 %）", Placeholder: "默认 80"),
-            new WidgetFieldDescriptor("error_percent", "错误阈值（已用 %）", Placeholder: "默认 95"),
+            new WidgetFieldDescriptor("label", "opencode.usage.label", PlaceholderKey: "opencode.usage.label"),
+            new WidgetFieldDescriptor("warn_percent", "opencode.usage.warn_percent", PlaceholderKey: "opencode.usage.warn_percent"),
+            new WidgetFieldDescriptor("error_percent", "opencode.usage.error_percent", PlaceholderKey: "opencode.usage.error_percent"),
         ],
     };
 

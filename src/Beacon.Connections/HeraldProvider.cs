@@ -20,46 +20,46 @@ public static class HeraldWidgetDescriptors
     public static WidgetTypeDescriptor Incidents { get; } = new()
     {
         Type = IncidentsType,
-        DisplayName = "Herald 未决事件（告警台账）",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值类：设置「数量悬浮窗」开关放行（2026-10-11 用户令默认开）
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：事件台账读数，无百分比
         SuggestedTier = RefreshTiers.Default,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "Herald 事件"),
-            new WidgetFieldDescriptor("status", "状态筛选", Placeholder: "open（默认）/ acked / resolved / all"),
+            new WidgetFieldDescriptor("label", "herald.incidents.label", PlaceholderKey: "herald.incidents.label"),
+            new WidgetFieldDescriptor("status", "herald.incidents.status", PlaceholderKey: "herald.incidents.status"),
         ],
     };
 
     public static WidgetTypeDescriptor Feed { get; } = new()
     {
         Type = FeedType,
-        DisplayName = "Herald 订阅源（RSS）",
+
         PinSupported = true,
         FloatingOptIn = true, // 未读数也是数值
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：订阅源读数，无百分比
         SuggestedTier = RefreshTiers.Default,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "Herald 订阅"),
-            new WidgetFieldDescriptor("feed_category", "订阅类目（公开 feed）", Placeholder: "dev"),
-            new WidgetFieldDescriptor("feed_token_ref", "私密 feed 令牌凭据引用（与类目二选一，类目优先）", Placeholder: "herald:feed"),
+            new WidgetFieldDescriptor("label", "herald.feed.label", PlaceholderKey: "herald.feed.label"),
+            new WidgetFieldDescriptor("feed_category", "herald.feed.feed_category", PlaceholderKey: "herald.feed.feed_category"),
+            new WidgetFieldDescriptor("feed_token_ref", "herald.feed.feed_token_ref", PlaceholderKey: "herald.feed.feed_token_ref"),
         ],
     };
 
     public static WidgetTypeDescriptor Deliveries { get; } = new()
     {
         Type = DeliveriesType,
-        DisplayName = "Herald 投递失败（送信台账）",
+
         PinSupported = true,
         FloatingOptIn = true, // 失败计数也是数值
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：投递台账读数，无百分比
         SuggestedTier = RefreshTiers.Default,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "Herald 投递"),
-            new WidgetFieldDescriptor("provider", "提供方筛选（空 = 全部）", Placeholder: "feishu / webhook / smtp"),
+            new WidgetFieldDescriptor("label", "herald.deliveries.label", PlaceholderKey: "herald.deliveries.label"),
+            new WidgetFieldDescriptor("provider", "herald.deliveries.provider", PlaceholderKey: "herald.deliveries.provider"),
         ],
     };
 

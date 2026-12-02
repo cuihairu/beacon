@@ -14,17 +14,17 @@ public static class MachineWidgetDescriptors
     public static WidgetTypeDescriptor Net { get; } = new()
     {
         Type = NetType,
-        DisplayName = "本机网络（IP · 速率 · 流量）",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值类：设置「数量悬浮窗」开关放行（2026-10-11 用户令默认开）
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：速率/流量是摘要读数，无百分比
         SuggestedTier = RefreshTiers.Machine,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "本机网络"),
-            new WidgetFieldDescriptor("interface", "网卡名（空 = 自动选活动网卡）", Placeholder: "以太网 / Wi-Fi / eth0"),
-            new WidgetFieldDescriptor("show", "展示项（逗号分隔，留空 = 全显；可选 down_bps / up_bps / ip）",
-                Placeholder: "down_bps, up_bps, ip"),
+            new WidgetFieldDescriptor("label", "machine.net.label", PlaceholderKey: "machine.net.label"),
+            new WidgetFieldDescriptor("interface", "machine.net.interface", PlaceholderKey: "machine.net.interface"),
+            new WidgetFieldDescriptor("show", "machine.net.show",
+                PlaceholderKey: "machine.net.show"),
         ],
     };
 
@@ -33,7 +33,7 @@ public static class MachineWidgetDescriptors
     public static WidgetTypeDescriptor Local { get; } = new()
     {
         Type = LocalType,
-        DisplayName = "本机资源（CPU · 内存 · 磁盘）",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值类：设置「数量悬浮窗」开关放行（2026-10-11 用户令默认开）
         // SET-UX-05：CPU/内存/磁盘是 payload 带标签并列百分比（WindowsOnly）——percent 选择器
@@ -42,13 +42,13 @@ public static class MachineWidgetDescriptors
         SuggestedTier = RefreshTiers.Machine,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "本机资源"),
-            new WidgetFieldDescriptor("show", "展示项（逗号分隔，留空 = 全显；可选 cpu_percent / mem_percent / disk_percent）",
-                Placeholder: "cpu_percent, mem_percent, disk_percent"),
-            new WidgetFieldDescriptor("disk_path", "磁盘/挂载点（空 = 系统盘/根分区）", Placeholder: "C:\\ 或 /mnt/data"),
-            new WidgetFieldDescriptor("cpu_threshold", "CPU 阈值 %（超线亮黄，默认 90）", Placeholder: "90"),
-            new WidgetFieldDescriptor("mem_threshold", "内存阈值 %（超线亮黄，默认 90）", Placeholder: "90"),
-            new WidgetFieldDescriptor("disk_threshold", "磁盘阈值 %（超线亮黄，默认 90）", Placeholder: "90"),
+            new WidgetFieldDescriptor("label", "machine.local.label", PlaceholderKey: "machine.local.label"),
+            new WidgetFieldDescriptor("show", "machine.local.show",
+                PlaceholderKey: "machine.local.show"),
+            new WidgetFieldDescriptor("disk_path", "machine.local.disk_path", PlaceholderKey: "machine.local.disk_path"),
+            new WidgetFieldDescriptor("cpu_threshold", "machine.local.cpu_threshold", PlaceholderKey: "machine.local.cpu_threshold"),
+            new WidgetFieldDescriptor("mem_threshold", "machine.local.mem_threshold", PlaceholderKey: "machine.local.mem_threshold"),
+            new WidgetFieldDescriptor("disk_threshold", "machine.local.disk_threshold", PlaceholderKey: "machine.local.disk_threshold"),
         ],
     };
 

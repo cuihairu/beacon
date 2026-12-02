@@ -3,21 +3,30 @@ using Beacon.Core.Services;
 namespace Beacon.Core.Models;
 
 /// <summary>
-/// 组件字段元数据。Choices 非空 = 下拉选择（固定候选集，如内置图标键）；
+/// 组件字段元数据：LabelKey/PlaceholderKey 是稳定键（批 5b），显示文本经 UiStrings 随语言，
+/// 记录身份（Key/LabelKey）不随语言变。Choices 非空 = 下拉选择（固定候选集，如内置图标键）；
 /// 空 = 自由文本。仅 UI 元数据，不落盘。
 /// </summary>
 public sealed record WidgetFieldDescriptor(
     string Key,
-    string DisplayName,
+    string LabelKey,
     bool Required = false,
-    string? Placeholder = null,
-    IReadOnlyList<string>? Choices = null);
+    string? PlaceholderKey = null,
+    IReadOnlyList<string>? Choices = null)
+{
+    /// <summary>字段标签随语言；未登记键退键本身。</summary>
+    public string DisplayName => UiStrings.WidgetFieldLabel(LabelKey);
+
+    /// <summary>占位随语言；未设（PlaceholderKey=null）保持 null，App 侧保留 ?? 兜底。</summary>
+    public string? Placeholder => PlaceholderKey is null ? null : UiStrings.WidgetFieldPlaceholder(PlaceholderKey);
+}
 
 /// <summary>Widget 类型元数据：驱动 Settings 向导与 L0 准入（pinSupported，RFC §6.2.5）。</summary>
 public sealed record WidgetTypeDescriptor
 {
     public required string Type { get; init; }
-    public required string DisplayName { get; init; }
+    /// <summary>显示名随语言（UiStrings 按 Type 取词，批 5b）；未登记类型退类型 Id。</summary>
+    public string DisplayName => UiStrings.WidgetTypeDisplayName(Type);
     /// <summary>变化敏感内容才可钉到桌面：CI 灯/PR 数/构建进度/Agent 状态。</summary>
     public bool PinSupported { get; init; }
     /// <summary>

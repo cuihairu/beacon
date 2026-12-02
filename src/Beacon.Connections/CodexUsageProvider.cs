@@ -14,15 +14,15 @@ public static class CodexWidgetDescriptors
     public static WidgetTypeDescriptor Usage { get; } = new()
     {
         Type = UsageType,
-        DisplayName = "OpenAI Codex 用量（本机）",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：token/会话是摘要读数，无百分比
         SuggestedTier = RefreshTiers.Static, // 本地文件统计：手动/打开面板时重算即可
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "Codex"),
-            new WidgetFieldDescriptor("days", "统计窗口（天）", Placeholder: "默认 7（近一周）"),
+            new WidgetFieldDescriptor("label", "codex.usage.label", PlaceholderKey: "codex.usage.label"),
+            new WidgetFieldDescriptor("days", "codex.usage.days", PlaceholderKey: "codex.usage.days"),
         ],
     };
 

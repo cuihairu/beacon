@@ -1,4 +1,4 @@
-﻿# 视觉取证（2026-10-09 bug 批验收硬标准：没截图不算完，断言失败 = 红构建不发版）
+# 视觉取证（2026-10-09 bug 批验收硬标准：没截图不算完，断言失败 = 红构建不发版）
 #   场景 A 数量悬浮窗开：GLM 悬浮框必须在桌面（可见 "Beacon Tile" 窗）——全屏 + 6x 近景 +
 #     进度条像素硬断言（底部 4 DIP 条带，2026-10-11 重设计后 bar 为默认）+「NN%」UIA 文本硬断言
 #     （zhipu 连接指 mock /api/monitor/usage/quota/limit → 38% 健康链，不再赌公网/凭据）。
@@ -1723,17 +1723,22 @@ function Select-ComboItemByName([System.Windows.Automation.AutomationElement] $c
 }
 
 
-function Assert-DropdownHasItem([System.Windows.Automation.AutomationElement] $settings, [string] $itemId, [string] $what)
+function Assert-DropdownHasItem([System.Windows.Automation.AutomationElement] $settings, [string] $name1, [string] $name2, [string] $what)
 {
-    $nameCondition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $itemId)
-    $found = $settings.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCondition)
+    # 批 5b：描述符显示名随语言——两个候选名（zh/en）走 OrCondition 精确匹配（PropertyCondition 无通配）
+    $cond1 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name1)
+    $cond = if ($name2) {
+        $cond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name2)
+        New-Object System.Windows.Automation.OrCondition($cond1, $cond2)
+    } else { $cond1 }
+    $found = $settings.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
     if (!$found)
     {
         # 展开弹层可能是独立 HWND：退回桌面根子树找
-        $found = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCondition)
+        $found = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
     }
-    if (!$found) { throw "断言失败：组件「连接」下拉中未见 $itemId（$what）——下拉未列出可选项" }
-    Write-Host "下拉断言通过：$what 含 $itemId"
+    if (!$found) { throw "断言失败：下拉中未见 $name1/$name2（$what）——下拉未列出可选项" }
+    Write-Host "下拉断言通过：$what 含 $name1"
 }
 
 # —— 场景 A：数量悬浮窗开 ——悬浮框必须在桌面，icon 近景留证
@@ -2224,11 +2229,12 @@ try
     }
 
     foreach ($provider in @(
-        @{ type = "ark"; conn = "ark-main"; typeName = "方舟 Coding Plan 额度（火山）" },
-        @{ type = "kimi"; conn = "kimi-main"; typeName = "Kimi For Coding 套餐余量" },
-        @{ type = "mimo"; conn = "mimo-main"; typeName = "小米 MiMo 用量（开放平台）" },
-        @{ type = "deepseek"; conn = "ds-main"; typeName = "DeepSeek 余额（开放平台）" },
-        @{ type = "qwen"; conn = "qwen-main"; typeName = "阿里千问用量（百炼 Token Plan）" }))
+        # 批 5b：typeName 随语言——zh/en 两候选与 UiStrings widget.type.{type} 逐字一致
+        @{ type = "ark"; conn = "ark-main"; typeName = "方舟 Coding Plan 额度（火山）"; typeNameEn = "Ark Coding Plan quota (Volcano)" },
+        @{ type = "kimi"; conn = "kimi-main"; typeName = "Kimi For Coding 套餐余量"; typeNameEn = "Kimi For Coding plan balance" },
+        @{ type = "mimo"; conn = "mimo-main"; typeName = "小米 MiMo 用量（开放平台）"; typeNameEn = "Xiaomi MiMo usage (open platform)" },
+        @{ type = "deepseek"; conn = "ds-main"; typeName = "DeepSeek 余额（开放平台）"; typeNameEn = "DeepSeek balance (open platform)" },
+        @{ type = "qwen"; conn = "qwen-main"; typeName = "阿里千问用量（百炼 Token Plan）"; typeNameEn = "Qwen usage (Bailian Token Plan)" }))
     {
         # V2-NAV-1: provider rows are gone — enter the provider detail via its
         # sources service card (detail embeds the full BuildProviderPage face,
@@ -2246,7 +2252,7 @@ try
 
         $combo = Expand-ConnectionDropdown $settings
         Save-FullScreenshot "D-$($provider.type)-healthy-dropdown.png"
-        Assert-DropdownHasItem $settings $provider.conn $provider.type
+        Assert-DropdownHasItem $settings $provider.conn $null $provider.type
         Collapse-ConnectionDropdown $combo
 
         # 组件向导「类型」下拉非空且含本家条目（小米类型空回归在这里现形）
@@ -2255,7 +2261,7 @@ try
         ($typeCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)).Expand()
         Start-Sleep -Seconds 1
         Save-FullScreenshot "D-$($provider.type)-type-dropdown.png"
-        Assert-DropdownHasItem $settings $provider.typeName "$($provider.type) 类型下拉"
+        Assert-DropdownHasItem $settings $provider.typeName $provider.typeNameEn "$($provider.type) 类型下拉"
         ($typeCombo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)).Collapse()
         Start-Sleep -Milliseconds 400
     }
@@ -2277,7 +2283,7 @@ try
     Write-Host "save-flow 保存成功：$savedFeedback"
     $combo = Expand-ConnectionDropdown $settings
     Save-FullScreenshot "D-save-flow-dropdown.png"
-    Assert-DropdownHasItem $settings "ark-e2e" "save-flow"
+    Assert-DropdownHasItem $settings "ark-e2e" $null "save-flow"
     Collapse-ConnectionDropdown $combo
     # provider tile 名字/数值断言（预置五张钉选 tile，无 label 配置——字段名冒充名字在这里现形）
     $panelHandles = [WinEnum]::VisibleHandlesByTitle("Beacon Pinned") + [WinEnum]::VisibleHandlesByTitle("Beacon Tile")

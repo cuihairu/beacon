@@ -14,16 +14,16 @@ public static class KimiWidgetDescriptors
     public static WidgetTypeDescriptor Coding { get; } = new()
     {
         Type = CodingType,
-        DisplayName = "Kimi For Coding 套餐余量",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.ProgressAndWindows, // SET-UX-05：主值百分比 + 5h/周窗口并列读数
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "Kimi"),
-            new WidgetFieldDescriptor("warn_percent", "余量低于此值告警（%）", Placeholder: "默认 30"),
-            new WidgetFieldDescriptor("error_percent", "余量低于此值报错（%）", Placeholder: "默认 10"),
+            new WidgetFieldDescriptor("label", "kimi.coding.label", PlaceholderKey: "kimi.coding.label"),
+            new WidgetFieldDescriptor("warn_percent", "kimi.coding.warn_percent", PlaceholderKey: "kimi.coding.warn_percent"),
+            new WidgetFieldDescriptor("error_percent", "kimi.coding.error_percent", PlaceholderKey: "kimi.coding.error_percent"),
         ],
     };
 

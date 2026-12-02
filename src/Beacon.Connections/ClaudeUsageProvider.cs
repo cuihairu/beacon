@@ -14,18 +14,18 @@ public static class ClaudeWidgetDescriptors
     public static WidgetTypeDescriptor Usage { get; } = new()
     {
         Type = UsageType,
-        DisplayName = "Claude Code 用量（本机）",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：token/花费是摘要读数，无百分比
         SuggestedTier = RefreshTiers.Static, // 本地文件统计：手动/打开面板时重算即可
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "Claude"),
-            new WidgetFieldDescriptor("days", "统计窗口（天）", Placeholder: "默认 1（今天）"),
-            new WidgetFieldDescriptor("daily_cost_limit", "成本上限（美元/窗口，可选）", Placeholder: "如 35"),
-            new WidgetFieldDescriptor("warn_percent", "告警阈值（%）", Placeholder: "默认 60"),
-            new WidgetFieldDescriptor("error_percent", "错误阈值（%）", Placeholder: "默认 90"),
+            new WidgetFieldDescriptor("label", "claude.usage.label", PlaceholderKey: "claude.usage.label"),
+            new WidgetFieldDescriptor("days", "claude.usage.days", PlaceholderKey: "claude.usage.days"),
+            new WidgetFieldDescriptor("daily_cost_limit", "claude.usage.daily_cost_limit", PlaceholderKey: "claude.usage.daily_cost_limit"),
+            new WidgetFieldDescriptor("warn_percent", "claude.usage.warn_percent", PlaceholderKey: "claude.usage.warn_percent"),
+            new WidgetFieldDescriptor("error_percent", "claude.usage.error_percent", PlaceholderKey: "claude.usage.error_percent"),
         ],
     };
 

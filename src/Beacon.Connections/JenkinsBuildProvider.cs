@@ -15,14 +15,14 @@ public static class JenkinsWidgetDescriptors
     public static WidgetTypeDescriptor Build { get; } = new()
     {
         Type = BuildType,
-        DisplayName = "Jenkins 构建状态",
+
         PinSupported = true, // 状态 tile：不出悬浮数值卡（数值/额度类才 FloatingOptIn，同 github.actions.runs 口径）
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：纯状态型（构建结果读数，无百分比）
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("job_path", "Job 路径", Required: true, Placeholder: "folder/my-pipeline（Folder 用 / 分隔）"),
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "构建"),
+            new WidgetFieldDescriptor("job_path", "jenkins.build.job_path", Required: true, PlaceholderKey: "jenkins.build.job_path"),
+            new WidgetFieldDescriptor("label", "jenkins.build.label", PlaceholderKey: "jenkins.build.label"),
         ],
     };
 

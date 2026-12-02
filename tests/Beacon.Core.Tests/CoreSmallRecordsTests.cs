@@ -36,9 +36,9 @@ public sealed class CoreSmallRecordsTests
     [Fact]
     public void WidgetFieldDescriptor_Defaults_AreOptionalFreeText()
     {
-        var field = new WidgetFieldDescriptor("key", "名称");
+        var field = new WidgetFieldDescriptor("key", "widget.field.key");
         Assert.Equal("key", field.Key);
-        Assert.Equal("名称", field.DisplayName);
+        Assert.Equal("widget.field.key", field.DisplayName); // 未登记键退键本身；登记键随语言归 UiStringsWidgetDescriptorsTests 门
         Assert.False(field.Required);
         Assert.Null(field.Placeholder);
         Assert.Null(field.Choices);
@@ -47,7 +47,7 @@ public sealed class CoreSmallRecordsTests
     [Fact]
     public void WidgetFieldDescriptor_WithChoices_CarriesList()
     {
-        var field = new WidgetFieldDescriptor("icon", "图标", Placeholder: "选择", Choices: ["one", "two"]);
+        var field = new WidgetFieldDescriptor("icon", "test.icon", PlaceholderKey: "test.icon.ph", Choices: ["one", "two"]);
         Assert.Equal(["one", "two"], field.Choices);
     }
 }

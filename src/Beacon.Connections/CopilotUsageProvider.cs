@@ -14,7 +14,7 @@ public static class CopilotWidgetDescriptors
     public static WidgetTypeDescriptor Usage { get; } = new()
     {
         Type = UsageType,
-        DisplayName = "GitHub Copilot 用量",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         // SET-UX-05：各配额槽是 payload 带标签并列百分比（WindowsOnly）——percent 选择器接通
@@ -23,9 +23,9 @@ public static class CopilotWidgetDescriptors
         SuggestedTier = RefreshTiers.Default, // 月度配额窗口（quota_reset_date），默认档足够
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "Copilot"),
-            new WidgetFieldDescriptor("warn_percent", "告警阈值（已用 %）", Placeholder: "默认 80"),
-            new WidgetFieldDescriptor("error_percent", "错误阈值（已用 %）", Placeholder: "默认 95"),
+            new WidgetFieldDescriptor("label", "copilot.usage.label", PlaceholderKey: "copilot.usage.label"),
+            new WidgetFieldDescriptor("warn_percent", "copilot.usage.warn_percent", PlaceholderKey: "copilot.usage.warn_percent"),
+            new WidgetFieldDescriptor("error_percent", "copilot.usage.error_percent", PlaceholderKey: "copilot.usage.error_percent"),
         ],
     };
 

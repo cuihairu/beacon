@@ -14,16 +14,16 @@ public static class MoonshotWidgetDescriptors
     public static WidgetTypeDescriptor Balance { get; } = new()
     {
         Type = BalanceType,
-        DisplayName = "Moonshot 余额（开放平台）",
+
         PinSupported = true,
         FloatingOptIn = true, // 数值/额度类：设置「数量悬浮窗」开关放行（默认开，2026-10-11 用户令）
         DataKinds = DisplayTemplateKinds.AmountOnly, // SET-UX-05：只有余额金额，无百分比（不给虚假进度）
         SuggestedTier = RefreshTiers.Default,
         Fields =
         [
-            new WidgetFieldDescriptor("label", "显示名", Placeholder: "Moonshot"),
-            new WidgetFieldDescriptor("warn_below", "余额低于此值告警", Placeholder: "默认 20"),
-            new WidgetFieldDescriptor("error_below", "余额低于此值报错", Placeholder: "默认 5"),
+            new WidgetFieldDescriptor("label", "moonshot.balance.label", PlaceholderKey: "moonshot.balance.label"),
+            new WidgetFieldDescriptor("warn_below", "moonshot.balance.warn_below", PlaceholderKey: "moonshot.balance.warn_below"),
+            new WidgetFieldDescriptor("error_below", "moonshot.balance.error_below", PlaceholderKey: "moonshot.balance.error_below"),
         ],
     };
 

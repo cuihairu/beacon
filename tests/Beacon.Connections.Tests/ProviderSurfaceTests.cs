@@ -1,4 +1,5 @@
 using Beacon.Core.Models;
+using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -6,16 +7,23 @@ namespace Beacon.Connections.Tests;
 /// Provider/Connection 元数据面收口：无参构造、Descriptor、ConnectionType、类型级描述符不变量。
 /// 这些面是组件注册表（App 侧声明式注册）与连接类型分发的契约键，逐一钉住防回归。
 /// </summary>
-public sealed class ProviderSurfaceTests
+[Collection("UiStrings")]
+public sealed class ProviderSurfaceTests : IDisposable
 {
-    // ---------- 类型级描述符（registry 契约键 + 字段表 + 档位） ----------
+    public ProviderSurfaceTests() => UiStrings.SetLanguage("en"); // 每例归位：静态语言不跨例漂移
+    public void Dispose() => UiStrings.SetLanguage("en");
+
+    // ---------- 类型级描述符（registry 契约键 + 字段表 + 档位；显示名随语言，批 5b 双语钉） ----------
 
     [Fact]
     public void ArkDescriptors_TypeAndFieldsArePinned()
     {
         Assert.Equal("ark.usage", ArkWidgetDescriptors.UsageType);
         Assert.Equal("ark.usage", ArkWidgetDescriptors.Usage.Type);
+UiStrings.SetLanguage("zh");
         Assert.Equal("方舟 Coding Plan 额度（火山）", ArkWidgetDescriptors.Usage.DisplayName);
+        UiStrings.SetLanguage("en");
+        Assert.Equal("Ark Coding Plan quota (Volcano)", ArkWidgetDescriptors.Usage.DisplayName);
         Assert.True(ArkWidgetDescriptors.Usage.PinSupported);
         Assert.True(ArkWidgetDescriptors.Usage.FloatingOptIn);
         Assert.Equal(RefreshTiers.Ci, ArkWidgetDescriptors.Usage.SuggestedTier);
@@ -29,7 +37,10 @@ public sealed class ProviderSurfaceTests
     public void CodexDescriptors_TypeAndFieldsArePinned()
     {
         Assert.Equal("codex.usage", CodexWidgetDescriptors.Usage.Type);
+UiStrings.SetLanguage("zh");
         Assert.Equal("OpenAI Codex 用量（本机）", CodexWidgetDescriptors.Usage.DisplayName);
+        UiStrings.SetLanguage("en");
+        Assert.Equal("OpenAI Codex usage (this PC)", CodexWidgetDescriptors.Usage.DisplayName);
         Assert.True(CodexWidgetDescriptors.Usage.PinSupported);
         Assert.True(CodexWidgetDescriptors.Usage.FloatingOptIn);
         Assert.Equal(RefreshTiers.Static, CodexWidgetDescriptors.Usage.SuggestedTier);
@@ -42,7 +53,10 @@ public sealed class ProviderSurfaceTests
     public void CopilotDescriptors_TypeAndFieldsArePinned()
     {
         Assert.Equal("copilot.usage", CopilotWidgetDescriptors.Usage.Type);
+UiStrings.SetLanguage("zh");
         Assert.Equal("GitHub Copilot 用量", CopilotWidgetDescriptors.Usage.DisplayName);
+        UiStrings.SetLanguage("en");
+        Assert.Equal("GitHub Copilot usage", CopilotWidgetDescriptors.Usage.DisplayName);
         Assert.True(CopilotWidgetDescriptors.Usage.PinSupported);
         Assert.True(CopilotWidgetDescriptors.Usage.FloatingOptIn);
         Assert.Equal(RefreshTiers.Default, CopilotWidgetDescriptors.Usage.SuggestedTier);
@@ -56,7 +70,10 @@ public sealed class ProviderSurfaceTests
     public void MiMoDescriptors_TypeAndFieldsArePinned()
     {
         Assert.Equal("mimo.usage", MiMoWidgetDescriptors.Usage.Type);
+UiStrings.SetLanguage("zh");
         Assert.Equal("小米 MiMo 用量（开放平台）", MiMoWidgetDescriptors.Usage.DisplayName);
+        UiStrings.SetLanguage("en");
+        Assert.Equal("Xiaomi MiMo usage (open platform)", MiMoWidgetDescriptors.Usage.DisplayName);
         Assert.True(MiMoWidgetDescriptors.Usage.PinSupported);
         Assert.True(MiMoWidgetDescriptors.Usage.FloatingOptIn);
         Assert.Equal(RefreshTiers.Ci, MiMoWidgetDescriptors.Usage.SuggestedTier);
@@ -69,7 +86,10 @@ public sealed class ProviderSurfaceTests
     public void OpenCodeDescriptors_TypeAndFieldsArePinned()
     {
         Assert.Equal("opencode.usage", OpenCodeWidgetDescriptors.Usage.Type);
+UiStrings.SetLanguage("zh");
         Assert.Equal("OpenCode Go 用量", OpenCodeWidgetDescriptors.Usage.DisplayName);
+        UiStrings.SetLanguage("en");
+        Assert.Equal("OpenCode Go usage", OpenCodeWidgetDescriptors.Usage.DisplayName);
         Assert.True(OpenCodeWidgetDescriptors.Usage.PinSupported);
         Assert.True(OpenCodeWidgetDescriptors.Usage.FloatingOptIn);
         Assert.Equal(RefreshTiers.Default, OpenCodeWidgetDescriptors.Usage.SuggestedTier);
@@ -84,7 +104,10 @@ public sealed class ProviderSurfaceTests
     {
         Assert.Equal("qwen.usage", QwenWidgetDescriptors.UsageType);
         Assert.Equal("qwen.usage", QwenWidgetDescriptors.Usage.Type);
+UiStrings.SetLanguage("zh");
         Assert.Equal("阿里千问用量（百炼 Token Plan）", QwenWidgetDescriptors.Usage.DisplayName);
+        UiStrings.SetLanguage("en");
+        Assert.Equal("Qwen usage (Bailian Token Plan)", QwenWidgetDescriptors.Usage.DisplayName);
         Assert.True(QwenWidgetDescriptors.Usage.PinSupported);
         Assert.True(QwenWidgetDescriptors.Usage.FloatingOptIn);
         Assert.Equal(RefreshTiers.Ci, QwenWidgetDescriptors.Usage.SuggestedTier);
@@ -98,7 +121,10 @@ public sealed class ProviderSurfaceTests
     public void SenseNovaDescriptors_TypeAndFieldsArePinned()
     {
         Assert.Equal("sensenova.tokenplan", SenseNovaWidgetDescriptors.Usage.Type);
+UiStrings.SetLanguage("zh");
         Assert.Equal("商汤套餐池额度（Token Plan）", SenseNovaWidgetDescriptors.Usage.DisplayName);
+        UiStrings.SetLanguage("en");
+        Assert.Equal("SenseNova Token Plan quota", SenseNovaWidgetDescriptors.Usage.DisplayName);
         Assert.True(SenseNovaWidgetDescriptors.Usage.PinSupported);
         Assert.True(SenseNovaWidgetDescriptors.Usage.FloatingOptIn);
         Assert.Equal(RefreshTiers.Ci, SenseNovaWidgetDescriptors.Usage.SuggestedTier);

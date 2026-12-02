@@ -13,30 +13,30 @@ public static class GitHubWidgetDescriptors
     public static WidgetTypeDescriptor PullRequests { get; } = new()
     {
         Type = PullRequestsType,
-        DisplayName = "GitHub Pull Requests",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：纯状态型（PR 列表读数，无百分比）
         SuggestedTier = RefreshTiers.Pr,
         Fields =
         [
-            new WidgetFieldDescriptor("repo", "仓库", Required: true, Placeholder: "owner/repo"),
-            new WidgetFieldDescriptor("warnOnReviewRequested", "有待你 review 时告警", Placeholder: "true/false"),
-            new WidgetFieldDescriptor("warnOnRedCi", "PR 的 CI 红灯时计入告警", Placeholder: "true/false（默认关：每 PR 一请求）"),
+            new WidgetFieldDescriptor("repo", "github.pull_requests.repo", Required: true, PlaceholderKey: "github.pull_requests.repo"),
+            new WidgetFieldDescriptor("warnOnReviewRequested", "github.pull_requests.warnOnReviewRequested", PlaceholderKey: "github.pull_requests.warnOnReviewRequested"),
+            new WidgetFieldDescriptor("warnOnRedCi", "github.pull_requests.warnOnRedCi", PlaceholderKey: "github.pull_requests.warnOnRedCi"),
         ],
     };
 
     public static WidgetTypeDescriptor ActionsRuns { get; } = new()
     {
         Type = ActionsRunsType,
-        DisplayName = "GitHub Actions Runs",
+
         PinSupported = true,
         DataKinds = DisplayTemplateKinds.StatusOnly, // SET-UX-05：纯状态型（构建结果读数，无百分比）
         SuggestedTier = RefreshTiers.Ci,
         Fields =
         [
-            new WidgetFieldDescriptor("repo", "仓库", Required: true, Placeholder: "owner/repo"),
-            new WidgetFieldDescriptor("workflow", "Workflow 文件", Required: true, Placeholder: "ci.yml"),
-            new WidgetFieldDescriptor("branch", "分支", Placeholder: "默认分支"),
+            new WidgetFieldDescriptor("repo", "github.actions.runs.repo", Required: true, PlaceholderKey: "github.actions.runs.repo"),
+            new WidgetFieldDescriptor("workflow", "github.actions.runs.workflow", Required: true, PlaceholderKey: "github.actions.runs.workflow"),
+            new WidgetFieldDescriptor("branch", "github.actions.runs.branch", PlaceholderKey: "github.actions.runs.branch"),
         ],
     };
 
