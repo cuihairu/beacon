@@ -1443,6 +1443,17 @@ function Find-SettingsWindow([int] $timeoutSec = 30)
     return $null
 }
 
+function Enter-SourcesPage([System.Windows.Automation.AutomationElement] $settings)
+{
+    # V2-NAV-1：设置窗默认页=general（SettingsWindow.cs SelectModule(_modules[0])），sources 不再是
+    # 首页——凡要驱服务卡（sources-service-*）的场景先点左栏「数据来源」行导航过去（v2 前设置窗
+    # 直开 Sources 页，九个场景的 bigmodel 直寻全炸 nightly 46911819484）
+    $row = Find-UiaById $settings "module-sources" 8
+    if (!$row) { Save-FullScreenshot "NAV-FAIL-no-sources-row.png"; throw "导航失败：UIA 未找到 module-sources——v2 数据来源入口缺失" }
+    Invoke-Uia $row
+    Start-Sleep -Seconds 2
+}
+
 function Wait-Feedback([System.Windows.Automation.AutomationElement] $settings, [string] $pattern, [int] $timeoutSec = 25)
 {
     # $pattern 是正则（i18n 后文案走 UiStrings：传 '中文|English' 双语交替，CI 英文态也命中）
@@ -5552,6 +5563,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "X-FAIL-no-settings-repin.png"; throw "断言失败（场景 X2）：重启后设置窗未开" }
+    Enter-SourcesPage $settings
     $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 X2）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
@@ -5585,6 +5597,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "X-FAIL-no-settings.png"; throw "断言失败（场景 X3）：重启后设置窗未开" }
+    Enter-SourcesPage $settings
     $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 X3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
@@ -5705,6 +5718,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "Y-FAIL-no-settings.png"; throw "断言失败（场景 Y3）：重启后设置窗未开" }
+    Enter-SourcesPage $settings
     $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 Y3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
@@ -6371,6 +6385,7 @@ try
     for ($abAttempt = 1; $abAttempt -le 2 -and !$disabled; $abAttempt++)
     {
         if ($abAttempt -gt 1) { Start-Sleep -Seconds 2 }
+        Enter-SourcesPage $settings
         $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
         if (!$bigRow) { Save-FullScreenshot "AB-FAIL-no-bigmodel.png"; throw "断言失败（场景 AB1）：UIA 未找到 sources-service-bigmodel" }
         Invoke-Uia $bigRow
@@ -6759,6 +6774,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "AE-FAIL-no-settings.png"; throw "断言失败（场景 AE1）：--settings 启动 30s 内未见设置窗" }
+    Enter-SourcesPage $settings
     $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 AE1）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
@@ -6915,6 +6931,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "AE-FAIL-no-settings3.png"; throw "断言失败（场景 AE3）：--settings 启动 30s 内未见设置窗" }
+    Enter-SourcesPage $settings
     $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 AE3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
@@ -8049,6 +8066,7 @@ try
     Write-Host "场景 SF1 通过：GLM 桌面「已显示」/岛「未上岛」、DS 岛「已上岛」——SET-UX-04 去向与阻挡原因同源投影"
 
     # ===== SF2 GLM 画廊：7 模板全启用 + 恰一推荐 =====
+    Enter-SourcesPage $settings
     $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
     if (!$bigRow) { Save-FullScreenshot "SF-FAIL-no-bigmodel-row.png"; throw "断言失败（场景 SF2）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
@@ -8156,6 +8174,7 @@ try
     }
     # 换面驱动走共享 Select-ComboItemById（45319071005 起已收编 SF3 实证形态：重取元素+Collapse
     # 归零+展开+3 轮重试——本地副本删除，单一实现）。
+    Enter-SourcesPage $settings
     $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
     if (!$bigRow) { Save-FullScreenshot "SF-FAIL-no-bigmodel-row3.png"; throw "断言失败（场景 SF3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
@@ -8488,6 +8507,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SH-FAIL-no-settings.png"; throw "断言失败（场景 SH）：--settings 启动 30s 内未见设置窗" }
+    Enter-SourcesPage $settings
     Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10)
     Start-Sleep -Seconds 2
     $chip = Find-UiaById $settings "conn-state-zhipu" 10
@@ -8515,6 +8535,7 @@ try
     if (Find-UiaById $settings "source-add-button" 3) { Save-FullScreenshot "SH-FAIL-add-after-auth.png"; throw "断言失败（场景 SH）：缺凭据失败后快速添加按钮已出——失败态解锁面回归" }
     Write-Host "场景 SH 缺凭据档通过：authprobe 无凭据 401 → 认证失败文案可见（zh/en 双语任一） + 不解锁"
     # 失败档（SET-UX-09 补 CI 门，2026-11-26）：mock 注入 500 → chip「✗ 测试失败」+ 失败不解锁快速添加
+    Enter-SourcesPage $settings
     Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10) # 缺凭据档切走了页面，先回智谱页再驱 zhipu
     Start-Sleep -Seconds 2
     Set-Content -Path (Join-Path $env:TEMP "beacon-mock-mode.txt") -Value "fail" -Encoding ASCII
@@ -8686,6 +8707,7 @@ try
         Save-FullScreenshot "SI-FAIL-no-poll-hint.png"
         throw "断言失败（场景 SI）：常规页未见全局刷新间隔 hint（组件覆盖优先）——SET-UX-10 正名 hint 缺失"
     }
+    Enter-SourcesPage $settings
     Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10)
     Start-Sleep -Seconds 2
     $siTexts = @(Get-SiTexts $settings)
