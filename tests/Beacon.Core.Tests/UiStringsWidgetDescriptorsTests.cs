@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Beacon.Core.Services;
 
 namespace Beacon.Core.Tests;

@@ -1,4 +1,4 @@
-using Beacon.Core.Json;
+﻿using Beacon.Core.Json;
 using Beacon.Core.Models;
 using Beacon.Core.Services;
 

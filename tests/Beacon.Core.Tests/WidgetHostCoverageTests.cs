@@ -1,4 +1,4 @@
-using Beacon.Core.Abstractions;
+﻿using Beacon.Core.Abstractions;
 using Beacon.Core.Events;
 using Beacon.Core.Models;
 using Beacon.Core.Services;

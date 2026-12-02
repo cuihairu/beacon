@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net.NetworkInformation;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;

@@ -1,4 +1,4 @@
-using Beacon.Core.Models;
+﻿using Beacon.Core.Models;
 using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;

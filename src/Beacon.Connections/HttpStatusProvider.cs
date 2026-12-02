@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
 using Beacon.Core.Services;

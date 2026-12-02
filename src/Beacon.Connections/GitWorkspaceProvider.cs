@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
 using Beacon.Core.Services;

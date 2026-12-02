@@ -1,4 +1,4 @@
-using Beacon.Core.Services;
+﻿using Beacon.Core.Services;
 
 namespace Beacon.Core.Models;
 
