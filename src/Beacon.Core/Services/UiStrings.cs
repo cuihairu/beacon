@@ -71,6 +71,23 @@ public static class UiStrings
         ["conn.mimoLoginNotice"] = "This window opens only platform.xiaomimimo.com. After you sign in, the console cookie (api-platform_ph) is read and stored encrypted (DPAPI); the window closes itself. Nothing else is read.",
         ["conn.mimoLoginSucceeded"] = "MiMo console cookie captured — refreshing usage now.",
         ["conn.mimoSavedHint"] = "MiMo cookie captured. Add a MiMo connection below to use it.",
+        ["conn.heraldFeedToken"] = "Private feed token",
+        ["conn.heraldFeedTokenHint"] = "Stored only in DPAPI as herald:feed; widgets.json keeps only the reference. Leave blank to keep the saved token.",
+        ["conn.heraldFeedTokenNeed"] = "✗ Paste the private feed token first.",
+        ["conn.heraldFeedTokenSaved"] = "✓ Private feed token saved — Herald feed widgets will refresh now.",
+        ["conn.adv.header"] = "Advanced settings (optional)",
+        ["conn.adv.hint"] = "Leave blank to use the provider default. Changes take effect on the next refresh.",
+        ["conn.adv.method"] = "HTTP method",
+        ["conn.adv.body"] = "HTTP body (JSON)",
+        ["conn.adv.authHeader"] = "Auth header name",
+        ["conn.adv.authPrefix"] = "Auth prefix",
+        ["conn.adv.authPrefixNone"] = "No prefix (send token as-is)",
+        ["conn.adv.region"] = "Region",
+        ["conn.adv.dslPath"] = "DSL mapping file (optional)",
+        ["conn.adv.consoleRef"] = "Console cookie key",
+        ["conn.adv.litellmUrl"] = "LiteLLM spend URL",
+        ["conn.adv.consoleUsageUrl"] = "Console usage URL",
+        ["conn.adv.litellmKeyRef"] = "LiteLLM key name",
         ["conn.mimoLoginFailed"] = "MiMo sign-in window failed: {0}",
         ["conn.mimoLoginTimeout"] = "Sign-in window timed out (10 min). Start again if needed.",
         ["conn.type"] = "Type",
@@ -95,7 +112,7 @@ public static class UiStrings
         ["conn.endpoint.claude"] = "Session directory (optional = default ~/.claude/projects)",
         ["conn.endpoint.machine"] = "No endpoint needed (local data; leave blank)",
         ["conn.endpoint.herald"] = "Endpoint (required = Herald base URL, e.g. http://127.0.0.1:8080)",
-        ["conn.endpoint.kimi"] = "Endpoint (optional = official usage API)",
+        ["conn.endpoint.kimi"] = "Endpoint (blank = community GET api.kimi.com/coding/v1/usages; console POST needs advanced method/auth overrides)",
         ["conn.endpoint.moonshot"] = "Endpoint (optional = official balance API api.moonshot.cn/v1/users/me/balance)",
         ["conn.endpoint.deepseek"] = "Endpoint (optional = official balance API)",
         ["conn.endpoint.mimo"] = "Endpoint (optional = inference domain token-plan-cn.xiaomimimo.com/v1)",
@@ -113,10 +130,10 @@ public static class UiStrings
         ["conn.token.claude"] = "No credentials needed (leave blank)",
         ["conn.token.machine"] = "No credentials needed (leave blank)",
         ["conn.token.herald"] = "API key (optional = anonymous; required when Herald runs with auth.enabled; stored only in DPAPI)",
-        ["conn.token.kimi"] = "API key (sk-kimi-*; stored only in DPAPI)",
+        ["conn.token.kimi"] = "API key (sk-kimi-*) or a console Cookie; stored only in DPAPI",
         ["conn.token.moonshot"] = "API key (open platform key; stored only in DPAPI; sent as Bearer)",
         ["conn.token.deepseek"] = "API key (stored only in DPAPI)",
-        ["conn.token.mimo"] = "API key (stored only in DPAPI; sent as Bearer)",
+        ["conn.token.mimo"] = "API key (model calls only; real plan quota needs the separate console Cookie box; stored only in DPAPI)",
         ["conn.token.qwen"] = "API key (sk-sp- dedicated key; stored only in DPAPI; sent as Bearer)",
         ["conn.token.sensenova"] = "Console JWT (a session token, not an API key; stored only in DPAPI; the card asks for a fresh one after it expires)",
         ["conn.token.codex"] = "No credentials needed (leave blank)",
@@ -181,13 +198,13 @@ public static class UiStrings
         ["provider.step.scopeAll"] = "all widgets",
         ["provider.step.scopeType"] = "this type only",
         ["actions.type"] = "Type",
-        ["actions.type.http"] = "HTTP request (trigger build / deploy)",
+        ["actions.type.http"] = "HTTP request (generic; configure the URL, e.g. a build/deploy trigger)",
         ["actions.type.webhook"] = "Webhook (signed / with credentials)",
         ["actions.type.local.command"] = "Local command",
         ["actions.type.open.url"] = "Open link",
         ["actions.type.gh.workflow_dispatch"] = "Trigger GitHub workflow",
         ["actions.name"] = "Button label",
-        ["actions.namePlaceholder"] = "Trigger build",
+        ["actions.namePlaceholder"] = "e.g. Trigger build",
         ["actions.confirm"] = "Confirm before running",
         ["actions.scope"] = "Limit to widget types (empty = all widgets)",
         ["actions.url"] = "URL",
@@ -235,10 +252,17 @@ public static class UiStrings
         ["widget.fieldRequired"] = " (required)",
         ["widget.err.noType"] = "✗ Pick a widget type.",
         ["widget.err.noConnection"] = "✗ Add a connection first.",
+        ["widget.err.missing"] = "✗ This widget no longer exists — editor reset.",
         ["widget.err.fieldRequired"] = "✗ {0} is required.",
         ["widget.err.color"] = "✗ Invalid color override (use #RRGGBB or #AARRGGBB).",
         ["widget.savedPinned"] = "✓ Widget {0} added and pinned to the desktop, fetching now (data within seconds).",
         ["widget.savedUnpinned"] = "✓ Widget {0} added (not pinned — turn on \"Pin\" in its row above to put it on the desktop).",
+        ["widget.editing"] = "Editing {0} — fields are pre-filled. Save to update it in place.",
+        ["widget.edit"] = "Edit fields",
+        ["widget.update"] = "Update widget",
+        ["widget.cancelEdit"] = "Cancel edit",
+        ["widget.updated"] = "✓ Widget {0} updated — refreshing now.",
+        ["widget.feedTokenRefHint"] = "Enter the reference name only; paste the token itself under Sources → Herald → Private feed token (default herald:feed).",
         ["widget.empty"] = "No widgets yet — add one with the wizard below; fields follow the widget type.",
         ["widget.row.pinned"] = " · pinned",
         ["widget.row.colorOverride"] = " · override {0}",
@@ -263,20 +287,20 @@ public static class UiStrings
         ["provider.quickGlm"] = "Add the GLM quota widget (example) in one click",
         ["provider.treeExpander"] = "Widget tree (advanced · declarative editing)",
         ["provider.reads.github"] = "Reads: Pull Requests list with check status, Actions run history.",
-        ["provider.reads.jenkins"] = "Reads: latest build status and progress of Jenkins jobs.",
+        ["provider.reads.jenkins"] = "Reads: latest build state of Jenkins jobs (success / failure / unstable / building / not built / disabled); no build progress percentage.",
         ["provider.reads.machine"] = "Reads: local CPU/memory/network and Git repository state (no credentials, no network).",
-        ["provider.reads.herald"] = "Reads: Herald incident ledger, feed health and failed deliveries.",
+        ["provider.reads.herald"] = "Reads: Herald incident ledger, feed health and failed deliveries. Private feed tokens are entered on this page (DPAPI only).",
         ["provider.reads.bigmodel"] = "Reads: GLM Coding Plan quota remaining and the 5h/week/month reset windows.",
         ["provider.reads.ark"] = "Reads: Volcano Ark Coding Plan Pro quota remaining.",
         ["provider.reads.claude"] = "Reads: local Claude Code session statistics (no credentials).",
-        ["provider.reads.kimi"] = "Reads: Kimi For Coding plan remaining (5h/week windows).",
+        ["provider.reads.kimi"] = "Reads: Kimi For Coding 5h rolling / weekly / plan windows (used % on the card, remaining for alerts), via an sk-kimi-* key (community GET) or a console Cookie (POST configured in Advanced).",
         ["provider.reads.moonshot"] = "Reads: Moonshot open platform balance.",
         ["provider.reads.deepseek"] = "Reads: DeepSeek open platform balance.",
-        ["provider.reads.mimo"] = "Reads: Xiaomi MiMo model catalog (the official usage endpoint is not open yet).",
+        ["provider.reads.mimo"] = "Reads: MiMo console plan usage (used/total/% via a recorded Cookie); otherwise LiteLLM gateway spend, a local counter endpoint, or the model catalog with an honest no-quota-API note.",
         ["provider.reads.codex"] = "Reads: local OpenAI Codex session statistics (no credentials).",
         ["provider.reads.copilot"] = "Reads: Copilot plan quota and premium request usage.",
         ["provider.reads.opencode"] = "Reads: OpenCode Console Budgets monthly usage.",
-        ["provider.reads.qwen"] = "Reads: Bailian Token Plan quota (needs a gateway usage endpoint) or the model catalog.",
+        ["provider.reads.qwen"] = "Reads: Bailian Token Plan quota from a configured usage_endpoint; otherwise the model catalog plus an exhaustion-only quota probe (no official quota API).",
         ["provider.reads.sensenova"] = "Reads: SenseNova Token Plan credit pool remaining (5h/7d).",
         ["provider.reads.http"] = "Reads: any status endpoint (status vocabulary / field mapping configured in the widget wizard).",
         ["provider.reads.default"] = "Reads: the data behind the connection.",
@@ -420,7 +444,7 @@ public static class UiStrings
         ["page.actions.origin.active"] = "Action first",
         ["page.actions.origin.activeTag"] = "Proactive",
         ["page.actions.origin.activeFlow"] = "You start → Request accepted → Status appears → Remote final state",
-        ["page.actions.origin.activeDesc"] = "Jenkins build dispatch, workflow dispatch, local build. The action comes first; results appear via status refresh.",
+        ["page.actions.origin.activeDesc"] = "Generic HTTP / webhook / local commands (e.g. an HTTP request to a CI build endpoint), plus GitHub workflow dispatch. The action comes first; results appear via status refresh.",
         ["page.actions.originsFooter"] = "Both use the same execution chain. The difference is only the starting point: a status change or your intent. Beacon never fakes remote success.",
         ["page.actions.signals"] = "Signal → suggested action",
         ["page.actions.signalsNote"] = "Suggests a next step by signal type; never decides for you",
@@ -966,6 +990,23 @@ public static class UiStrings
         ["conn.mimoLoginNotice"] = "本窗只打开 platform.xiaomimimo.com。登录成功后自动读取控制台 Cookie（api-platform_ph）并加密存储（DPAPI），窗口随即关闭；不读取其他任何内容。",
         ["conn.mimoLoginSucceeded"] = "MiMo 控制台 Cookie 已获取——正在刷新套餐用量。",
         ["conn.mimoSavedHint"] = "MiMo Cookie 已获取。在下方添加小米 MiMo 连接即可使用。",
+        ["conn.heraldFeedToken"] = "私密 feed 令牌",
+        ["conn.heraldFeedTokenHint"] = "只写 DPAPI（herald:feed），widgets.json 仅存引用；留空保持不变。",
+        ["conn.heraldFeedTokenNeed"] = "✗ 请先粘贴私密 feed 令牌。",
+        ["conn.heraldFeedTokenSaved"] = "✓ 私密 feed 令牌已保存——Herald feed 组件正在刷新。",
+        ["conn.adv.header"] = "高级配置（可选）",
+        ["conn.adv.hint"] = "留空=用提供方默认值；保存后立即触发下次刷新。",
+        ["conn.adv.method"] = "HTTP 方法",
+        ["conn.adv.body"] = "HTTP 请求体（JSON）",
+        ["conn.adv.authHeader"] = "认证头名称",
+        ["conn.adv.authPrefix"] = "认证头前缀",
+        ["conn.adv.authPrefixNone"] = "无前缀（原样发送令牌）",
+        ["conn.adv.region"] = "区域",
+        ["conn.adv.dslPath"] = "DSL 映射文件（可选）",
+        ["conn.adv.consoleRef"] = "控制台 Cookie 键名",
+        ["conn.adv.litellmUrl"] = "LiteLLM 记账地址",
+        ["conn.adv.consoleUsageUrl"] = "控制台用量地址",
+        ["conn.adv.litellmKeyRef"] = "LiteLLM 密钥键名",
         ["conn.mimoLoginFailed"] = "MiMo 登录窗异常：{0}",
         ["conn.mimoLoginTimeout"] = "登录窗超时（10 分钟），需要时请重新发起。",
         ["conn.type"] = "类型",
@@ -990,7 +1031,7 @@ public static class UiStrings
         ["conn.endpoint.claude"] = "会话目录（可空 = 默认 ~/.claude/projects）",
         ["conn.endpoint.machine"] = "无需 Endpoint（本机数据，留空）",
         ["conn.endpoint.herald"] = "Endpoint（必填 = Herald 基址，如 http://127.0.0.1:8080）",
-        ["conn.endpoint.kimi"] = "Endpoint（可空 = 官方用量接口）",
+        ["conn.endpoint.kimi"] = "Endpoint（留空 = 社区口 GET api.kimi.com/coding/v1/usages；控制台口 POST 需在高级配置改方法与认证头）",
         ["conn.endpoint.moonshot"] = "Endpoint（可空 = 官方余额接口 api.moonshot.cn/v1/users/me/balance）",
         ["conn.endpoint.deepseek"] = "Endpoint（可空 = 官方余额接口）",
         ["conn.endpoint.mimo"] = "Endpoint（可空 = 推理域 token-plan-cn.xiaomimimo.com/v1）",
@@ -1008,10 +1049,10 @@ public static class UiStrings
         ["conn.token.claude"] = "无需凭据（留空）",
         ["conn.token.machine"] = "无需凭据（留空）",
         ["conn.token.herald"] = "API Key（可空 = 匿名；Herald auth.enabled 开启时必填，只写 DPAPI）",
-        ["conn.token.kimi"] = "API Key（sk-kimi-*，只写 DPAPI）",
+        ["conn.token.kimi"] = "API Key（sk-kimi-*）或控制台口用的浏览器 Cookie，只写 DPAPI",
         ["conn.token.moonshot"] = "API Key（开放平台 Key，只写 DPAPI；Bearer 直传）",
         ["conn.token.deepseek"] = "API Key（只写 DPAPI）",
-        ["conn.token.mimo"] = "API Key（只写 DPAPI；Bearer 直传）",
+        ["conn.token.mimo"] = "API Key（仅授权模型调用；真实套餐额度需另录控制台 Cookie，只写 DPAPI）",
         ["conn.token.qwen"] = "API Key（sk-sp- 专属 Key，只写 DPAPI；Bearer 直传）",
         ["conn.token.sensenova"] = "控制台 JWT（会话令牌，非 API Key；只写 DPAPI；过期卡面提示重取）",
         ["conn.token.codex"] = "无需凭据（留空）",
@@ -1076,13 +1117,13 @@ public static class UiStrings
         ["provider.step.scopeAll"] = "全部组件可见",
         ["provider.step.scopeType"] = "仅本类型",
         ["actions.type"] = "类型",
-        ["actions.type.http"] = "HTTP 请求（触发打包 / 部署）",
+        ["actions.type.http"] = "HTTP 请求（通用；URL 需自行配置，如触发打包/部署）",
         ["actions.type.webhook"] = "Webhook（带签名 / 凭据）",
         ["actions.type.local.command"] = "本机命令",
         ["actions.type.open.url"] = "打开链接",
         ["actions.type.gh.workflow_dispatch"] = "触发 GitHub 工作流",
         ["actions.name"] = "按钮名",
-        ["actions.namePlaceholder"] = "触发打包",
+        ["actions.namePlaceholder"] = "如：触发打包",
         ["actions.confirm"] = "执行前确认",
         ["actions.scope"] = "限定组件类型（可空 = 全部组件可见）",
         ["actions.url"] = "URL",
@@ -1130,10 +1171,17 @@ public static class UiStrings
         ["widget.fieldRequired"] = "（必填）",
         ["widget.err.noType"] = "✗ 请选择组件类型。",
         ["widget.err.noConnection"] = "✗ 请先添加一个连接。",
+        ["widget.err.missing"] = "✗ 该组件已不存在——编辑器已重置。",
         ["widget.err.fieldRequired"] = "✗ {0} 为必填。",
         ["widget.err.color"] = "✗ 颜色覆盖格式无效（#RRGGBB 或 #AARRGGBB）。",
         ["widget.savedPinned"] = "✓ 组件 {0} 已添加并钉到桌面，正在拉取（几秒内出数）。",
         ["widget.savedUnpinned"] = "✓ 组件 {0} 已添加（未钉选，可在上方组件行开启「钉」上板）。",
+        ["widget.editing"] = "正在编辑 {0}——字段已回填，点「更新组件」原地保存。",
+        ["widget.edit"] = "编辑字段",
+        ["widget.update"] = "更新组件",
+        ["widget.cancelEdit"] = "取消编辑",
+        ["widget.updated"] = "✓ 组件 {0} 已更新，正在刷新。",
+        ["widget.feedTokenRefHint"] = "此处只填引用名；token 本体请到「数据来源 → Herald → 私密 feed 令牌」录入（默认 herald:feed）。",
         ["widget.empty"] = "尚无组件——用下方向导添加，字段由组件类型决定。",
         ["widget.row.pinned"] = " · 已钉",
         ["widget.row.colorOverride"] = " · 覆盖 {0}",
@@ -1158,20 +1206,20 @@ public static class UiStrings
         ["provider.quickGlm"] = "一键添加 GLM 额度组件（示例）",
         ["provider.treeExpander"] = "组件树（高级 · 声明式编辑）",
         ["provider.reads.github"] = "能读到：Pull Requests 列表与检查状态、Actions 运行记录。",
-        ["provider.reads.jenkins"] = "能读到：Jenkins 任务最近构建状态与进度。",
+        ["provider.reads.jenkins"] = "能读到：Jenkins 任务最近构建状态（成功/失败/不稳定/构建中/未构建/已禁用）；无构建进度百分比。",
         ["provider.reads.machine"] = "能读到：本机 CPU/内存/网络、Git 仓库状态（零凭据零网络）。",
-        ["provider.reads.herald"] = "能读到：Herald 事件台账、订阅源健康与投递失败。",
+        ["provider.reads.herald"] = "能读到：Herald 事件台账、订阅源健康与投递失败。私密 feed 令牌在本页录入（只写 DPAPI）。",
         ["provider.reads.bigmodel"] = "能读到：GLM Coding Plan 额度余量与 5h/周/月重置窗口。",
         ["provider.reads.ark"] = "能读到：火山方舟 Coding Plan Pro 额度余量。",
         ["provider.reads.claude"] = "能读到：本机 Claude Code 会话统计（零凭据）。",
-        ["provider.reads.kimi"] = "能读到：Kimi For Coding 套餐余量（5h/周窗口）。",
+        ["provider.reads.kimi"] = "能读到：Kimi For Coding 的 5h 滚动窗/周窗/套餐窗（卡面显示已用%、阈值按余量判），走 sk-kimi-* Key（社区 GET）或控制台 Cookie（高级配置改 POST）。",
         ["provider.reads.moonshot"] = "能读到：Moonshot 开放平台余额。",
         ["provider.reads.deepseek"] = "能读到：DeepSeek 开放平台余额。",
-        ["provider.reads.mimo"] = "能读到：小米 MiMo 模型目录（官方用量口未开放）。",
+        ["provider.reads.mimo"] = "能读到：录入控制台 Cookie 时的 MiMo 套餐用量（已用/总量/百分比）；否则退 LiteLLM 网关记账、本机计数端点，再退模型目录并如实标注无额度口。",
         ["provider.reads.codex"] = "能读到：本机 OpenAI Codex 会话统计（零凭据）。",
         ["provider.reads.copilot"] = "能读到：Copilot 套餐配额与高级请求用量。",
         ["provider.reads.opencode"] = "能读到：OpenCode Console Budgets 月度用量。",
-        ["provider.reads.qwen"] = "能读到：百炼 Token Plan 额度（需网关用量口）或模型目录。",
+        ["provider.reads.qwen"] = "能读到：配置 usage_endpoint 时的百炼 Token Plan 额度；否则为模型目录 + 仅判耗尽的配额探针（官方额度口未开放）。",
         ["provider.reads.sensenova"] = "能读到：商汤 Token Plan 积分池余量（5h/7d）。",
         ["provider.reads.http"] = "能读到：任意状态接口（状态词表/字段映射在组件向导里配）。",
         ["provider.reads.default"] = "能读到：连接对应的数据。",
@@ -1315,7 +1363,7 @@ public static class UiStrings
         ["page.actions.origin.active"] = "动作在前",
         ["page.actions.origin.activeTag"] = "主动发起",
         ["page.actions.origin.activeFlow"] = "你发起 → 请求已接受 → 状态出现 → 远端终态",
-        ["page.actions.origin.activeDesc"] = "Jenkins 触发打包、触发工作流、本地打包。动作先发生，随后由状态刷新呈现结果。",
+        ["page.actions.origin.activeDesc"] = "通用 HTTP / Webhook / 本机命令（如向 CI 打包端点发 HTTP 请求）、GitHub 工作流触发。动作先发生，随后由状态刷新呈现结果。",
         ["page.actions.originsFooter"] = "两者走同一条执行链。区别只是起点不同：前者由状态变化发起，后者由你的意图发起。Beacon 不伪造远端成功。",
         ["page.actions.signals"] = "信号 → 建议动作",
         ["page.actions.signalsNote"] = "按信号类型给出下一步，不替你决定",
@@ -1926,6 +1974,23 @@ public static class UiStrings
     public static string ConnSaved(string id) => Format("conn.saved", id);
     public static string ConnSavedNext => Get("conn.savedNext");
     public static string ConnMimoSavedHint => Get("conn.mimoSavedHint");
+    public static string ConnHeraldFeedToken => Get("conn.heraldFeedToken");
+    public static string ConnHeraldFeedTokenHint => Get("conn.heraldFeedTokenHint");
+    public static string ConnHeraldFeedTokenNeed => Get("conn.heraldFeedTokenNeed");
+    public static string ConnHeraldFeedTokenSaved => Get("conn.heraldFeedTokenSaved");
+    public static string ConnAdvancedHeader => Get("conn.adv.header");
+    public static string ConnAdvancedHint => Get("conn.adv.hint");
+    public static string ConnAdvancedMethod => Get("conn.adv.method");
+    public static string ConnAdvancedBody => Get("conn.adv.body");
+    public static string ConnAdvancedAuthHeader => Get("conn.adv.authHeader");
+    public static string ConnAdvancedAuthPrefix => Get("conn.adv.authPrefix");
+    public static string ConnAdvancedAuthPrefixNone => Get("conn.adv.authPrefixNone");
+    public static string ConnAdvancedRegion => Get("conn.adv.region");
+    public static string ConnAdvancedDslPath => Get("conn.adv.dslPath");
+    public static string ConnAdvancedConsoleRef => Get("conn.adv.consoleRef");
+    public static string ConnAdvancedLitellmUrl => Get("conn.adv.litellmUrl");
+    public static string ConnAdvancedConsoleUsageUrl => Get("conn.adv.consoleUsageUrl");
+    public static string ConnAdvancedLitellmKeyRef => Get("conn.adv.litellmKeyRef");
     /// <summary>Endpoint 框头（conn.endpoint.{type}）；未登记类型退 default（不露键名）。</summary>
     public static string ConnEndpointHeaderText(string? type)
         => Get($"conn.endpoint.{type}") is { } text && !text.StartsWith("conn.endpoint.", StringComparison.Ordinal) ? text : Get("conn.endpoint.default");
@@ -2016,9 +2081,16 @@ public static class UiStrings
     public static string WidgetFieldRequired => Get("widget.fieldRequired");
     public static string WidgetErrNoType => Get("widget.err.noType");
     public static string WidgetErrNoConnection => Get("widget.err.noConnection");
+    public static string WidgetErrMissing => Get("widget.err.missing");
     public static string WidgetErrFieldRequired(string field) => Format("widget.err.fieldRequired", field);
     public static string WidgetErrColor => Get("widget.err.color");
     public static string WidgetSavedPinned(string id) => Format("widget.savedPinned", id);
+    public static string WidgetEditing(string id) => Format("widget.editing", id);
+    public static string WidgetEdit => Get("widget.edit");
+    public static string WidgetUpdate => Get("widget.update");
+    public static string WidgetCancelEdit => Get("widget.cancelEdit");
+    public static string WidgetUpdated(string id) => Format("widget.updated", id);
+    public static string WidgetFeedTokenRefHint => Get("widget.feedTokenRefHint");
     public static string WidgetSavedUnpinned(string id) => Format("widget.savedUnpinned", id);
     public static string WidgetEmpty => Get("widget.empty");
     public static string WidgetRowPinned => Get("widget.row.pinned");

@@ -73,6 +73,12 @@ internal sealed partial class SettingsWindow : Window
     private Button? _connGitHubLoginButton; // github 专属：Device Flow 登录向导（BEACON-OAUTH-001）
     private Button? _connGitHubReposButton; // github 专属：登录后选择关注仓库 CI（写组件向导 repo 下拉源）
     private Button? _connMimoLoginButton; // mimo 专属：浏览器登录录制控制台 Cookie（BEACON-OAUTH-001）
+    private PasswordBox? _heraldFeedTokenBox; // herald 专属：私密 feed 令牌本体只写 DPAPI（herald:feed）
+    private Expander? _connAdvancedExpander; // 高级配置折叠区（真实 ConnectionConfig.Settings 键，不再靠手改 JSON）
+    private readonly Dictionary<string, FrameworkElement> _connAdvancedFields = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, TextBox> _connAdvancedBoxes = new(StringComparer.OrdinalIgnoreCase);
+    private ComboBox? _connAdvancedMethodBox;
+    private ToggleSwitch? _connAdvancedAuthPrefixNoneBox;
     private CancellationTokenSource? _deviceFlowCts; // 进行中的 Device Flow 轮询（关窗/取消即停）
 
     // 自定义动作库编辑器（actions.json，高级页）：局域网打包机「触发打包」等用户自建动作
@@ -109,6 +115,8 @@ internal sealed partial class SettingsWindow : Window
     private TextBox _widgetColorBox = null!;
     private ToggleSwitch _widgetPinBox = null!;
     private TextBlock _widgetFeedback = null!;
+    private Button? _widgetSaveButton; // 新建/更新共用一个按钮，编辑态文案随 _editingWidgetId 切换
+    private string? _editingWidgetId; // 组件字段编辑态：null=新建，非 null=复用原 Id 更新已有组件
     // 组件实例面（Phase 5 行 4）：组件树 JSON 编辑 + 尺寸档 + 桌面布局区——载入/校验/保存，清空=回传统渲染
     private WidgetConfig? _componentEditTarget;
     private TextBlock _componentEditHeader = null!;

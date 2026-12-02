@@ -540,6 +540,13 @@ internal sealed partial class SettingsWindow
         page.Children.Add(BuildConnectionEditor(type));
         page.Children.Add(_connFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connFeedback, "conn-feedback"); // UIA 取证：测试反馈文本可硬断言
+        // Herald 私密 feed 的 token 本体走 DPAPI（herald:feed），组件里只留引用名——补上这个入口，
+        // 否则用户只能把 token 粘到 API Key 框（写到 conn:{id}），永远取不到私密订阅。
+        if (type == "herald")
+        {
+            page.Children.Add(SectionTitle(UiStrings.ConnHeraldFeedToken));
+            page.Children.Add(BuildHeraldFeedTokenSection());
+        }
 
         page.Children.Add(SectionTitle(UiStrings.ProviderWidgetsSection));
         _widgetList = new StackPanel { Spacing = 6 };

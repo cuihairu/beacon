@@ -111,6 +111,7 @@ internal sealed partial class SettingsWindow
         form.Children.Add(_connConsoleBox);
         form.Children.Add(gitHubRow);
         form.Children.Add(_connMimoLoginButton);
+        form.Children.Add(BuildAdvancedConnectionSection());
         SyncUsageBoxVisibility();
         // 保存/取消贴 form 底部、右对齐（WinUI 惯例主操作居右）
         form.Children.Add(new StackPanel
@@ -122,6 +123,58 @@ internal sealed partial class SettingsWindow
             Children = { cancel, _connSaveButton },
         });
         return Card(form, 14);
+    }
+
+    /// <summary>高级配置折叠区：把 ConnectionConfig.Settings 中真实被 Provider 读取的键暴露出来，
+    /// 不再要求用户手改 config.json。键名留在 Tag/自动化锚里，用户只看到人话标签。</summary>
+    private UIElement BuildAdvancedConnectionSection()
+    {
+        _connAdvancedFields.Clear();
+        _connAdvancedBoxes.Clear();
+        var content = new StackPanel { Spacing = 6 };
+        content.Children.Add(FieldHint(UiStrings.ConnAdvancedHint));
+
+        void AddText(string key, string label, string placeholder = "")
+        {
+            var box = new TextBox { Header = label, PlaceholderText = placeholder, Tag = key };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(box, $"conn-adv-{key}");
+            var row = new StackPanel { Spacing = 2, Children = { box } };
+            _connAdvancedBoxes[key] = box;
+            _connAdvancedFields[key] = row;
+            content.Children.Add(row);
+        }
+
+        _connAdvancedMethodBox = new ComboBox { Header = UiStrings.ConnAdvancedMethod, Tag = "http_method" };
+        foreach (var method in new[] { "", "GET", "POST", "PUT", "PATCH", "DELETE" })
+        {
+            _connAdvancedMethodBox.Items.Add(new ComboBoxItem
+            {
+                Content = method.Length == 0 ? UiStrings.WidgetFieldDefault : method,
+                Tag = method,
+            });
+        }
+        _connAdvancedMethodBox.SelectedIndex = 0;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_connAdvancedMethodBox, "conn-adv-http_method");
+        var methodRow = new StackPanel { Spacing = 2, Children = { _connAdvancedMethodBox } };
+        _connAdvancedFields["http_method"] = methodRow;
+        content.Children.Add(methodRow);
+
+        AddText("http_body", UiStrings.ConnAdvancedBody, "{\"key\": \"value\"}");
+        AddText("auth_header", UiStrings.ConnAdvancedAuthHeader, "Authorization");
+        AddText("auth_prefix", UiStrings.ConnAdvancedAuthPrefix, "Bearer ");
+        _connAdvancedAuthPrefixNoneBox = new ToggleSwitch { Header = UiStrings.ConnAdvancedAuthPrefixNone };
+        var prefixNoneRow = new StackPanel { Spacing = 2, Children = { _connAdvancedAuthPrefixNoneBox } };
+        _connAdvancedFields["auth_prefix_none"] = prefixNoneRow;
+        content.Children.Add(prefixNoneRow);
+        AddText("region", UiStrings.ConnAdvancedRegion, "cn-beijing");
+        AddText("dsl_path", UiStrings.ConnAdvancedDslPath, "C:\\Beacon\\mapping.yaml");
+        AddText("console_credential_ref", UiStrings.ConnAdvancedConsoleRef, "mimo:console");
+        AddText("litellm_spend_url", UiStrings.ConnAdvancedLitellmUrl, "http://localhost:4000/spend/logs");
+        AddText("console_usage_url", UiStrings.ConnAdvancedConsoleUsageUrl, "https://token-plan-cn.xiaomimimo.com/v1/plan-usage");
+        AddText("litellm_key_ref", UiStrings.ConnAdvancedLitellmKeyRef, "mimo:litellm");
+
+        _connAdvancedExpander = new Expander { Header = UiStrings.ConnAdvancedHeader, Content = content };
+        return _connAdvancedExpander;
     }
 
     /// <summary>GitHub Device Flow 登录向导（BEACON-OAUTH-001）：申请 device/user code → 浏览器
@@ -343,7 +396,7 @@ internal sealed partial class SettingsWindow
             Endpoint = string.IsNullOrWhiteSpace(_connEndpointBox.Text) ? null : _connEndpointBox.Text.Trim(),
             CredentialRef = credentialRef,
             Enabled = existing?.Enabled ?? true, // 编辑保留启停状态
-            Settings = MergeConnectionSettings(existing, _connUsageBox?.Text.Trim()), // 保留 auth_header 等高级项 + usage_endpoint
+            Settings = MergeConnectionSettings(existing, CollectConnectionSettingEdits()), // 可见高级键按表单写，其余原样保留
         };
         if (_connConsoleBox is { } console && console.Password.Trim().Length > 0)
         {
@@ -463,6 +516,8 @@ internal sealed partial class SettingsWindow
         "ark" => "AccessKey:SecretKey",
         "claude" or "machine" or "codex" => "无需凭据（留空）",
         "sensenova" => "控制台 JWT",
+        "kimi" => "API Key / Cookie",
+        "mimo" => "API Key（仅模型调用）",
         _ => "API Key",
     };
 
@@ -484,15 +539,32 @@ internal sealed partial class SettingsWindow
         }
         _connTokenBox.Password = "";
         _connTokenBox.PlaceholderText = "";
+        foreach (var box in _connAdvancedBoxes.Values)
+        {
+            box.Text = "";
+        }
+        if (_connAdvancedMethodBox is { } method)
+        {
+            method.SelectedIndex = 0;
+        }
+        if (_connAdvancedAuthPrefixNoneBox is { } none)
+        {
+            none.IsOn = false;
+        }
+        if (_connAdvancedExpander is { } advanced)
+        {
+            advanced.IsExpanded = false;
+        }
     }
 
-    /// <summary>连接表单辅助框显隐：用量端点框仅 qwen（官方额度口未开放）；控制台 Cookie 框仅 mimo（plan-manage 套餐用量）。</summary>
+    /// <summary>连接表单辅助框显隐：用量端点框给 qwen/mimo；控制台 Cookie 框给 mimo；高级键按 Provider 实际读取面显隐。</summary>
     private void SyncUsageBoxVisibility()
     {
         var type = SelectedConnectionType(_connTypeBox);
         if (_connUsageBox is { } box)
         {
-            box.Visibility = type == "qwen" ? Visibility.Visible : Visibility.Collapsed;
+            // qwen 官方额度口未开放走网关；mimo 档③本机计数也读 usage_endpoint。
+            box.Visibility = type is "qwen" or "mimo" ? Visibility.Visible : Visibility.Collapsed;
         }
         if (_connConsoleBox is { } console)
         {
@@ -510,24 +582,91 @@ internal sealed partial class SettingsWindow
         {
             mimo.Visibility = type == "mimo" ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        // 高级区按当前类型显隐，避免用户给 github 连接误填 ark 的区域或 mimo 的网关键。
+        var usesHttpEndpoint = type is "ark" or "bigmodel" or "copilot" or "deepseek" or "herald" or "http"
+            or "jenkins" or "kimi" or "mimo" or "moonshot" or "opencode" or "qwen" or "sensenova";
+        var isMimo = type == "mimo";
+        foreach (var (key, field) in _connAdvancedFields)
+        {
+            var visible = key switch
+            {
+                "http_method" or "http_body" or "auth_header" or "auth_prefix" or "auth_prefix_none" => usesHttpEndpoint,
+                "region" => type == "ark",
+                "console_credential_ref" or "litellm_spend_url" or "console_usage_url" or "litellm_key_ref" => isMimo,
+                _ => true, // dsl_path 对所有连接类型都有意义
+            };
+            field.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
-    /// <summary>连接 Settings 落盘：usage_endpoint 随表单值增删，其余高级项（auth_header 等）原样保留。</summary>
-    private static Dictionary<string, string> MergeConnectionSettings(ConnectionConfig? existing, string? usageEndpoint)
+    /// <summary>连接 Settings 落盘：只对当前类型可见的键写增删；未暴露的键原样保留。
+    /// edits 中 null=移除该键（留空即用默认），空串=显式置空（如 auth_prefix 无前缀）。</summary>
+    private static Dictionary<string, string> MergeConnectionSettings(
+        ConnectionConfig? existing,
+        IReadOnlyDictionary<string, string?> edits)
     {
         var settings = existing?.Settings is { } keep
             ? new Dictionary<string, string>(keep, StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (string.IsNullOrWhiteSpace(usageEndpoint))
+        foreach (var (key, value) in edits)
         {
-            settings.Remove("usage_endpoint");
-        }
-        else
-        {
-            settings["usage_endpoint"] = usageEndpoint!;
+            if (value is null)
+            {
+                settings.Remove(key);
+            }
+            else
+            {
+                settings[key] = value;
+            }
         }
         return settings;
     }
+
+    /// <summary>把高级折叠区当前可见的输入收成 edits；空框=移除键，保留提供方默认。</summary>
+    private Dictionary<string, string?> CollectConnectionSettingEdits()
+    {
+        var edits = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        if (_connUsageBox is { } usage && usage.Visibility == Visibility.Visible)
+        {
+            edits["usage_endpoint"] = NullIfBlank(usage.Text);
+        }
+        foreach (var (key, field) in _connAdvancedFields)
+        {
+            if (field.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+            if (key == "http_method")
+            {
+                edits[key] = SelectedConnectionMethod(_connAdvancedMethodBox);
+            }
+            else if (key == "auth_prefix_none")
+            {
+                edits["auth_prefix"] = _connAdvancedAuthPrefixNoneBox?.IsOn == true ? "" : null;
+            }
+            else if (_connAdvancedBoxes.TryGetValue(key, out var box))
+            {
+                edits[key] = NullIfBlank(box.Text);
+            }
+        }
+        // 显式前缀优先于「无前缀」开关；开关开着时不让残留文本把它覆盖掉。
+        if (_connAdvancedBoxes.TryGetValue("auth_prefix", out var prefixBox)
+            && _connAdvancedAuthPrefixNoneBox?.IsOn != true
+            && NullIfBlank(prefixBox.Text) is { } prefix)
+        {
+            edits["auth_prefix"] = prefix;
+        }
+        return edits;
+    }
+
+    private static string? NullIfBlank(string? text)
+        => string.IsNullOrWhiteSpace(text) ? null : text!.Trim();
+
+    private static string? SelectedConnectionMethod(ComboBox? box)
+        => box?.SelectedItem is ComboBoxItem { Tag: { } tag } && tag.ToString() is { Length: > 0 } method
+            ? method
+            : null;
 
     private void RebuildConnections()
     {
@@ -656,6 +795,19 @@ internal sealed partial class SettingsWindow
             }
             _connTokenBox.Password = "";
             _connTokenBox.PlaceholderText = UiStrings.ConnSavedKeepPlaceholder;
+            foreach (var (key, box) in _connAdvancedBoxes)
+            {
+                box.Text = connection.Settings.GetValueOrDefault(key) ?? "";
+            }
+            if (_connAdvancedMethodBox is { } method)
+            {
+                var methodIndex = IndexOfTag(method, connection.Settings.GetValueOrDefault("http_method"));
+                method.SelectedIndex = methodIndex >= 0 ? methodIndex : 0;
+            }
+            if (_connAdvancedAuthPrefixNoneBox is { } none)
+            {
+                none.IsOn = connection.Settings.TryGetValue("auth_prefix", out var configuredPrefix) && configuredPrefix.Length == 0;
+            }
         };
         var delete = new Button { Content = UiStrings.CommonDelete };
         delete.Click += (_, _) =>
@@ -740,6 +892,66 @@ internal sealed partial class SettingsWindow
         Feedback(_connFeedback, connections.Count == 0
             ? UiStrings.ConnMimoSavedHint
             : UiStrings.ConnMimoLoginSucceeded, error: false);
+    }
+
+    private const string HeraldFeedTokenRef = "herald:feed";
+
+    /// <summary>Herald 私密 feed 令牌入口：token 只进 DPAPI，组件配置里只留引用名（默认 herald:feed）。</summary>
+    private UIElement BuildHeraldFeedTokenSection()
+    {
+        _heraldFeedTokenBox = new PasswordBox
+        {
+            Header = UiStrings.ConnHeraldFeedToken,
+            PlaceholderText = UiStrings.ConnSavedKeepPlaceholder,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_heraldFeedTokenBox, "conn-herald-feed-token");
+        var save = new Button { Content = UiStrings.ConnSave };
+        save.Click += async (_, _) => await SaveHeraldFeedTokenAsync();
+        var form = new StackPanel { Spacing = 8 };
+        form.Children.Add(_heraldFeedTokenBox);
+        form.Children.Add(FieldHint(UiStrings.ConnHeraldFeedTokenHint));
+        form.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { save },
+        });
+        return Card(form, 14);
+    }
+
+    private async Task SaveHeraldFeedTokenAsync()
+    {
+        var token = _heraldFeedTokenBox?.Password.Trim() ?? "";
+        if (token.Length == 0)
+        {
+            Feedback(_connFeedback, UiStrings.ConnHeraldFeedTokenNeed, error: true);
+            return;
+        }
+        try
+        {
+            await _runtime.Secrets.SetAsync(HeraldFeedTokenRef, token);
+        }
+        catch (Exception exception)
+        {
+            Feedback(_connFeedback, UiStrings.ConnErrSecretWrite(exception.Message), error: true);
+            return;
+        }
+        // 凭据换了就打断退避；使用默认引用名的 feed 组件立即重拉
+        var feedIds = _runtime.Config.Widgets
+            .Where(w => w.Type == "herald.feed" && string.IsNullOrWhiteSpace(w.Config.GetValueOrDefault("feed_token_ref")))
+            .Select(w => w.Id).ToList();
+        foreach (var connection in _runtime.Config.Connections.Where(c => c.Type == "herald"))
+        {
+            _runtime.Host.KickConnection(connection.Id);
+        }
+        if (feedIds.Count > 0)
+        {
+            _runtime.ReloadWidgets(feedIds);
+        }
+        _heraldFeedTokenBox!.Password = "";
+        Feedback(_connFeedback, UiStrings.ConnHeraldFeedTokenSaved, error: false);
+        RefreshProviderSteps();
+        SettingsApplied?.Invoke();
     }
 
     private async Task TestConnectionAsync(ConnectionConfig connection)

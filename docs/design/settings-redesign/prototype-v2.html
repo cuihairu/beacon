@@ -448,7 +448,7 @@ timeout: 15s</pre></details>
               <tr><td><b>平台余额</b><small>¥420.50</small></td><td>DeepSeek</td><td><span class="chip">金额</span></td><td>桌面 · 详情</td><td>打开来源</td><td>状态行</td></tr>
               <tr><td><b>构建状态</b><small>deploy-main</small></td><td>GitHub Actions</td><td><span class="chip warn">状态</span></td><td>桌面 · 看板 · 详情</td><td>重跑 / 取消</td><td>状态行</td></tr>
               <tr><td><b>拉取请求</b><small>待审 3 个</small></td><td>GitHub</td><td><span class="chip">计数</span> <span class="chip warn">状态</span></td><td>看板 · 详情</td><td>打开 PR</td><td>状态行</td></tr>
-              <tr><td><b>Jenkins 构建</b><small>打包任务</small></td><td>Jenkins</td><td><span class="chip warn">状态</span></td><td>桌面 · 看板 · 详情</td><td>触发打包 / 取消</td><td>状态行</td></tr>
+              <tr><td><b>Jenkins 构建</b><small>打包任务</small></td><td>Jenkins</td><td><span class="chip warn">状态</span></td><td>桌面 · 看板 · 详情</td><td>无内置动作 · 可配通用 HTTP/Webhook</td><td>状态行</td></tr>
               <tr><td><b>本机资源</b><small>CPU / 内存 / 磁盘</small></td><td>本机</td><td><span class="chip">多指标</span></td><td>桌面 · 详情</td><td>刷新</td><td>本机多指标</td></tr>
               <tr><td><b>本机 Git</b><small>未提交 4 个文件</small></td><td>本机</td><td><span class="chip">计数</span></td><td>桌面 · 详情</td><td>打开目录</td><td>状态行</td></tr>
               <tr><td><b>事件台账</b><small>订阅 / 投递失败</small></td><td>Herald</td><td><span class="chip">事件流</span></td><td>看板</td><td>打开详情</td><td>状态行</td></tr>
@@ -473,7 +473,7 @@ timeout: 15s</pre></details>
         <div class="section"><div class="section-head"><h2>两种起点</h2><p>动作可以在信号之前，也可以在信号之后</p></div>
           <div class="origin-grid">
             <div class="origin-card"><div class="between"><b>状态在前</b><span class="chip blue">被动响应</span></div><div class="flow-line"><span>状态变化</span>→<span>你决定</span>→<span>执行动作</span>→<span>刷新状态</span></div><p>构建失败后给"重跑"；运行中给"取消"。信号先出现，动作是下一步。</p></div>
-            <div class="origin-card"><div class="between"><b>动作在前</b><span class="chip warn">主动发起</span></div><div class="flow-line"><span>你发起</span>→<span>请求已接受</span>→<span>状态出现</span>→<span>远端终态</span></div><p>Jenkins 触发打包、触发工作流、本地打包。动作先发生，随后由状态刷新呈现结果。</p></div>
+            <div class="origin-card"><div class="between"><b>动作在前</b><span class="chip warn">主动发起</span></div><div class="flow-line"><span>你发起</span>→<span>请求已接受</span>→<span>状态出现</span>→<span>远端终态</span></div><p>通用 HTTP / Webhook / 本机命令（如向 CI 打包端点发 HTTP 请求）、GitHub 工作流触发。动作先发生，随后由状态刷新呈现结果。</p></div>
           </div>
           <p class="action-note">两者走同一条执行链。区别只是起点不同：前者由状态变化发起，后者由你的意图发起。Beacon 不伪造远端成功。</p>
         </div>
@@ -565,7 +565,7 @@ timeout: 15s</pre></details>
         <div class="mock-panel"><div class="between"><div><h2 style="margin:0">Jenkins · deploy-main</h2><span style="color:#aeb3c1;font-size:12px">主动发起，不依赖先有异常</span></div><span class="chip">未开始</span></div>
           <div class="between" style="margin-top:14px"><span style="color:#aeb3c1;font-size:12px">分支</span><select aria-label="分支"><option>main</option><option>release/1.4</option></select></div>
           <div class="between" style="margin-top:8px"><span style="color:#aeb3c1;font-size:12px">参数</span><input type="text" value="SKIP_TESTS=false" aria-label="参数"></div>
-          <div class="action-inline"><span class="chip warn">需确认</span><button type="button" class="primary" data-demo-action="触发打包">触发打包</button><span id="trigger-action-result" style="font-size:11px;color:#aeb3c1">等待操作</span></div>
+          <div class="action-inline"><span class="chip warn">需确认</span><button type="button" class="primary" data-demo-action="发 HTTP 请求（如触发打包）">发 HTTP 请求（如触发打包）</button><span id="trigger-action-result" style="font-size:11px;color:#aeb3c1">等待操作</span></div>
           <div class="flow-line" style="margin-top:16px"><span>① 请求已接受</span>→<span>② 状态变为运行中</span>→<span>③ 远端终态</span></div>
           <p style="color:#8f95a4;font-size:11px;margin-top:10px">请求接受后立刻刷新来源；"运行中 → 成功/失败"由 Jenkins 权威状态呈现。</p>
         </div>

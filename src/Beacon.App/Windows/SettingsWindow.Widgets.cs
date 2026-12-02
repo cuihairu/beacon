@@ -69,8 +69,17 @@ internal sealed partial class SettingsWindow
         // 验收反馈：向导保存即上板——默认勾选钉到桌面，避免「加了组件板面却空白」（同白板三连根因收口）
         _widgetPinBox = new ToggleSwitch { Header = UiStrings.WidgetPin, IsOn = true };
 
-        var save = new Button { Content = UiStrings.WidgetAdd };
-        save.Click += (_, _) => SaveWidget();
+        _widgetSaveButton = new Button { Content = UiStrings.WidgetAdd };
+        _widgetSaveButton.Click += (_, _) => SaveWidget();
+        var cancel = new Button { Content = UiStrings.WidgetCancelEdit };
+        cancel.Click += (_, _) => ResetWidgetEditor();
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = DesignTokens.RowInline,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { cancel, _widgetSaveButton },
+        };
 
         var form = new StackPanel { Spacing = 8, Padding = new Thickness(0, 4, 0, 0) };
         // 病灶 D：表头三列 Grid（类型★/连接★/刷新档）——StackPanel 不约束子项宽度，Stretch 下拉在其
@@ -92,15 +101,17 @@ internal sealed partial class SettingsWindow
         form.Children.Add(_widgetFields);
         form.Children.Add(_widgetColorBox);
         form.Children.Add(_widgetPinBox);
-        form.Children.Add(save);
+        form.Children.Add(buttons);
         var root = Card(form);
         RebuildWidgetFields();
         RefreshWidgetConnectionOptions();
         return root;
     }
 
-    private void RebuildWidgetFields()
+    /// <summary>按选中类型重建字段；seed 非空时回填已有组件值（编辑态），否则全新建。</summary>
+    private void RebuildWidgetFields(WidgetConfig? seed = null)
     {
+        seed ??= _editingWidgetId is { } editingId ? _runtime.Config.FindWidget(editingId) : null;
         _widgetFields.Children.Clear();
         var descriptor = SelectedWidgetDescriptor();
         if (descriptor is null)
@@ -109,6 +120,7 @@ internal sealed partial class SettingsWindow
         }
         foreach (var field in descriptor.Fields)
         {
+            var seedValue = seed?.Config.GetValueOrDefault(field.Key);
             if (field.Choices is { } choices)
             {
                 // 选择字段（icon 自选，用户令 2026-10-10）：下拉而非自由文本；首项=默认（按连接品牌）
@@ -124,7 +136,13 @@ internal sealed partial class SettingsWindow
                 {
                     picker.Items.Add(new ComboBoxItem { Content = choice, Tag = choice });
                 }
-                picker.SelectedIndex = 0;
+                // 旧配置里可能有不在 Choices 中的值：补一项占位，避免编辑保存时静默丢值
+                if (seedValue is { Length: > 0 } && IndexOfTag(picker, seedValue) < 0)
+                {
+                    picker.Items.Add(new ComboBoxItem { Content = seedValue, Tag = seedValue });
+                }
+                var choiceIndex = seedValue is { Length: > 0 } ? IndexOfTag(picker, seedValue) : 0;
+                picker.SelectedIndex = choiceIndex >= 0 ? choiceIndex : 0;
                 _widgetFields.Children.Add(picker);
                 continue;
             }
@@ -133,14 +151,71 @@ internal sealed partial class SettingsWindow
                 Header = field.DisplayName + (field.Required ? UiStrings.WidgetFieldRequired : ""),
                 PlaceholderText = field.Placeholder ?? "",
                 Tag = field.Key,
+                Text = seedValue ?? "",
                 Width = 280,
                 HorizontalAlignment = HorizontalAlignment.Left,
             });
         }
-        _widgetColorBox.Text = "";
-        var tier = descriptor.SuggestedTier;
-        var tierIndex = IndexOfTag(_widgetTierBox, tier);
+        // Herald 私密 feed：这里只填引用名，token 本体在连接页单独录入——避免用户把 token 粘进 widgets.json
+        if (descriptor.Fields.Any(f => f.Key == "feed_token_ref"))
+        {
+            _widgetFields.Children.Add(FieldHint(UiStrings.WidgetFeedTokenRefHint));
+        }
+        _widgetColorBox.Text = seed?.ColorOverride ?? "";
+        var tierIndex = IndexOfTag(_widgetTierBox, seed?.RefreshTier ?? descriptor.SuggestedTier);
         _widgetTierBox.SelectedIndex = tierIndex >= 0 ? tierIndex : _widgetTierBox.Items.Count - 1;
+        var intervalTag = seed?.RefreshIntervalSeconds?.ToString(CultureInfo.InvariantCulture) ?? "";
+        var intervalIndex = IndexOfTag(_widgetIntervalBox, intervalTag);
+        _widgetIntervalBox.SelectedIndex = intervalIndex >= 0 ? intervalIndex : 0;
+        _widgetPinBox.IsOn = seed?.Pinned ?? true;
+    }
+
+    /// <summary>载入已有组件的业务字段到向导：Id/类型不变，保存时原地 Upsert，不再删了重建。</summary>
+    private void LoadWidgetIntoEditor(WidgetConfig row)
+    {
+        var widget = _runtime.Config.FindWidget(row.Id) ?? row; // 行对象可能旧于 Store
+        _editingWidgetId = widget.Id;
+        if (_widgetSaveButton is { } save)
+        {
+            save.Content = UiStrings.WidgetUpdate;
+        }
+        _widgetTypeBox.IsEnabled = false; // 类型决定字段与 Provider，编辑态不换类型
+        var typeIndex = IndexOfTag(_widgetTypeBox, widget.Type);
+        if (typeIndex >= 0)
+        {
+            _widgetTypeBox.SelectedIndex = typeIndex; // SelectionChanged 触发带 seed 的字段重建
+        }
+        else
+        {
+            RebuildWidgetFields(widget);
+        }
+        RefreshWidgetConnectionOptions();
+        var connectionIndex = IndexOfTag(_widgetConnectionBox, widget.ConnectionId);
+        if (connectionIndex >= 0)
+        {
+            _widgetConnectionBox.SelectedIndex = connectionIndex;
+        }
+        var intervalTag = widget.RefreshIntervalSeconds?.ToString(CultureInfo.InvariantCulture) ?? "";
+        var intervalIndex = IndexOfTag(_widgetIntervalBox, intervalTag);
+        _widgetIntervalBox.SelectedIndex = intervalIndex >= 0 ? intervalIndex : 0;
+        Feedback(_widgetFeedback, UiStrings.WidgetEditing(widget.Id), error: false);
+    }
+
+    /// <summary>退出组件字段编辑态：复原按钮/类型下拉并清空字段，避免下一次保存误改旧组件。</summary>
+    private void ResetWidgetEditor()
+    {
+        _editingWidgetId = null;
+        if (_widgetSaveButton is { } save)
+        {
+            save.Content = UiStrings.WidgetAdd;
+        }
+        _widgetTypeBox.IsEnabled = true;
+        if (_widgetTypeBox.Items.Count > 0)
+        {
+            _widgetTypeBox.SelectedIndex = 0;
+        }
+        RebuildWidgetFields();
+        RefreshWidgetConnectionOptions();
     }
 
     private void RefreshWidgetConnectionOptions()
@@ -176,7 +251,10 @@ internal sealed partial class SettingsWindow
             return;
         }
 
-        var config = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // 编辑态从未暴露的 Config 键（sizeTier / progressStyle.* / DSL 覆盖等）必须原样保留
+        var config = _editingWidgetId is { } existingId && _runtime.Config.FindWidget(existingId) is { } original
+            ? new Dictionary<string, string>(original.Config, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var child in _widgetFields.Children.OfType<TextBox>())
         {
             var key = child.Tag?.ToString() ?? "";
@@ -190,6 +268,22 @@ internal sealed partial class SettingsWindow
             if (TagOf(child) is { Length: > 0 } choice) // 选择字段：未选（默认项）不落盘
             {
                 config[child.Tag?.ToString() ?? ""] = choice;
+            }
+        }
+        // 编辑态清空可选字段 = 删除该键（新建态本来就没写空值）
+        foreach (var field in descriptor.Fields.Where(f => !f.Required))
+        {
+            var control = _widgetFields.Children.OfType<FrameworkElement>()
+                .FirstOrDefault(child => string.Equals(child.Tag?.ToString(), field.Key, StringComparison.OrdinalIgnoreCase));
+            var value = control switch
+            {
+                TextBox text => text.Text.Trim(),
+                ComboBox combo => TagOf(combo) ?? "",
+                _ => "",
+            };
+            if (value.Length == 0)
+            {
+                config.Remove(field.Key);
             }
         }
         foreach (var field in descriptor.Fields.Where(f => f.Required))
@@ -213,35 +307,78 @@ internal sealed partial class SettingsWindow
             colorOverride = normalized;
         }
 
-        // 组件 Id 种子按类型取自然键：GitHub 用 repo，HTTP/额度用 label，缺省退类型尾段
-        var seed = config.GetValueOrDefault("repo") ?? config.GetValueOrDefault("label") ?? descriptor.Type.Split('.')[^1];
-        var id = $"{descriptor.Type}:{seed}";
-        for (var suffix = 2; _runtime.Config.FindWidget(id) is not null; suffix++)
+        var refreshing = TagOf(_widgetIntervalBox) is { } intervalTag
+            && int.TryParse(intervalTag, out var seconds) && seconds > 0
+                ? seconds
+                : (int?)null;
+        var isEditing = _editingWidgetId is not null;
+        var editingTarget = isEditing ? _runtime.Config.FindWidget(_editingWidgetId!) : null;
+        if (isEditing && editingTarget is null)
         {
-            id = $"{descriptor.Type}:{seed}-{suffix}";
+            Feedback(_widgetFeedback, UiStrings.WidgetErrMissing, error: true);
+            ResetWidgetEditor();
+            return;
         }
 
-        var widget = new WidgetConfig
+        WidgetConfig widget;
+        if (isEditing)
         {
-            Id = id,
-            Type = descriptor.Type,
-            ConnectionId = TagOf(_widgetConnectionBox) ?? "",
-            Config = config,
-            RefreshTier = TagOf(_widgetTierBox) ?? descriptor.SuggestedTier,
-            RefreshIntervalSeconds = TagOf(_widgetIntervalBox) is { } tag && int.TryParse(tag, out var seconds) && seconds > 0
-                ? seconds
-                : null,
-            Pinned = _widgetPinBox.IsOn,
-            ColorOverride = colorOverride,
-        };
+            // 原地更新：Id/Type/声明式树/数据源/布局都跟着旧组件走，只覆盖向导暴露的业务字段
+            var target = editingTarget!;
+            widget = new WidgetConfig
+            {
+                Id = target.Id,
+                Type = target.Type,
+                ConnectionId = TagOf(_widgetConnectionBox) ?? "",
+                Config = config,
+                RefreshTier = TagOf(_widgetTierBox) ?? descriptor.SuggestedTier,
+                RefreshIntervalSeconds = refreshing,
+                Pinned = _widgetPinBox.IsOn,
+                ColorOverride = colorOverride,
+                Components = target.Components,
+                Sources = target.Sources,
+                PinLayout = target.PinLayout,
+            };
+        }
+        else
+        {
+            // 新建：Id 种子按类型取自然键（GitHub 用 repo，HTTP/额度用 label，缺省退类型尾段）
+            var seed = config.GetValueOrDefault("repo") ?? config.GetValueOrDefault("label") ?? descriptor.Type.Split('.')[^1];
+            var id = $"{descriptor.Type}:{seed}";
+            for (var suffix = 2; _runtime.Config.FindWidget(id) is not null; suffix++)
+            {
+                id = $"{descriptor.Type}:{seed}-{suffix}";
+            }
+            widget = new WidgetConfig
+            {
+                Id = id,
+                Type = descriptor.Type,
+                ConnectionId = TagOf(_widgetConnectionBox) ?? "",
+                Config = config,
+                RefreshTier = TagOf(_widgetTierBox) ?? descriptor.SuggestedTier,
+                RefreshIntervalSeconds = refreshing,
+                Pinned = _widgetPinBox.IsOn,
+                ColorOverride = colorOverride,
+            };
+        }
+
         _runtime.Config.UpsertWidget(widget);
-        _runtime.ReloadWidgets([widget.Id]); // 新组件即建即拉（调度器重建+首拉，白板收口）
-        RebuildWidgetFields(); // 清空已提交的字段输入（含颜色覆盖）
+        _runtime.ReloadWidgets([widget.Id]); // 保存即打断退避并首拉（新建/更新同口径）
+        if (isEditing)
+        {
+            ResetWidgetEditor();
+        }
+        else
+        {
+            RebuildWidgetFields(); // 新建后清空字段输入（含颜色覆盖），保留当前选中类型
+        }
         RebuildWidgets();
         RefreshWidgetConnectionOptions();
-        Feedback(_widgetFeedback, widget.Pinned
-            ? UiStrings.WidgetSavedPinned(id)
-            : UiStrings.WidgetSavedUnpinned(id), error: false);
+        Feedback(_widgetFeedback, isEditing
+            ? UiStrings.WidgetUpdated(widget.Id)
+            : widget.Pinned
+                ? UiStrings.WidgetSavedPinned(widget.Id)
+                : UiStrings.WidgetSavedUnpinned(widget.Id), error: false);
         PinsChanged?.Invoke();
     }
 
@@ -319,9 +456,17 @@ internal sealed partial class SettingsWindow
                 _componentEditTarget = null; // 防已删组件经编辑器 upsert 复活
                 _componentEditHeader.Text = UiStrings.WidgetInstanceHeader;
             }
+            if (_editingWidgetId == widget.Id)
+            {
+                ResetWidgetEditor(); // 防已删组件经字段编辑态 upsert 复活
+            }
             RebuildWidgets();
             PinsChanged?.Invoke();
         };
+        // 字段编辑入口：把已有组件的业务字段回填到向导，原地更新而非删除重建
+        var edit = new Button { Content = UiStrings.WidgetEdit };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(edit, $"widget-edit-{widget.Id}");
+        edit.Click += (_, _) => LoadWidgetIntoEditor(widget);
         // 组件树编辑入口（Phase 5 行 4）：载入该组件的声明式树到下方 JSON 编辑器
         var treeButton = new Button { Content = UiStrings.WidgetTree };
         treeButton.Click += (_, _) => OpenComponentTreeEditor(widget);
@@ -330,6 +475,7 @@ internal sealed partial class SettingsWindow
         // UIA 取证/CI 入口（评审场景 AE）：每行样式入口稳定锚（与 widget-delete-{id} 同排布）
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(styleButton, $"style-button-{widget.Id}");
         styleButton.Click += (_, _) => OpenComponentStyleCenter(widget);
+        actions.Children.Add(edit);
         actions.Children.Add(styleButton);
         actions.Children.Add(treeButton);
         actions.Children.Add(delete);

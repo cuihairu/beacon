@@ -48,6 +48,21 @@ public sealed class UiStringsConnectionTextTests
     }
 
     [Fact]
+    public void CredentialHints_DistinguishKimiAndMiMoCookiePaths()
+    {
+        Assert.DoesNotContain("official usage API", UiStrings.ConnEndpointHeaderText("kimi"));
+        Assert.Contains("Cookie", UiStrings.ConnTokenHeaderText("kimi"));
+        Assert.Contains("Cookie", UiStrings.ConnTokenHeaderText("mimo"));
+        Assert.Contains("herald:feed", UiStrings.ConnHeraldFeedTokenHint);
+        UiStrings.SetLanguage("zh");
+        Assert.DoesNotContain("官方用量接口", UiStrings.ConnEndpointHeaderText("kimi"));
+        Assert.Contains("Cookie", UiStrings.ConnTokenHeaderText("kimi"));
+        Assert.Contains("Cookie", UiStrings.ConnTokenHeaderText("mimo"));
+        Assert.Contains("herald:feed", UiStrings.ConnHeraldFeedTokenHint);
+        UiStrings.SetLanguage("en"); // 收尾复位
+    }
+
+    [Fact]
     public void FeedbackTemplates_KeepSlotsPerLanguage()
     {
         Assert.Equal("✗ Connection ci-e2e already exists.", UiStrings.ConnErrExists("ci-e2e"));

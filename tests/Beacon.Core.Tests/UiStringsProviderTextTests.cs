@@ -34,6 +34,27 @@ public sealed class UiStringsProviderTextTests
     }
 
     [Fact]
+    public void ProviderCapabilities_MatchImplementation()
+    {
+        Assert.Contains("no build progress percentage", UiStrings.ProviderReadsText("jenkins"));
+        Assert.DoesNotContain("Jenkins build dispatch", UiStrings.PageActionsOriginActiveDesc);
+        Assert.Contains("exhaustion-only", UiStrings.ProviderReadsText("qwen"));
+        Assert.Contains("plan", UiStrings.ProviderReadsText("kimi"));
+        Assert.Contains("Cookie", UiStrings.ProviderReadsText("kimi"));
+        Assert.Contains("LiteLLM", UiStrings.ProviderReadsText("mimo"));
+        Assert.Contains("Cookie", UiStrings.ProviderReadsText("mimo"));
+
+        UiStrings.SetLanguage("zh");
+        Assert.Contains("无构建进度百分比", UiStrings.ProviderReadsText("jenkins"));
+        Assert.DoesNotContain("Jenkins 触发打包", UiStrings.PageActionsOriginActiveDesc);
+        Assert.Contains("仅判耗尽", UiStrings.ProviderReadsText("qwen"));
+        Assert.Contains("套餐窗", UiStrings.ProviderReadsText("kimi"));
+        Assert.Contains("LiteLLM", UiStrings.ProviderReadsText("mimo"));
+        Assert.Contains("私密 feed 令牌", UiStrings.ProviderReadsText("herald"));
+        UiStrings.SetLanguage("en"); // 收尾复位
+    }
+
+    [Fact]
     public void FormattedWidgetStrings_KeepSlotsPerLanguage()
     {
         Assert.Equal("✗ repo is required.", UiStrings.WidgetErrFieldRequired("repo"));

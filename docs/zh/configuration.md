@@ -129,7 +129,7 @@ Beacon 的全部配置落在 `%APPDATA%\Beacon\` 下的 JSON 文件里。设置�
 
 走统一 HTTP 通道（`HttpEndpoint.FetchAsync`，`src/Beacon.Connections/HttpEndpoint.cs`）的连接类型（bigmodel/deepseek/kimi/moonshot/sensenova/http）支持：
 
-> copilot/qwen/opencode/mimo **不走统一通道**（各自专用请求构造，各自端点与请求头硬编码）：只认连接级 `endpoint`（copilot/opencode）或 Settings `usage_endpoint`（qwen/mimo）与凭据，不认下表四个通道键。
+> copilot/qwen/opencode/mimo **不走统一通道**（各自专用请求构造）：copilot/opencode 认连接级 `endpoint`，qwen 认 `usage_endpoint`，mimo 认下节的类型专属键；它们都不认下表四个通用通道键。这些键现在都能在连接表单的「高级配置」折叠区直接编辑。
 
 | 键 | 默认 | 说明 |
 |---|---|---|
@@ -143,12 +143,12 @@ Beacon 的全部配置落在 `%APPDATA%\Beacon\` 下的 JSON 文件里。设置�
 | 类型 | 键 | 说明 |
 |---|---|---|
 | ark | region | 签名区域，默认 `cn-beijing` |
-| qwen | usage_endpoint | 自定义用量端点（GET + Bearer）。留空则显示模型目录并如实标注官方额度口未开放 |
+| qwen | usage_endpoint | 自定义用量端点（GET + Bearer）。留空则显示模型目录，并跑一次仅判耗尽的 `/usage` 配额探针；官方额度口未开放会如实标注 |
 | mimo | usage_endpoint | 自定义用量口（GET + Bearer）：计数形状出「本机累计 N 次」；百分比形状（used/total 等）出已用/百分比；认不出的形状显式 Degraded 并附原始响应（不透传上卡面） |
 | mimo | litellm_spend_url | LiteLLM 网关记账端点（如 `http://127.0.0.1:4000/spend/logs`）。**默认空=不外发**（本机 127.0.0.1 记账不算外发）；请求带本月起止 `start_date/end_date + summarize=true`（网关 openapi 参数名） |
 | mimo | litellm_key_ref | LiteLLM 网关 key 的凭据引用，默认 `mimo:litellm`（有则带 Bearer，无则裸调——本机记账常免鉴权）；网关无 DB 时 spend 面全回 `no_db_connection`，卡按 Degraded 明示「未接数据库」 |
 | mimo | console_usage_url | 控制台套餐用量 API URL（默认 `https://platform.xiaomimimo.com/api/v1/tokenPlan/usage`，GET + api-platform_ph Cookie + plan-manage referer） |
-| mimo | console_credential_ref | 控制台 Cookie 的凭据引用，默认 `mimo:console`（Cookie 值 = 浏览器 F12 → Cookies → api-platform_ph 的值（整行 Cookie 粘进来也行，自动取 api-platform_ph）；**粘贴 + DPAPI 回放，不做扫码登录**，会话过期重录） |
+| mimo | console_credential_ref | 控制台 Cookie 的凭据引用，默认 `mimo:console`（Cookie 值 = 浏览器 F12 → Cookies → api-platform_ph 的值（整行 Cookie 粘进来也行，自动取 api-platform_ph）；可在连接表单粘贴，或点「小米 MiMo 控制台登录」用 WebView2 录制；只写 DPAPI，会话过期重录） |
 | http | dsl_path | Provider DSL 声明文件路径（YAML，见下节「Provider DSL」）。**不配即零变化**；配了则 mapping 供数据提取缺省值（widget.Config 实例值仍优先），actions 进组件详情页动作区。文件缺失/解析失败 → 相关卡按 Degraded 明示，绝不静默 |
 
 ### Provider DSL（http 连接声明式映射与动作，批3-补42）
@@ -202,7 +202,7 @@ actions:                          # 可选：声明动作（进详情页动作�
 | jenkins | jenkins.build | 非额度：Job 最新构建状态（成功/失败/不稳定/构建中/未构建/已禁用） | 开源标准 JSON API（任意实例通用）：job 端点逐段 `job/<name>` 转义支持 Folder；一次请求按 `color` 判级（job 级 lastBuild 不含 result，实测），`_anime` 后缀=构建中 |
 | machine | machine.net / machine.git / machine.local | 非额度：本机网络（IP / ↑↓实时速率 / 累计流量）+ 本机 Git 仓库（↑↓ · 改 · stash，每仓库一张卡）+ 本机资源（CPU / 内存 / 磁盘，一行三个百分比） | 网络：只读本机 `NetworkInterface`（IPv4 收发计数自开机累计）；速率=相邻两次采样差分÷时间差（machine 档 15s，首刷无基线只出 IP 与累计值），计数回退/换卡重记基线；累计流量在 L3 详情。Git：git CLI 三连只读（status --porcelain -b / rev-list / stash list，零网络零凭据，无上游不上板 ↑↓），behind>0 或分叉亮黄（要动手拉取/rebase）；变更文件前 5 条预览在 L3。资源：Linux 读 /proc（stat 首行 + meminfo）、Windows 走 GetSystemTimes + GlobalMemoryStatusEx，磁盘统一 DriveInfo（空=系统盘/根分区，点名不存在 fail-loud）；CPU 同差分口径（首刷无基线不出 CPU）；三项阈值默认 90%，超线亮黄（按四舍五入后的显示值比线，所见即所警）。**可选展示项**（2026-10-12）：组件 config `show` 逗号分隔多选——machine.local 可选 `cpu_percent / mem_percent / disk_percent`，machine.net 可选 `down_bps / up_bps / ip`，留空 = 全显（默认版式不变）；未选中的项不出悬浮 tile 数值位、不出快捷面板 Summary、不出详情页 payload（三处同源），原始台账键（mem_used / total_sent 等）不参与选择恒在详情页。悬浮 tile 宽度按所选展示项的最坏值行自动推算（`TileSizing`，下限 168），改 show 下次刷新即生效、免重启。全部只读本机，不触及冻结的远程机器管理 |
 | http | http.status / http.quota | 自定义：状态词映射或 JSONPath 数值卡 | 任意 HTTP JSON 接口，字段路径全部可配 |
-| herald | herald.incidents / herald.feed / herald.deliveries | 非额度：事件台账（未决/已认领/已解决/全部计数 + 最新一条）+ 订阅源（RSS 条目/未读数）+ 投递失败（失败计数 + 最新一条去向与错误） | incidents：`/api/v1/incidents?status=…`（默认 open，乱填 fail-loud），open>0 亮黄、含 critical 亮红、回看口径（acked/resolved）恒 Info；feed：公开类目 `/feeds/{category}.xml`（slug 校验防注入）或私密 `/feeds/private/{token}.xml`（token 即凭据走 DPAPI，不落 widgets.json 不进 payload；类目优先）；未读=自上一次刷新新增 guid（按组件记基线，首刷只记基线不出未读）；deliveries：`/api/v1/logs?status=failed&limit=200[&provider=X]`，failed>0 亮黄（送信没送达要人管；重试耗尽 dead 在日志层也写 failed，不区分；shadow 被 status=failed 天然排除，pending 是瞬态不报），计数取响应 total（全窗口过滤总数），可按提供方筛选；RFC1123Z 时间戳剥星期名解析（invariant globalization 兼容） |
+| herald | herald.incidents / herald.feed / herald.deliveries | 非额度：事件台账（未决/已认领/已解决/全部计数 + 最新一条）+ 订阅源（RSS 条目/未读数）+ 投递失败（失败计数 + 最新一条去向与错误） | incidents：`/api/v1/incidents?status=…`（默认 open，乱填 fail-loud），open>0 亮黄、含 critical 亮红、回看口径（acked/resolved）恒 Info；feed：公开类目 `/feeds/{category}.xml`（slug 校验防注入）或私密 `/feeds/private/{token}.xml`（token 即凭据：到「数据来源 → Herald → 私密 feed 令牌」录入，组件 `feed_token_ref` 留空即用默认 `herald:feed`；只走 DPAPI，不落 widgets.json 不进 payload；类目优先）；未读=自上一次刷新新增 guid（按组件记基线，首刷只记基线不出未读）；deliveries：`/api/v1/logs?status=failed&limit=200[&provider=X]`，failed>0 亮黄（送信没送达要人管；重试耗尽 dead 在日志层也写 failed，不区分；shadow 被 status=failed 天然排除，pending 是瞬态不报），计数取响应 total（全窗口过滤总数），可按提供方筛选；RFC1123Z 时间戳剥星期名解析（invariant globalization 兼容） |
 
 **多窗口额度展示**（2026-10-12；2026-10-13 用户令统一已用口径）：bigmodel/ark/kimi 的 tile 数值位在两个以上窗口同时有值时拼成 `5%/5h 70%/w 80%/M` 形态（全部已用口径无前缀，只出实际存在的窗口，窗序 5h → 周 → 月；kimi 的已用=剩余反推）。进度条各家同为已用占比（provider Progress 同源）；kimi 判级口径不变——仍按剩余百分比过阈值。多窗口形态下 tile 收起重复的「NN%」进度读数（数值文本已含该百分比），单窗形态维持现状。tile 宽度按各类型最坏值行字宽预算（`TileSizing`），数值列恒不裁字。sensenova 同族但形态不同：tile 数值位取**最差池的最差窗**（池名 + 窗名 + 已用%，如「Flash-Lite池 5h 已用100%」），摘要多池齐显（每池「短名 5h X% · 7d Y%」，池间「 / 」分隔）。
 
