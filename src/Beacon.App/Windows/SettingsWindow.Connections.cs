@@ -28,6 +28,12 @@ internal sealed partial class SettingsWindow
     private readonly Dictionary<string, (string State, string Detail)> _connectionTestStates = [];
     private readonly Dictionary<string, TextBlock> _connectionStateLabels = []; // id → 行内状态 chip（行重建时清）
 
+    /// <summary>连接类型下拉当前 raw key：Content 是人话，Tag 才是真实类型。</summary>
+    private static string? SelectedConnectionType(ComboBox? box)
+        => box?.SelectedItem is ComboBoxItem { Tag: { } tag }
+            ? tag.ToString()
+            : box?.SelectedItem?.ToString();
+
     /// <summary>连接表单。lockType 非空 = Provider 模块页（类型锁定，凭证/端点提示按类型定制）。</summary>
     private UIElement BuildConnectionEditor(string? lockType)
     {
@@ -35,7 +41,8 @@ internal sealed partial class SettingsWindow
         IEnumerable<string> types = lockType is { } locked ? [locked] : _runtime.ConnectionProviders.Keys;
         foreach (var type in types)
         {
-            _connTypeBox.Items.Add(type);
+            // 下拉只给人话，raw type 存 Tag：保存/编辑/显隐仍按真实 key，用户不再看到 bigmodel 这类内部标识。
+            _connTypeBox.Items.Add(new ComboBoxItem { Content = UiStrings.ConnTypeLabel(type), Tag = type });
         }
         if (_connTypeBox.Items.Count > 0)
         {
@@ -70,7 +77,10 @@ internal sealed partial class SettingsWindow
         _connGitHubReposButton = new Button { Content = UiStrings.ConnGitHubRepos, Visibility = Visibility.Collapsed };
         _connGitHubReposButton.Click += (_, _) => PickGitHubRepos();
         _connMimoLoginButton = new Button { Content = UiStrings.ConnMimoLogin, Visibility = Visibility.Collapsed };
-        _connMimoLoginButton.Click += (_, _) => new MiMoCookieCaptureWindow(_runtime.Secrets, (message, error) => Feedback(_connFeedback, message, error)).Show();
+        _connMimoLoginButton.Click += (_, _) => new MiMoCookieCaptureWindow(
+            _runtime.Secrets,
+            (message, error) => Feedback(_connFeedback, message, error),
+            OnMimoCookieCaptured).Show();
 
         var gitHubRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         gitHubRow.Children.Add(_connGitHubLoginButton);
@@ -168,10 +178,21 @@ internal sealed partial class SettingsWindow
                     var credentialRef = $"conn:{id}";
                     await _runtime.Secrets.SetAsync(credentialRef, result.AccessToken!);
                     _connTokenBox.Password = result.AccessToken!; // 保存连接时按既有链路入柜（Id 已填即直接走 Save）
-                    Feedback(_connFeedback, UiStrings.ConnGitHubSucceeded, error: false);
-                    if (_connGitHubReposButton is { } repos)
+                    if (string.IsNullOrWhiteSpace(_connEndpointBox.Text))
                     {
-                        repos.Visibility = Visibility.Visible;
+                        _connEndpointBox.Text = ConnectionEndpointHint("github");
+                    }
+                    // 登录成功即落库：否则「选关注仓库」会因连接不存在而报「请先登录」——
+                    // 用户刚完成授权却被告知没登录，是典型的非人性化断链。
+                    if (await SaveConnectionAsync())
+                    {
+                        _connIdBox.Text = id; // 保存会重置预填 Id，选定仓库必须认这次登录的连接
+                        _lastPrefilledConnectionId = id;
+                        Feedback(_connFeedback, UiStrings.ConnGitHubSucceeded, error: false);
+                        if (_connGitHubReposButton is { } repos)
+                        {
+                            repos.Visibility = Visibility.Visible;
+                        }
                     }
                     break;
                 case DeviceFlowState.Denied:
@@ -283,18 +304,19 @@ internal sealed partial class SettingsWindow
         }
     }
 
-    private async Task SaveConnectionAsync()
+    /// <summary>保存连接；返回是否落库成功，供 GitHub Device Flow 登录后自动落库判定下一步。</summary>
+    private async Task<bool> SaveConnectionAsync()
     {
         var id = _connIdBox.Text.Trim();
         if (id.Length == 0)
         {
             Feedback(_connFeedback, UiStrings.ConnErrNoName, error: true);
-            return;
+            return false;
         }
         if (_editingConnectionId is null && _runtime.Config.Connections.Any(c => c.Id == id))
         {
             Feedback(_connFeedback, UiStrings.ConnErrExists(id), error: true);
-            return;
+            return false;
         }
 
         var existing = _editingConnectionId is null ? null : _runtime.Config.Connections.FirstOrDefault(c => c.Id == _editingConnectionId);
@@ -310,14 +332,14 @@ internal sealed partial class SettingsWindow
             catch (Exception exception)
             {
                 Feedback(_connFeedback, UiStrings.ConnErrSecretWrite(exception.Message), error: true);
-                return;
+                return false;
             }
         }
 
         var connection = new ConnectionConfig
         {
             Id = id,
-            Type = SelectedString(_connTypeBox) ?? "github",
+            Type = SelectedConnectionType(_connTypeBox) ?? "github",
             Endpoint = string.IsNullOrWhiteSpace(_connEndpointBox.Text) ? null : _connEndpointBox.Text.Trim(),
             CredentialRef = credentialRef,
             Enabled = existing?.Enabled ?? true, // 编辑保留启停状态
@@ -333,7 +355,7 @@ internal sealed partial class SettingsWindow
             catch (Exception exception)
             {
                 Feedback(_connFeedback, UiStrings.ConnErrConsoleWrite(exception.Message), error: true);
-                return;
+                return false;
             }
         }
         _runtime.Config.UpsertConnection(connection);
@@ -341,18 +363,19 @@ internal sealed partial class SettingsWindow
         // 无缓存，但组件组循环停在退避/长周期档时新值要睡到下个节拍才被取用（workflow 档 10 分钟、
         // 退避段 30s+）。复订唤醒与启用开关同口径：打断当前段，下一拍立即按新值拉取。
         _runtime.Host.KickConnection(id);
-        _connectionTestStates[id] = ("saved", ""); // SET-UX-09：改动后旧测试结论失效，回「待验证」
+        _connectionTestStates[id] = ("saved", ""); // 改动后旧测试结论失效，回「待验证」——保存不等于验证通过
         ResetConnectionEditor();
         RebuildConnections();
         RefreshWidgetConnectionOptions(); // 保存连接后必须刷组件向导下拉——否则新建连接不出现在可选列表（用户实测「下拉空白」根因）
-        Feedback(_connFeedback, UiStrings.ConnSaved(id), error: false);
+        Feedback(_connFeedback, $"{UiStrings.ConnSaved(id)} {UiStrings.ConnSavedNext}", error: false);
         SettingsApplied?.Invoke();
+        return true;
     }
 
     /// <summary>生成该类型的唯一连接 Id：默认名（ConnectionIdHint）+ 重名 -2/-3 递增；预填输入框，不改即用。</summary>
     private string PrefillConnectionId(string? lockType)
     {
-        var seed = ConnectionIdHint(lockType ?? SelectedString(_connTypeBox) ?? "github");
+        var seed = ConnectionIdHint(lockType ?? SelectedConnectionType(_connTypeBox) ?? "github");
         var id = seed;
         for (var suffix = 2; _runtime.Config.Connections.Any(c => c.Id == id); suffix++)
         {
@@ -466,7 +489,7 @@ internal sealed partial class SettingsWindow
     /// <summary>连接表单辅助框显隐：用量端点框仅 qwen（官方额度口未开放）；控制台 Cookie 框仅 mimo（plan-manage 套餐用量）。</summary>
     private void SyncUsageBoxVisibility()
     {
-        var type = SelectedString(_connTypeBox);
+        var type = SelectedConnectionType(_connTypeBox);
         if (_connUsageBox is { } box)
         {
             box.Visibility = type == "qwen" ? Visibility.Visible : Visibility.Collapsed;
@@ -614,17 +637,9 @@ internal sealed partial class SettingsWindow
             _connIdBox.Text = connection.Id;
             _connIdBox.IsEnabled = false;
             _connEndpointBox.Text = connection.Endpoint ?? "";
-            if (_connTypeBox.SelectedItem as string != connection.Type)
+            if (SelectedConnectionType(_connTypeBox) != connection.Type)
             {
-                var typeIndex = -1;
-                for (var i = 0; i < _connTypeBox.Items.Count; i++)
-                {
-                    if (_connTypeBox.Items[i] is string typeName && typeName == connection.Type)
-                    {
-                        typeIndex = i;
-                        break;
-                    }
-                }
+                var typeIndex = IndexOfTag(_connTypeBox, connection.Type);
                 if (typeIndex >= 0)
                 {
                     _connTypeBox.SelectedIndex = typeIndex; // 表单框头/用量框显隐随类型切换（编辑连接带出真实类型）
@@ -708,6 +723,23 @@ internal sealed partial class SettingsWindow
             "failed" => SeverityPalette.Rgb(255, 248, 81, 73), // 红（Feedback error 同源）
             _ => SeverityPalette.Rgb(255, 245, 158, 11), // 琥珀（待验证/降级）
         });
+    }
+
+    /// <summary>Cookie 抓取成功后立即收尾：作废旧测试结论、打断退避、刷新列表与推荐区，
+    /// 不再让用户抓完 Cookie 还要等下个轮询节拍才知道有没有生效。</summary>
+    private void OnMimoCookieCaptured()
+    {
+        var connections = _runtime.Config.Connections.Where(c => c.Type == "mimo").ToList();
+        foreach (var connection in connections)
+        {
+            _runtime.Host.KickConnection(connection.Id);
+            _connectionTestStates[connection.Id] = ("saved", "");
+        }
+        RebuildConnections();
+        RefreshSourceRecommend();
+        Feedback(_connFeedback, connections.Count == 0
+            ? UiStrings.ConnMimoSavedHint
+            : UiStrings.ConnMimoLoginSucceeded, error: false);
     }
 
     private async Task TestConnectionAsync(ConnectionConfig connection)

@@ -170,8 +170,8 @@ internal sealed class DetailWindow : Window
         {
             Text = $"{_state.WidgetType} · {_state.Severity}"
                    + (_state.Lifecycle is { } lifecycle ? $" · {lifecycle}" : "")
-                   + (_state.IsStale ? " · stale" : "")
-                   + $" · fetched {_state.FetchedAt.ToLocalTime():HH:mm:ss}",
+                   + (_state.IsStale ? UiStrings.DetailMetaStale : "")
+                   + UiStrings.DetailMetaFetched(_state.FetchedAt.ToLocalTime()),
             FontSize = DesignTokens.FontBody,
             Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 148, 163, 184)),
             TextWrapping = TextWrapping.Wrap,
@@ -197,7 +197,7 @@ internal sealed class DetailWindow : Window
         // 行物料走 WidgetFeedback.DetailRows 单源（跳过数值位提示键与空白值）
         var muted = new SolidColorBrush(SeverityPalette.Rgb(255, 148, 163, 184));
         var foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 226, 232, 240));
-        root.Children.Add(ComponentLayout.SectionLabel("DETAILS",
+        root.Children.Add(ComponentLayout.SectionLabel(UiStrings.DetailSectionDetails,
             new SolidColorBrush(ThemeColors.TextSecondary())));
         var detailRows = WidgetFeedback.DetailRows(_state.Payload);
         root.Children.Add(detailRows.Count == 0
@@ -220,7 +220,7 @@ internal sealed class DetailWindow : Window
             chartRow.Children.Add(ComponentChart.Sparkline(trend, 180, 32,
                 new SolidColorBrush(_palette.SeverityColor(direction))));
             chartRow.Children.Add(ComponentText.Caption(ComponentChart.Caption(trendSummary), muted));
-            root.Children.Add(ComponentLayout.SectionLabel("TREND",
+            root.Children.Add(ComponentLayout.SectionLabel(UiStrings.DetailSectionTrend,
                 new SolidColorBrush(ThemeColors.TextSecondary())));
             root.Children.Add(chartRow);
         }
@@ -285,7 +285,7 @@ internal sealed class DetailWindow : Window
 
         if (!string.IsNullOrEmpty(_state.DetailUrl))
         {
-            actions.Children.Add(ComponentAction.Button("Open", () => RunActionAsync(new ActionConfig
+            actions.Children.Add(ComponentAction.Button(UiStrings.DetailActionOpen, () => RunActionAsync(new ActionConfig
             {
                 Id = $"{_state.WidgetId}.open",
                 Type = "open.url",
@@ -297,10 +297,10 @@ internal sealed class DetailWindow : Window
         var runId = _state.Payload.GetValueOrDefault("run_id") ?? _state.Payload.GetValueOrDefault("runId");
         if (runId is not null && widget is not null)
         {
-            actions.Children.Add(ComponentAction.Button("Retry Failed Jobs", () => RetryAsync(widget, runId)));
+            actions.Children.Add(ComponentAction.Button(UiStrings.DetailActionRetry, () => RetryAsync(widget, runId)));
             if (_state.Lifecycle is LifecycleState.Running or LifecycleState.Queued)
             {
-                actions.Children.Add(ComponentAction.Button("Cancel Run", () => CancelAsync(widget, runId)));
+                actions.Children.Add(ComponentAction.Button(UiStrings.DetailActionCancel, () => CancelAsync(widget, runId)));
             }
         }
 
@@ -318,7 +318,7 @@ internal sealed class DetailWindow : Window
         }
         if (actions.Children.Count > 0)
         {
-            root.Children.Add(ComponentLayout.SectionLabel("ACTIONS",
+            root.Children.Add(ComponentLayout.SectionLabel(UiStrings.DetailSectionActions,
                 new SolidColorBrush(ThemeColors.TextSecondary())));
             // P5-02 run 关联显示：状态带 run_id → 关联实际任务；run 型组件无 run_id → 明示「尚未关联」
             // ——dispatch 响应不携带 run id，不猜测最近一次 run；新 run 出现后随状态刷新自动接上。

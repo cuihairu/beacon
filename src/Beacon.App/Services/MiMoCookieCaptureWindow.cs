@@ -20,15 +20,17 @@ internal sealed class MiMoCookieCaptureWindow
 
     private readonly ISecretStore _secrets;
     private readonly Action<string, bool> _feedback;
+    private readonly Action? _onCaptured;
     private Window? _window;
     private WebView2? _web;
     private DispatcherTimer? _timeoutTimer;
     private bool _captured;
 
-    public MiMoCookieCaptureWindow(ISecretStore secrets, Action<string, bool> feedback)
+    public MiMoCookieCaptureWindow(ISecretStore secrets, Action<string, bool> feedback, Action? onCaptured = null)
     {
         _secrets = secrets;
         _feedback = feedback;
+        _onCaptured = onCaptured;
     }
 
     /// <summary>打开录制窗。已有 WebView2 Runtime 即可；初始化失败走 feedback 不抛。</summary>
@@ -122,6 +124,7 @@ internal sealed class MiMoCookieCaptureWindow
         {
             await _secrets.SetAsync(CredentialRef, value);
             _feedback(UiStrings.ConnMimoLoginSucceeded, false);
+            _onCaptured?.Invoke(); // 登录完成后立即打断退避并刷新连接状态，不等下个轮询节拍
         }
         catch (Exception exception)
         {

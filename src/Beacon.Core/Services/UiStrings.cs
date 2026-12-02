@@ -54,7 +54,7 @@ public static class UiStrings
         ["conn.githubLoginCancel"] = "Cancel GitHub sign-in",
         ["conn.githubRequesting"] = "Requesting a sign-in code from GitHub…",
         ["conn.githubPrompt"] = "Open {0} in your browser and enter code {1}. Waiting for authorization…",
-        ["conn.githubSucceeded"] = "GitHub sign-in complete — token saved, you can now pick repos to watch.",
+        ["conn.githubSucceeded"] = "GitHub sign-in complete — connection saved, you can now pick repos to watch.",
         ["conn.githubDenied"] = "GitHub sign-in was denied.",
         ["conn.githubExpired"] = "The sign-in code expired. Start again for a new code.",
         ["conn.githubFailed"] = "GitHub sign-in failed: {0}",
@@ -69,7 +69,8 @@ public static class UiStrings
         ["conn.mimoLogin"] = "Sign in with browser (captures console cookie)",
         ["conn.mimoLoginTitle"] = "Xiaomi MiMo sign-in",
         ["conn.mimoLoginNotice"] = "This window opens only platform.xiaomimimo.com. After you sign in, the console cookie (api-platform_ph) is read and stored encrypted (DPAPI); the window closes itself. Nothing else is read.",
-        ["conn.mimoLoginSucceeded"] = "MiMo console cookie captured — usage card will populate.",
+        ["conn.mimoLoginSucceeded"] = "MiMo console cookie captured — refreshing usage now.",
+        ["conn.mimoSavedHint"] = "MiMo cookie captured. Add a MiMo connection below to use it.",
         ["conn.mimoLoginFailed"] = "MiMo sign-in window failed: {0}",
         ["conn.mimoLoginTimeout"] = "Sign-in window timed out (10 min). Start again if needed.",
         ["conn.type"] = "Type",
@@ -136,11 +137,29 @@ public static class UiStrings
         ["conn.detailSep"] = ": ",
         ["conn.test.noProvider"] = "✗ No provider for connection type {0}.",
         ["conn.test.ok"] = "✓ {0} connection OK — pick it in the widget wizard below, or use Quick add to put it on the board.",
-        ["conn.test.degraded"] = "△ {0} degraded{1} — widgets can still be added from it.",
+        ["conn.test.degraded"] = "△ {0} reachable but limited{1} — check the limit before adding widgets.",
         ["conn.test.offline"] = "✗ {0} unreachable{1}.",
         ["conn.test.unauthorized"] = "✗ {0} authentication failed{1}; check the token.",
         ["conn.test.unknown"] = "✗ {0} unknown state{1}.",
         ["conn.test.failed"] = "✗ Test failed: {0}",
+        ["conn.savedNext"] = "Click Test to verify data access before adding widgets.",
+        ["conn.type.github"] = "GitHub",
+        ["conn.type.jenkins"] = "Jenkins",
+        ["conn.type.bigmodel"] = "Zhipu GLM",
+        ["conn.type.ark"] = "Volcengine Ark",
+        ["conn.type.claude"] = "Claude (local)",
+        ["conn.type.machine"] = "Windows machine",
+        ["conn.type.herald"] = "Herald",
+        ["conn.type.kimi"] = "Kimi",
+        ["conn.type.moonshot"] = "Moonshot",
+        ["conn.type.deepseek"] = "DeepSeek",
+        ["conn.type.mimo"] = "Xiaomi MiMo",
+        ["conn.type.qwen"] = "Qwen",
+        ["conn.type.sensenova"] = "SenseNova",
+        ["conn.type.codex"] = "Codex (local)",
+        ["conn.type.copilot"] = "GitHub Copilot",
+        ["conn.type.opencode"] = "OpenCode",
+        ["conn.type.http"] = "HTTP endpoint",
         ["provider.step.source"] = "1. Data source",
         ["provider.step.display"] = "2. Display widget",
         ["provider.step.action"] = "3. Actions",
@@ -186,6 +205,7 @@ public static class UiStrings
         ["actions.saved"] = "✓ Action \"{0}\" saved — open a tile's detail window to see the button.",
         ["actions.needsConfirm"] = "confirm",
         ["actions.listEmpty"] = "No custom actions yet. Saved actions appear in the ACTIONS section of a widget's detail window.",
+        ["actions.noSignals"] = "No widget type currently declares available actions.",
         ["actions.scopeShort"] = "Limit to widget types",
         ["common.delete"] = "Delete",
         // —— 组件向导（步骤②）/ 组件行 / 通知规则（设置页存量硬编码迁移批 1）——
@@ -264,6 +284,7 @@ public static class UiStrings
         ["provider.rec.failed"] = "Next: connection {0} failed its test — check credentials/endpoint, then click \"Test\" on its row to retry.",
         ["provider.rec.untested"] = "Next: click \"Test\" on a connection row to verify ({0}); once it passes you can quick-add a widget.",
         ["provider.rec.verifiedManual"] = "✓ Connection verified — add this source's widgets with the wizard below (they need required fields or there is no placement available right now).",
+        ["provider.rec.degraded"] = "Connection {0} is reachable but limited{1}. Check the limit, then add its widgets with the wizard below.",
         ["provider.rec.quickAdd"] = "Quick-add \"{0}\" (connection {1} verified):",
         ["provider.rec.pinDesktop"] = "Pin to desktop",
         ["provider.rec.pinDesktopUnsupported"] = "Pin to desktop (this widget cannot be pinned)",
@@ -326,7 +347,7 @@ public static class UiStrings
         ["page.sources.title"] = "Data sources",
         ["page.sources.subtitle"] = "Add connections, test data access, then add widgets to display.",
         ["page.sources.services"] = "Services",
-        ["page.sources.servicesNote"] = "Status from the last connection test",
+        ["page.sources.servicesNote"] = "Enabled / Not connected reflect configuration. Use Test to verify data access.",
         ["page.sources.serviceOn"] = "Enabled",
         ["page.sources.serviceOff"] = "Disabled",
         ["page.sources.serviceNone"] = "Not connected",
@@ -851,6 +872,14 @@ public static class UiStrings
         ["type.short.mimo"] = "Xiaomi MiMo",
         ["type.short.qwen"] = "Qwen",
         ["type.short.sensenova"] = "SenseTime",
+        ["detail.section.details"] = "DETAILS",
+        ["detail.section.trend"] = "TREND",
+        ["detail.section.actions"] = "ACTIONS",
+        ["detail.action.open"] = "Open",
+        ["detail.action.retry"] = "Retry failed jobs",
+        ["detail.action.cancel"] = "Cancel run",
+        ["detail.meta.stale"] = " · stale",
+        ["detail.meta.fetched"] = " · fetched {0}",
         ["detail.run.linked"] = "Run link: {0}",
         ["detail.run.unlinked"] = "Run link: none yet (the state carries no run id, so the latest run is not guessed)",
         ["detail.confirm.rerun"] = "Re-run the failed jobs of run {0} in {1}?",
@@ -920,7 +949,7 @@ public static class UiStrings
         ["conn.githubLoginCancel"] = "取消 GitHub 登录",
         ["conn.githubRequesting"] = "正在向 GitHub 申请登录码…",
         ["conn.githubPrompt"] = "请在浏览器打开 {0} 并输入代码 {1}，等待授权…",
-        ["conn.githubSucceeded"] = "GitHub 登录完成——令牌已保存，现在可以选择关注的仓库了。",
+        ["conn.githubSucceeded"] = "GitHub 登录完成——连接已保存，现在可以选择关注的仓库了。",
         ["conn.githubDenied"] = "GitHub 登录被拒绝。",
         ["conn.githubExpired"] = "登录码已过期，请重新发起获取新码。",
         ["conn.githubFailed"] = "GitHub 登录失败：{0}",
@@ -935,7 +964,8 @@ public static class UiStrings
         ["conn.mimoLogin"] = "浏览器登录（自动获取控制台 Cookie）",
         ["conn.mimoLoginTitle"] = "小米 MiMo 登录",
         ["conn.mimoLoginNotice"] = "本窗只打开 platform.xiaomimimo.com。登录成功后自动读取控制台 Cookie（api-platform_ph）并加密存储（DPAPI），窗口随即关闭；不读取其他任何内容。",
-        ["conn.mimoLoginSucceeded"] = "MiMo 控制台 Cookie 已获取——套餐用量卡将正常出数。",
+        ["conn.mimoLoginSucceeded"] = "MiMo 控制台 Cookie 已获取——正在刷新套餐用量。",
+        ["conn.mimoSavedHint"] = "MiMo Cookie 已获取。在下方添加小米 MiMo 连接即可使用。",
         ["conn.mimoLoginFailed"] = "MiMo 登录窗异常：{0}",
         ["conn.mimoLoginTimeout"] = "登录窗超时（10 分钟），需要时请重新发起。",
         ["conn.type"] = "类型",
@@ -1002,11 +1032,29 @@ public static class UiStrings
         ["conn.detailSep"] = "：",
         ["conn.test.noProvider"] = "✗ 连接类型 {0} 无 Provider。",
         ["conn.test.ok"] = "✓ {0} 连接正常——在下方组件向导选该连接，或用「一键添加」即可上板。",
-        ["conn.test.degraded"] = "△ {0} 降级{1}——仍可添加组件上板。",
+        ["conn.test.degraded"] = "△ {0} 可用但受限{1}——确认限额后再添加组件。",
         ["conn.test.offline"] = "✗ {0} 不可达{1}。",
         ["conn.test.unauthorized"] = "✗ {0} 认证失败{1}，检查 token。",
         ["conn.test.unknown"] = "✗ {0} 状态未知{1}。",
         ["conn.test.failed"] = "✗ 测试失败：{0}",
+        ["conn.savedNext"] = "点「测试」验证能否取数，再添加组件。",
+        ["conn.type.github"] = "GitHub",
+        ["conn.type.jenkins"] = "Jenkins",
+        ["conn.type.bigmodel"] = "智谱 GLM",
+        ["conn.type.ark"] = "火山方舟",
+        ["conn.type.claude"] = "Claude（本机）",
+        ["conn.type.machine"] = "本 Windows 机器",
+        ["conn.type.herald"] = "Herald",
+        ["conn.type.kimi"] = "Kimi",
+        ["conn.type.moonshot"] = "Moonshot",
+        ["conn.type.deepseek"] = "DeepSeek",
+        ["conn.type.mimo"] = "小米 MiMo",
+        ["conn.type.qwen"] = "千问",
+        ["conn.type.sensenova"] = "商汤日日新",
+        ["conn.type.codex"] = "Codex（本机）",
+        ["conn.type.copilot"] = "GitHub Copilot",
+        ["conn.type.opencode"] = "OpenCode",
+        ["conn.type.http"] = "HTTP 接口",
         ["provider.step.source"] = "1. 数据源",
         ["provider.step.display"] = "2. 展示组件",
         ["provider.step.action"] = "3. 动作",
@@ -1052,6 +1100,7 @@ public static class UiStrings
         ["actions.saved"] = "✓ 动作「{0}」已保存——点悬浮 tile 打开详情窗即可看到按钮。",
         ["actions.needsConfirm"] = "需确认",
         ["actions.listEmpty"] = "尚无自定义动作。保存后出现在组件详情窗（点悬浮 tile）的 ACTIONS 区。",
+        ["actions.noSignals"] = "当前没有组件声明可用动作。",
         ["actions.scopeShort"] = "限定组件类型",
         ["common.delete"] = "删除",
         // —— 组件向导（步骤②）/ 组件行 / 通知规则（设置页存量硬编码迁移批 1）——
@@ -1130,6 +1179,7 @@ public static class UiStrings
         ["provider.rec.failed"] = "下一步：连接 {0} 测试未通过——检查凭据/端点后点行内「测试」重试。",
         ["provider.rec.untested"] = "下一步：点连接行「测试」验证（{0}），通过后可直接快速添加组件。",
         ["provider.rec.verifiedManual"] = "✓ 连接已验证——该来源的组件用下方组件向导添加（需必填字段或当前无可放位置）。",
+        ["provider.rec.degraded"] = "连接 {0} 可用但受限{1}，确认限额后请用下方组件向导添加。",
         ["provider.rec.quickAdd"] = "快速添加「{0}」（连接 {1} 已验证）：",
         ["provider.rec.pinDesktop"] = "钉到桌面",
         ["provider.rec.pinDesktopUnsupported"] = "钉到桌面（该组件不支持钉选）",
@@ -1192,7 +1242,7 @@ public static class UiStrings
         ["page.sources.title"] = "数据来源",
         ["page.sources.subtitle"] = "添加连接、测试能否取数，再添加要显示的组件。",
         ["page.sources.services"] = "服务",
-        ["page.sources.servicesNote"] = "状态来自最近一次连接测试",
+        ["page.sources.servicesNote"] = "已启用 / 未连接反映配置状态，点「测试」验证能否取数。",
         ["page.sources.serviceOn"] = "已启用",
         ["page.sources.serviceOff"] = "已停用",
         ["page.sources.serviceNone"] = "未连接",
@@ -1717,6 +1767,14 @@ public static class UiStrings
         ["type.short.mimo"] = "小米 MiMo",
         ["type.short.qwen"] = "阿里千问",
         ["type.short.sensenova"] = "商汤",
+        ["detail.section.details"] = "详情",
+        ["detail.section.trend"] = "趋势",
+        ["detail.section.actions"] = "动作",
+        ["detail.action.open"] = "打开",
+        ["detail.action.retry"] = "重试失败作业",
+        ["detail.action.cancel"] = "取消运行",
+        ["detail.meta.stale"] = " · 数据过期",
+        ["detail.meta.fetched"] = " · 抓取于 {0}",
         ["detail.run.linked"] = "run 关联：{0}",
         ["detail.run.unlinked"] = "run 关联：尚未关联（状态未携带 run id，不猜测最近一次 run）",
         ["detail.confirm.rerun"] = "重跑 {1} 的 run {0} 失败 job？",
@@ -1849,6 +1907,9 @@ public static class UiStrings
 
     // —— 连接编辑器 / 连接行 / 状态 chip / 测试反馈（设置页存量硬编码迁移批 2）——
     public static string ConnType => Get("conn.type");
+    /// <summary>连接类型的人话标签；未登记的类型原样返回，不把 raw key 泄露给用户。</summary>
+    public static string ConnTypeLabel(string type)
+        => Get($"conn.type.{type}") is { } label && label != $"conn.type.{type}" ? label : type;
     public static string ConnName => Get("conn.name");
     public static string ConnUsageEndpoint => Get("conn.usageEndpoint");
     public static string ConnUsageEndpointPlaceholder => Get("conn.usageEndpointPlaceholder");
@@ -1863,6 +1924,8 @@ public static class UiStrings
     public static string ConnErrSecretWrite(string message) => Format("conn.err.secretWrite", message);
     public static string ConnErrConsoleWrite(string message) => Format("conn.err.consoleWrite", message);
     public static string ConnSaved(string id) => Format("conn.saved", id);
+    public static string ConnSavedNext => Get("conn.savedNext");
+    public static string ConnMimoSavedHint => Get("conn.mimoSavedHint");
     /// <summary>Endpoint 框头（conn.endpoint.{type}）；未登记类型退 default（不露键名）。</summary>
     public static string ConnEndpointHeaderText(string? type)
         => Get($"conn.endpoint.{type}") is { } text && !text.StartsWith("conn.endpoint.", StringComparison.Ordinal) ? text : Get("conn.endpoint.default");
@@ -1932,6 +1995,7 @@ public static class UiStrings
     public static string ActionsNeedCommand => Get("actions.needCommand");
     public static string ActionsNeedsConfirm => Get("actions.needsConfirm");
     public static string ActionsListEmpty => Get("actions.listEmpty");
+    public static string ActionsNoSignals => Get("actions.noSignals");
     public static string ActionsScopeShort => Get("actions.scopeShort");
     public static string ActionsSaved(string name) => string.Format(CultureInfo.CurrentCulture, Get("actions.saved"), name);
     public static string CommonDelete => Get("common.delete");
@@ -1983,6 +2047,7 @@ public static class UiStrings
         => Get($"provider.reads.{type}") is { } text && !text.StartsWith("provider.reads.", StringComparison.Ordinal) ? text : Get("provider.reads.default");
     public static string ProviderRecEmpty => Get("provider.rec.empty");
     public static string ProviderRecFailed(string ids) => Format("provider.rec.failed", ids);
+    public static string ProviderRecDegraded(string id, string detail) => Format("provider.rec.degraded", id, detail);
     public static string ProviderRecUntested(string ids) => Format("provider.rec.untested", ids);
     public static string ProviderRecVerifiedManual => Get("provider.rec.verifiedManual");
     public static string ProviderRecQuickAdd(string name, string connection) => Format("provider.rec.quickAdd", name, connection);
@@ -2547,6 +2612,14 @@ public static class UiStrings
     public static string TypeShortQwen => Get("type.short.qwen");
     public static string TypeShortSensenova => Get("type.short.sensenova");
     // 详情窗
+    public static string DetailSectionDetails => Get("detail.section.details");
+    public static string DetailSectionTrend => Get("detail.section.trend");
+    public static string DetailSectionActions => Get("detail.section.actions");
+    public static string DetailActionOpen => Get("detail.action.open");
+    public static string DetailActionRetry => Get("detail.action.retry");
+    public static string DetailActionCancel => Get("detail.action.cancel");
+    public static string DetailMetaStale => Get("detail.meta.stale");
+    public static string DetailMetaFetched(DateTimeOffset time) => Format("detail.meta.fetched", time.ToString("HH:mm:ss", CultureInfo.CurrentCulture));
     public static string DetailRunLinked(string runId) => Format("detail.run.linked", runId);
     public static string DetailRunUnlinked => Get("detail.run.unlinked");
     public static string DetailConfirmRerun(string runId, string repo) => Format("detail.confirm.rerun", runId, repo);

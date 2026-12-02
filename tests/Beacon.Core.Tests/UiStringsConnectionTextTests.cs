@@ -35,6 +35,19 @@ public sealed class UiStringsConnectionTextTests
     }
 
     [Fact]
+    public void ConnectionTypeLabels_AreHumanReadableAndFallBackToRawKey()
+    {
+        Assert.Equal("Zhipu GLM", UiStrings.ConnTypeLabel("bigmodel"));
+        Assert.Equal("Windows machine", UiStrings.ConnTypeLabel("machine"));
+        Assert.Equal("nope", UiStrings.ConnTypeLabel("nope")); // 未登记类型仍原样，不露缺失键
+        UiStrings.SetLanguage("zh");
+        Assert.Equal("智谱 GLM", UiStrings.ConnTypeLabel("bigmodel"));
+        Assert.Equal("本 Windows 机器", UiStrings.ConnTypeLabel("machine"));
+        Assert.Equal("nope", UiStrings.ConnTypeLabel("nope"));
+        UiStrings.SetLanguage("en"); // 收尾复位
+    }
+
+    [Fact]
     public void FeedbackTemplates_KeepSlotsPerLanguage()
     {
         Assert.Equal("✗ Connection ci-e2e already exists.", UiStrings.ConnErrExists("ci-e2e"));

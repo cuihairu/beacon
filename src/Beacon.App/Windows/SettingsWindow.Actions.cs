@@ -137,7 +137,9 @@ internal sealed partial class SettingsWindow
         {
             // 真实内置动作键 → UiStrings 人话标签（与详情窗 ACTIONS 区同源，不另编文案）
             var capability = WidgetActionCatalog.Of(descriptor.Type);
-            var actions = string.Join(" · ", capability.BuiltIn.Concat(capability.Configurable));
+            var labels = capability.BuiltIn.Select(UiStrings.ProviderStepBuiltIn)
+                .Concat(capability.Configurable.Select(UiStrings.ActionTypeLabel));
+            var actions = string.Join(" · ", labels);
             list.Children.Add(new TextBlock
             {
                 Text = $"{descriptor.DisplayName}  →  {actions}",
@@ -148,7 +150,7 @@ internal sealed partial class SettingsWindow
         }
         if (list.Children.Count == 0)
         {
-            list.Children.Add(Hint("当前没有组件声明可用动作。"));
+            list.Children.Add(Hint(UiStrings.ActionsNoSignals));
         }
         card.Child = list;
         return card;
@@ -621,7 +623,7 @@ internal sealed partial class SettingsWindow
         return bar;
     }
 
-    /// <summary>三节点状态：①数据源=有连接测试通过（ok/degraded，与推荐区「已验证」同口径）即完成，否则进行中；
+    /// <summary>三节点状态：①数据源=有连接测试通过（ok；degraded 只是可达但受限，不算通过）即完成，否则进行中；
     /// ②展示=①未完成待定、有本类型组件即完成、否则进行中；③动作=①未完成待定、所选类型为两步组件则折叠（skipped）、否则进行中。</summary>
     private void RefreshProviderSteps()
     {
@@ -631,7 +633,7 @@ internal sealed partial class SettingsWindow
         }
         var connections = _runtime.Config.Connections.Where(c => c.Type == _scopeType).ToList();
         var hasWidget = _runtime.Config.Widgets.Any(w => _scopeDescriptors!.Any(d => d.Type == w.Type));
-        var sourceDone = connections.Any(c => _connectionTestStates.GetValueOrDefault(c.Id).State is "ok" or "degraded");
+        var sourceDone = connections.Any(c => _connectionTestStates.GetValueOrDefault(c.Id).State == "ok");
         var capability = TagOf(_widgetTypeBox) is { } selectedType ? WidgetActionCatalog.Of(selectedType) : null;
         ProviderStepState[] states =
         [
@@ -701,8 +703,9 @@ internal sealed partial class SettingsWindow
     private static string ProviderReads(string type) => UiStrings.ProviderReadsText(type);
 
     /// <summary>SET-UX-09：数据来源「下一步」推荐区，按会话测试状态重组。未验证→引导点测试；
-    /// 失败→引导重试；通过/降级→快速添加（该类型首个免必填字段的组件 + 位置单选 + 上板）。
-    /// 全部控件带 UIA 锚（source-*），场景 SH 断言链：chip 待验证 → 测试 → chip 通过 → 添加 → 去向。</summary>
+    /// 失败→引导重试；降级→如实说明受限并引导手动添加；仅通过→快速添加（首个免必填组件的
+    /// 位置单选 + 上板）。全部控件带 UIA 锚（source-*），场景 SH 断言链：chip 待验证 →
+    /// 测试 → chip 通过 → 添加 → 去向。</summary>
     private void RefreshSourceRecommend()
     {
         if (_sourceRecommend is null)
@@ -725,12 +728,17 @@ internal sealed partial class SettingsWindow
         var untested = connections.Where(c => _connectionTestStates.GetValueOrDefault(c.Id).State is not "ok" and not "degraded" and not "failed")
             .Select(c => c.Id).ToList(); // 补集口径：显式 saved（保存落账）也算待验证，清单不空括号
         var failed = connections.Where(c => _connectionTestStates.GetValueOrDefault(c.Id).State == "failed").Select(c => c.Id).ToList();
-        var usable = connections.Where(c => _connectionTestStates.GetValueOrDefault(c.Id).State is "ok" or "degraded").ToList();
+        // 降级只是「可达但受限」（凭据格式/限流/结构不全），不能冒充测试通过去一键上板；
+        // 真实原因由 chip 与这里的提示直给，用户确认后走组件向导补必填字段。
+        var degraded = connections.FirstOrDefault(c => _connectionTestStates.GetValueOrDefault(c.Id).State == "degraded");
+        var usable = connections.Where(c => _connectionTestStates.GetValueOrDefault(c.Id).State == "ok").ToList();
         if (usable.Count == 0)
         {
-            _sourceRecommend.Children.Add(Hint(failed.Count > 0
-                ? UiStrings.ProviderRecFailed(string.Join(UiStrings.CommonListSep, failed))
-                : UiStrings.ProviderRecUntested(string.Join(UiStrings.CommonListSep, untested))));
+            _sourceRecommend.Children.Add(Hint(degraded is not null
+                ? UiStrings.ProviderRecDegraded(degraded.Id, ConnDetail(_connectionTestStates.GetValueOrDefault(degraded.Id).Detail))
+                : failed.Count > 0
+                    ? UiStrings.ProviderRecFailed(string.Join(UiStrings.CommonListSep, failed))
+                    : UiStrings.ProviderRecUntested(string.Join(UiStrings.CommonListSep, untested))));
             return;
         }
         var descriptor = _scopeDescriptors?.FirstOrDefault(d => d.Fields.All(f => !f.Required));

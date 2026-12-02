@@ -390,9 +390,6 @@ internal sealed partial class SettingsWindow : Window
             : SeverityPalette.Rgb(255, 139, 148, 158));
     }
 
-    /// <summary>取纯字符串项（如刷新档/类型直加 Items 的组合框）的当前值。</summary>
-    private static string? SelectedString(ComboBox box) => box.SelectedItem?.ToString();
-
     private static int IndexOfTag(ComboBox box, string? tag)
     {
         for (var index = 0; index < box.Items.Count; index++)
