@@ -2090,9 +2090,11 @@ try
         if (!(Find-UiaById $settings "module-$key" 8)) { throw "断言失败（场景 D）：UIA 未找到模块行 module-$key——左栏模块列表缺失" }
     }
     Write-Host "模块行断言通过：v2 左栏 8 个模块 UIA 全部可达"
-    # ①a-v2 17 provider service cards reachable: open sources, enumerate cards
-    $sourcesRow = Find-UiaById $settings "sources-service-sources" 8
-    if (!$sourcesRow) { throw "断言失败（场景 D）：UIA 未找到 sources-service-sources——v2 数据来源入口缺失" }
+    # ①a-v2 17 provider service cards reachable: open sources via its left-nav
+    # row (module-sources — "sources" is a nav module, not a service card),
+    # then enumerate every card on the page
+    $sourcesRow = Find-UiaById $settings "module-sources" 8
+    if (!$sourcesRow) { throw "断言失败（场景 D）：UIA 未找到 module-sources——v2 数据来源入口缺失" }
     Invoke-Uia $sourcesRow
     Start-Sleep -Seconds 2
     foreach ($key in @("github","jenkins","machine","herald","bigmodel","ark","claude","kimi","moonshot","deepseek","mimo","codex","copilot","opencode","qwen","sensenova","http"))
@@ -2360,8 +2362,9 @@ try
     }
 
     # 检查频率：常规页改「检查频率」→15 秒——config.json 落盘 + 日志重建调度双硬断言
-    $row = Find-UiaById $settings "sources-service-general" 10
-    if (!$row) { throw "UIA 未找到模块行 sources-service-general" }
+    # （general 是左栏模块，走 module-general 行；服务卡 sources-service-* 仅 Provider 类型有）
+    $row = Find-UiaById $settings "module-general" 10
+    if (!$row) { throw "UIA 未找到模块行 module-general" }
     Invoke-Uia $row
     Start-Sleep -Seconds 2
     # SET-UX-ROW-1②：连接行开关同门（label/stateChip/enabledToggle 同构横排，本单同批改 Grid
@@ -2378,8 +2381,10 @@ try
         @{ module = "deepseek"; conn = "ds-main" },
         @{ module = "qwen"; conn = "qwen-main" }))
     {
-        $row1ConnModule = Find-UiaById $settings "module-$($row1Page.module)" 10
-        if (!$row1ConnModule) { throw "断言失败（SET-UX-ROW-1）：UIA 未找到模块行 module-$($row1Page.module)" }
+        # V2-NAV-1：ark/kimi/mimo/deepseek/qwen 均无左栏行——经服务卡进详情（内嵌 BuildProviderPage，
+        # conn-toggle 锚不变）
+        $row1ConnModule = Find-UiaById $settings "sources-service-$($row1Page.module)" 10
+        if (!$row1ConnModule) { throw "断言失败（SET-UX-ROW-1）：UIA 未找到服务卡 sources-service-$($row1Page.module)" }
         Invoke-Uia $row1ConnModule
         Start-Sleep -Seconds 2
         $connId = $row1Page.conn
@@ -2813,8 +2818,8 @@ try
         if ((Get-WindowUiaTexts $handles[$i]) -like "*GLM*") { $glmIndex = $i }
     }
     if ($glmIndex -lt 0) { throw "断言失败（场景 G3）：GLM tile 不可辨" }
-    $row = Find-UiaById $settings "sources-service-appearance" 10
-    if (!$row) { throw "断言失败（场景 G3）：UIA 未找到 sources-service-appearance" }
+    $row = Find-UiaById $settings "module-appearance" 10
+    if (!$row) { throw "断言失败（场景 G3）：UIA 未找到 module-appearance" }
     Invoke-Uia $row
     Start-Sleep -Seconds 2
     $motionBox = Find-UiaById $settings "appearance-motion-mode-box" 10
@@ -5059,8 +5064,8 @@ try
     Write-Host "场景 W3 通过：点「全部」chip → 回全部（OVERVIEW 纯头）——再点取消链实证"
     # W4 贴边收起开关：off→config false，on→config true（开关可切换可落盘）
     # SET-UX-03（2026-11-23 批1）：贴边收起移入「桌面显示」页——先导航 module-desktop 再找锚点
-    $w4DesktopRow = Find-UiaById $settings "sources-service-desktop" 8
-    if (!$w4DesktopRow) { Save-FullScreenshot "W-FAIL-no-desktop-row.png"; throw "断言失败（场景 W4）：UIA 未找到模块行 sources-service-desktop（桌面显示页缺失？）" }
+    $w4DesktopRow = Find-UiaById $settings "module-desktop" 8
+    if (!$w4DesktopRow) { Save-FullScreenshot "W-FAIL-no-desktop-row.png"; throw "断言失败（场景 W4）：UIA 未找到模块行 module-desktop（桌面显示页缺失？）" }
     Invoke-Uia $w4DesktopRow
     Start-Sleep -Seconds 2
     # SET-UX-ROW-3：本块种子=状态条关闭档（capsuleIsland/showCapsule 双关）→「窗口与看板」只留看板开关，
@@ -5160,8 +5165,8 @@ try
     Write-Host "场景 SU1 通过：120 秒自定义回读 + 改开机自启只写自己字段（pollIntervalSeconds 恒 120）——SET-UX-01 回归门"
 
     # SU2：桌面显示页状态条三选一（投影初值：seed 双关 → off）
-    $desktopRow = Find-UiaById $settings "sources-service-desktop" 10
-    if (!$desktopRow) { Save-FullScreenshot "SU-FAIL-no-desktop-row.png"; throw "断言失败（场景 SU2）：UIA 未找到模块行 sources-service-desktop" }
+    $desktopRow = Find-UiaById $settings "module-desktop" 10
+    if (!$desktopRow) { Save-FullScreenshot "SU-FAIL-no-desktop-row.png"; throw "断言失败（场景 SU2）：UIA 未找到模块行 module-desktop" }
     Invoke-Uia $desktopRow
     Start-Sleep -Seconds 2
     $radioOff = Find-UiaById $settings "status-bar-off" 8
@@ -5311,8 +5316,8 @@ try
     }
 
     # SU3：窗口与看板（回桌面显示页；模块行重取防 UIA 缓存失效）
-    $desktopRow2 = Find-UiaById $settings "sources-service-desktop" 8
-    if (!$desktopRow2) { throw "断言失败（场景 SU3）：UIA 未找到模块行 sources-service-desktop" }
+    $desktopRow2 = Find-UiaById $settings "module-desktop" 8
+    if (!$desktopRow2) { throw "断言失败（场景 SU3）：UIA 未找到模块行 module-desktop" }
     Invoke-Uia $desktopRow2
     Start-Sleep -Seconds 2
     # SET-UX-ROW-3：SU2 末态=关闭档，桌面悬浮设置整区隐藏；切回「顶部悬浮岛」档（延后一拍重建本页）
@@ -6204,8 +6209,8 @@ try
         Save-FullScreenshot "AA-FAIL-no-settings.png"
         throw "断言失败（场景 AA）：--settings 启动 30s 内未见「Beacon 设置」窗口"
     }
-    $row = Find-UiaById $settings "sources-service-appearance" 10
-    if (!$row) { throw "断言失败（场景 AA）：UIA 未找到 sources-service-appearance" }
+    $row = Find-UiaById $settings "module-appearance" 10
+    if (!$row) { throw "断言失败（场景 AA）：UIA 未找到 module-appearance" }
     Invoke-Uia $row
     Start-Sleep -Seconds 2
     $densityBox = Find-UiaById $settings "appearance-density-box" 10
@@ -8006,8 +8011,8 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SF-FAIL-no-settings.png"; throw "断言失败（场景 SF1）：--settings 启动 30s 内未见设置窗" }
-    $componentsRow = Find-UiaById $settings "sources-service-components" 10
-    if (!$componentsRow) { Save-FullScreenshot "SF-FAIL-no-components-row.png"; throw "断言失败（场景 SF1）：UIA 未找到 sources-service-components" }
+    $componentsRow = Find-UiaById $settings "module-components" 10
+    if (!$componentsRow) { Save-FullScreenshot "SF-FAIL-no-components-row.png"; throw "断言失败（场景 SF1）：UIA 未找到 module-components" }
     Invoke-Uia $componentsRow
     Start-Sleep -Seconds 2
     $deskState = Find-UiaById $settings "component-desktop-state-bigmodel.usage:GLM" 10
@@ -8380,10 +8385,11 @@ try
     Write-Host "场景 SG 分组断言通过：v2 平铺导航 sources/advanced 行在树"
     # —— 病灶 C（BEACON-FIX-1126，2026-11-26）：模块图标-文字间距 ≥10 DIP——BoundingRectangle
     # 几何直读（图标 Border SetName 造 peer 后按 id 定位，右缘→文字左缘；修复前零间距恒红）
-    $iconGapC = Find-UiaById $settings "module-icon-sources" 10
-    if (!$iconGapC) { Save-FullScreenshot "SG-FAIL-no-icon-peer.png"; throw "断言失败（SG 病灶 C 门）：module-icon-sources 不在 UIA 树——图标 Border SetName peer 回归" }
-    $nameGapC = Find-UiaById $settings "module-name-sources" 10
-    if (!$nameGapC) { Save-FullScreenshot "SG-FAIL-no-name-anchor.png"; throw "断言失败（SG 病灶 C 门）：module-name-sources 不在 UIA 树——行名锚缺失" }
+    # V2-NAV-1：github 行已并入数据来源页——间距门改跑 general 行（首个模块行，恒实化）
+    $iconGapC = Find-UiaById $settings "module-icon-general" 10
+    if (!$iconGapC) { Save-FullScreenshot "SG-FAIL-no-icon-peer.png"; throw "断言失败（SG 病灶 C 门）：module-icon-general 不在 UIA 树——图标 Border SetName peer 回归" }
+    $nameGapC = Find-UiaById $settings "module-name-general" 10
+    if (!$nameGapC) { Save-FullScreenshot "SG-FAIL-no-name-anchor.png"; throw "断言失败（SG 病灶 C 门）：module-name-general 不在 UIA 树——行名锚缺失" }
     $gapPx5C = $nameGapC.Current.BoundingRectangle.Left - $iconGapC.Current.BoundingRectangle.Right
     if (!($gapPx5C -ge 9)) # NaN 防护：BoundingRectangle 可返 NaN（虚拟化行），-lt 遇 NaN 恒 false 假绿
     {
