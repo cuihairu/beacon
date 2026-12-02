@@ -8374,15 +8374,16 @@ try
         Write-Host "场景 SG 跳转通过：「$query」→ $expectAnchor"
     }
 
-    if (!(Find-UiaById $settings "nav-group-sources" 8)) { Save-FullScreenshot "SG-FAIL-no-group.png"; throw "断言失败（场景 SG）：nav-group-sources 不在 UIA 树——左栏「数据来源」分组头缺失" }
-    if (!(Find-UiaById $settings "nav-group-advanced" 8)) { Save-FullScreenshot "SG-FAIL-no-adv-group.png"; throw "断言失败（场景 SG）：nav-group-advanced 不在 UIA 树——「备份与诊断」分组头缺失" }
-    Write-Host "场景 SG 分组断言通过：数据来源/备份与诊断分组头在树（一级四入口无头）"
+    # V2-NAV-1: flat 8-entry nav, no group headers — pin the two key rows instead
+    if (!(Find-UiaById $settings "module-sources" 8)) { Save-FullScreenshot "SG-FAIL-no-sources-row.png"; throw "断言失败（场景 SG）：module-sources 不在 UIA 树——v2 数据来源入口缺失" }
+    if (!(Find-UiaById $settings "module-advanced" 8)) { Save-FullScreenshot "SG-FAIL-no-adv-row.png"; throw "断言失败（场景 SG）：module-advanced 不在 UIA 树——高级模块行缺失" }
+    Write-Host "场景 SG 分组断言通过：v2 平铺导航 sources/advanced 行在树"
     # —— 病灶 C（BEACON-FIX-1126，2026-11-26）：模块图标-文字间距 ≥10 DIP——BoundingRectangle
     # 几何直读（图标 Border SetName 造 peer 后按 id 定位，右缘→文字左缘；修复前零间距恒红）
-    $iconGapC = Find-UiaById $settings "module-icon-github" 10
-    if (!$iconGapC) { Save-FullScreenshot "SG-FAIL-no-icon-peer.png"; throw "断言失败（SG 病灶 C 门）：module-icon-github 不在 UIA 树——图标 Border SetName peer 回归" }
-    $nameGapC = Find-UiaById $settings "module-name-github" 10
-    if (!$nameGapC) { Save-FullScreenshot "SG-FAIL-no-name-anchor.png"; throw "断言失败（SG 病灶 C 门）：module-name-github 不在 UIA 树——行名锚缺失" }
+    $iconGapC = Find-UiaById $settings "module-icon-sources" 10
+    if (!$iconGapC) { Save-FullScreenshot "SG-FAIL-no-icon-peer.png"; throw "断言失败（SG 病灶 C 门）：module-icon-sources 不在 UIA 树——图标 Border SetName peer 回归" }
+    $nameGapC = Find-UiaById $settings "module-name-sources" 10
+    if (!$nameGapC) { Save-FullScreenshot "SG-FAIL-no-name-anchor.png"; throw "断言失败（SG 病灶 C 门）：module-name-sources 不在 UIA 树——行名锚缺失" }
     $gapPx5C = $nameGapC.Current.BoundingRectangle.Left - $iconGapC.Current.BoundingRectangle.Right
     if (!($gapPx5C -ge 9)) # NaN 防护：BoundingRectangle 可返 NaN（虚拟化行），-lt 遇 NaN 恒 false 假绿
     {
