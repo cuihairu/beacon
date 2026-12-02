@@ -28,48 +28,52 @@ internal sealed partial class SettingsWindow
     private UIElement BuildActionsPage()
     {
         var page = PageShell();
-        // V2-ACTIONS-1（2026-12-02 v2 原型落地）：页头 + 两种起点说明 + 信号→建议动作 + 动作库编辑器
-        // + 执行结果说明。原有编辑器/落库链/UIA 锚全部保留（新分区只加说明卡，不重写执行链）。
-        var head = new StackPanel { Spacing = 2 };
-        head.Children.Add(new TextBlock { Text = UiStrings.ProviderActions, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        head.Children.Add(Hint(UiStrings.PageActionsSubtitle));
-        page.Children.Add(head);
+        var addAction = new Button { Content = UiStrings.PageActionsAdd };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(addAction, "actions-add");
+        addAction.Click += (_, _) => _actionNameBox?.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+        page.Children.Add(V2PageHead(UiStrings.ProviderActions, UiStrings.PageActionsSubtitle, addAction));
 
-        page.Children.Add(SectionTitle(UiStrings.PageActionsOrigins));
-        page.Children.Add(Hint(UiStrings.PageActionsOriginsNote));
+        page.Children.Add(V2SectionHead(UiStrings.PageActionsOrigins, UiStrings.PageActionsOriginsNote));
         var origins = new Grid { ColumnSpacing = 10 };
-        origins.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        origins.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        origins.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        origins.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
         origins.Children.Add(BuildOriginCard(UiStrings.PageActionsOriginPassive, UiStrings.PageActionsOriginPassiveTag,
             UiStrings.PageActionsOriginPassiveFlow, UiStrings.PageActionsOriginPassiveDesc, 0));
         origins.Children.Add(BuildOriginCard(UiStrings.PageActionsOriginActive, UiStrings.PageActionsOriginActiveTag,
             UiStrings.PageActionsOriginActiveFlow, UiStrings.PageActionsOriginActiveDesc, 1));
         page.Children.Add(origins);
-        page.Children.Add(Hint(UiStrings.PageActionsOriginsFooter));
+        page.Children.Add(new TextBlock
+        {
+            Text = UiStrings.PageActionsOriginsFooter,
+            FontSize = DesignTokens.FontCaption + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 0),
+        });
 
-        page.Children.Add(SectionTitle(UiStrings.PageActionsSignals));
-        page.Children.Add(Hint(UiStrings.PageActionsSignalsNote));
+        page.Children.Add(V2SectionHead(UiStrings.PageActionsSignals, UiStrings.PageActionsSignalsNote));
         page.Children.Add(BuildSignalActionTable());
 
-        page.Children.Add(SectionTitle(UiStrings.PageActionsLibrary));
-        page.Children.Add(Hint(UiStrings.PageActionsLibraryNote));
-        page.Children.Add(BuildActionEditorSection()); // 原有「动作库清单 + 新建动作表单」完整保留
+        page.Children.Add(V2SectionHead(UiStrings.PageActionsLibrary, UiStrings.PageActionsLibraryNote));
+        page.Children.Add(BuildActionEditorSection());
 
-        page.Children.Add(SectionTitle(UiStrings.PageActionsOutcome));
-        page.Children.Add(Hint(UiStrings.PageActionsOutcomeNote));
-        page.Children.Add(new Border
+        page.Children.Add(V2SectionHead(UiStrings.PageActionsOutcome, UiStrings.PageActionsOutcomeNote));
+        var outcome = new StackPanel { Spacing = 8 };
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        chips.Children.Add(V2Chip(UiStrings.PageActionsOutcomeSuccess, V2ChipTone.Good));
+        chips.Children.Add(V2Chip(UiStrings.PageActionsOutcomeFailed, V2ChipTone.Bad));
+        chips.Children.Add(V2Chip(UiStrings.PageActionsOutcomeCanceled));
+        chips.Children.Add(V2Chip(UiStrings.PageActionsOutcomeTimeout, V2ChipTone.Warn));
+        chips.Children.Add(V2Chip(UiStrings.PageActionsOutcomeUnsupported, V2ChipTone.Info));
+        outcome.Children.Add(chips);
+        outcome.Children.Add(new TextBlock
         {
-            Padding = new Thickness(12, 8, 12, 8),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-            Child = new TextBlock
-            {
-                Text = UiStrings.PageActionsOutcomeDesc,
-                FontSize = DesignTokens.FontBody,
-                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-                TextWrapping = TextWrapping.Wrap,
-            },
+            Text = UiStrings.PageActionsOutcomeDesc,
+            FontSize = DesignTokens.FontCaption + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
         });
+        page.Children.Add(outcome);
         return page;
     }
 
@@ -126,34 +130,37 @@ internal sealed partial class SettingsWindow
     /// 只读呈现「有哪些动作可用」，执行入口仍在组件行内/详情窗（副作用先确认）。</summary>
     private UIElement BuildSignalActionTable()
     {
-        var card = new Border
+        var descriptors = AllWidgetDescriptors().Where(d => WidgetActionCatalog.HasActions(d.Type)).Take(8).ToList();
+        if (descriptors.Count == 0)
         {
-            Padding = new Thickness(10, 8, 10, 8),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-        };
-        var list = new StackPanel { Spacing = 4 };
-        foreach (var descriptor in AllWidgetDescriptors().Where(d => WidgetActionCatalog.HasActions(d.Type)).Take(8))
+            return V2Card(V2Row(UiStrings.PageActionsSignals, UiStrings.ActionsNoSignals, new TextBlock { Text = "—" }));
+        }
+        var rows = new List<FrameworkElement[]>();
+        foreach (var descriptor in descriptors)
         {
-            // 真实内置动作键 → UiStrings 人话标签（与详情窗 ACTIONS 区同源，不另编文案）
             var capability = WidgetActionCatalog.Of(descriptor.Type);
             var labels = capability.BuiltIn.Select(UiStrings.ProviderStepBuiltIn)
                 .Concat(capability.Configurable.Select(UiStrings.ActionTypeLabel));
             var actions = string.Join(" · ", labels);
-            list.Children.Add(new TextBlock
+            var signal = new StackPanel { Spacing = 2 };
+            signal.Children.Add(new TextBlock { Text = descriptor.DisplayName, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            signal.Children.Add(new TextBlock
             {
-                Text = $"{descriptor.DisplayName}  →  {actions}",
-                FontSize = DesignTokens.FontBody,
-                Foreground = new SolidColorBrush(ThemeColors.Label()),
-                TextWrapping = TextWrapping.Wrap,
+                Text = descriptor.Type,
+                FontSize = DesignTokens.FontCaption,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             });
+            rows.Add([
+                signal,
+                new TextBlock { Text = actions, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = UiStrings.PageActionsSignalSurface, FontSize = DesignTokens.FontCaption + 1 },
+                V2Chip(UiStrings.PageActionsConfirmRequired, V2ChipTone.Warn),
+            ]);
         }
-        if (list.Children.Count == 0)
-        {
-            list.Children.Add(Hint(UiStrings.ActionsNoSignals));
-        }
-        card.Child = list;
-        return card;
+        return V2Table(
+            [new GridLength(1.1, GridUnitType.Star), new GridLength(1.4, GridUnitType.Star), new GridLength(0.8, GridUnitType.Star), GridLength.Auto],
+            [UiStrings.PageActionsSignalHeader, UiStrings.PageActionsSuggestHeader, UiStrings.PageActionsSurfaceHeader, UiStrings.PageActionsConfirmHeader],
+            rows);
     }
 
     // —— 页面：高级（诊断 + 导入导出 + 通知规则） ——
@@ -161,44 +168,42 @@ internal sealed partial class SettingsWindow
     private UIElement BuildAdvancedPage()
     {
         var page = PageShell();
-        // V2-ADVANCED-1（2026-12-02 v2 原型落地）：页头 + 「配置」「诊断」两分区；
-        // 原导入导出/通知规则/诊断日志全保留，新增「恢复默认布局」（只重置桌面位置，不删连接/组件）。
-        var head = new StackPanel { Spacing = 2 };
-        head.Children.Add(new TextBlock { Text = UiStrings.PageAdvancedTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        head.Children.Add(Hint(UiStrings.PageAdvancedSubtitle));
-        page.Children.Add(head);
+        page.Children.Add(V2PageHead(UiStrings.PageAdvancedTitle, UiStrings.PageAdvancedSubtitle));
 
-        page.Children.Add(SectionTitle(UiStrings.PageAdvancedConfig));
-        page.Children.Add(new Border
+        page.Children.Add(V2SectionHead(UiStrings.PageAdvancedConfig));
+        var rulesDetail = new TextBlock
         {
-            Padding = new Thickness(12, 8, 12, 8),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-            Child = new StackPanel { Spacing = 6, Children = { BuildImportExportSection() } },
-        });
-        page.Children.Add(SectionTitle(UiStrings.PageAdvancedRules));
-        page.Children.Add(Hint(UiStrings.PageAdvancedRulesDesc));
-        page.Children.Add(new TextBlock
-        {
-            FontSize = DesignTokens.FontBody,
-            Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 148, 163, 184)),
             Text = DescribeRules(),
-            TextWrapping = TextWrapping.Wrap,
-        });
-        page.Children.Add(new TextBlock
-        {
-            FontSize = DesignTokens.FontCaption,
+            FontSize = DesignTokens.FontCaption + 1,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            Text = UiStrings.ProviderRulesHint,
             TextWrapping = TextWrapping.Wrap,
-        });
+            Visibility = Visibility.Collapsed,
+        };
+        var rulesButton = new Button { Content = UiStrings.PageAdvancedRulesOpen };
+        rulesButton.Click += (_, _) => rulesDetail.Visibility = rulesDetail.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        var importExport = BuildImportExportSection();
+        page.Children.Add(V2Card(
+            V2Row(UiStrings.PageAdvancedImportExport, UiStrings.PageAdvancedImportExportDesc, importExport),
+            V2Row(UiStrings.PageAdvancedRules, UiStrings.PageAdvancedRulesDesc, rulesButton, rulesDetail)));
 
-        page.Children.Add(SectionTitle(UiStrings.PageAdvancedDiagnostics));
-        page.Children.Add(Hint(UiStrings.ProviderDiagnoseHint));
+        page.Children.Add(V2SectionHead(UiStrings.PageAdvancedDiagnostics));
         var resetLayout = new Button { Content = UiStrings.PageAdvancedResetLayout };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(resetLayout, "advanced-reset-layout");
         resetLayout.Click += (_, _) => ResetDesktopLayout();
-        page.Children.Add(new StackPanel { Spacing = 6, Children = { Hint(UiStrings.PageAdvancedResetLayoutDesc), resetLayout } });
+        var logButton = new Button { Content = UiStrings.PageAdvancedLog };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(logButton, "advanced-open-log");
+        var logHint = new TextBlock
+        {
+            Text = UiStrings.ProviderDiagnoseHint,
+            FontSize = DesignTokens.FontCaption,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+        };
+        logButton.Click += (_, _) => logHint.Visibility = logHint.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        page.Children.Add(V2Card(
+            V2Row(UiStrings.PageAdvancedLog, UiStrings.PageAdvancedLogDesc, logButton, logHint),
+            V2Row(UiStrings.PageAdvancedResetLayout, UiStrings.PageAdvancedResetLayoutDesc, resetLayout)));
         return page;
     }
 

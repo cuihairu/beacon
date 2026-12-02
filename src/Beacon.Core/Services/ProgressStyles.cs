@@ -14,6 +14,12 @@ public static class ProgressStyles
 
     public const string Aquarium = "aquarium";
 
+    /// <summary>圆环：突出已用比例，桌面/详情等位置的紧凑读数档（v2 设计稿样式库）。</summary>
+    public const string Ring = "ring";
+
+    /// <summary>数字卡：优先读精确值（v2 设计稿样式库）。</summary>
+    public const string Number = "number";
+
     // —— V2-STYLE-3 按位置独立样式的位置键（四位置封闭词表，UI page.style.surface.* 同序）——
     public const string SurfaceDesktop = "desktop";
     public const string SurfaceIsland = "island";
@@ -34,6 +40,8 @@ public static class ProgressStyles
         {
             "pool" => Pool,
             "aquarium" => Aquarium,
+            "ring" => Ring,
+            "number" => Number,
             _ => Bar,
         };
 

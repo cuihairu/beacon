@@ -26,28 +26,19 @@ internal sealed partial class SettingsWindow
     private UIElement BuildDesktopPage()
     {
         var page = PageShell();
-        // V2-DESKTOP-1：页头 + 「看实际效果」（桌面实况预览入口，原型 data-open-stage）
-        var head = new Grid { ColumnSpacing = 12 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var headText = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        headText.Children.Add(new TextBlock { Text = UiStrings.PageDesktopTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        headText.Children.Add(Hint(UiStrings.PageDesktopSubtitle));
-        Grid.SetColumn(headText, 0);
-        head.Children.Add(headText);
-        var openStage = new Button { Content = UiStrings.PageDesktopOpenStage, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var openStage = new Button { Content = UiStrings.PageDesktopOpenStage };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(openStage, "desktop-open-stage");
-        openStage.Click += (_, _) => OpenDesktopStage(); // V2-STAGE-1 桌面实况（浮游岛等 5 视图）
-        Grid.SetColumn(openStage, 1);
-        head.Children.Add(openStage);
-        page.Children.Add(head);
+        openStage.Click += (_, _) => OpenDesktopStage();
+        page.Children.Add(V2PageHead(UiStrings.PageDesktopTitle, UiStrings.PageDesktopSubtitle, openStage));
 
-        // —— 桌面状态条：三选一 + 位置示意（读投影岛优先/胶囊其次，选档成组保存）——
-        page.Children.Add(SectionTitle(UiStrings.PageDesktopStatusBarTitle));
         var mode = StatusBarMode.Read(_runtime.Config.App);
-        _statusBarOff = BuildStatusBarChoice("status-bar-off", UiStrings.PageDesktopStatusOffTitle, UiStrings.PageDesktopStatusOffSubtitle, StatusBarMonitorDemo(StatusBarMode.Off));
-        _statusBarCapsule = BuildStatusBarChoice("status-bar-capsule", UiStrings.PageDesktopStatusCapsuleTitle, UiStrings.PageDesktopStatusCapsuleSubtitle, StatusBarMonitorDemo(StatusBarMode.Capsule));
-        _statusBarIsland = BuildStatusBarChoice("status-bar-island", UiStrings.PageDesktopStatusIslandTitle, UiStrings.PageDesktopStatusIslandSubtitle, StatusBarMonitorDemo(StatusBarMode.Island));
+        // —— 桌面状态条：三选一 + 位置示意（读投影岛优先/胶囊其次，选档成组保存）——
+        page.Children.Add(V2SectionHead(UiStrings.PageDesktopStatusBarTitle, mode == StatusBarMode.Off
+            ? UiStrings.PageDesktopStatusOffSubtitle
+            : mode == StatusBarMode.Capsule ? UiStrings.PageDesktopStatusCapsuleSubtitle : UiStrings.PageDesktopStatusIslandSubtitle));
+        _statusBarOff = BuildStatusBarChoice("status-bar-off", UiStrings.PageDesktopStatusOffTitle, UiStrings.PageDesktopStatusOffSubtitle, StatusBarMonitorDemo(StatusBarMode.Off), mode == StatusBarMode.Off);
+        _statusBarCapsule = BuildStatusBarChoice("status-bar-capsule", UiStrings.PageDesktopStatusCapsuleTitle, UiStrings.PageDesktopStatusCapsuleSubtitle, StatusBarMonitorDemo(StatusBarMode.Capsule), mode == StatusBarMode.Capsule);
+        _statusBarIsland = BuildStatusBarChoice("status-bar-island", UiStrings.PageDesktopStatusIslandTitle, UiStrings.PageDesktopStatusIslandSubtitle, StatusBarMonitorDemo(StatusBarMode.Island), mode == StatusBarMode.Island);
         // 先取投影态再挂事件（构造期赋值不触发写路径；用户点选才落库——SET-UX-01 页面构造零写入）
         if (mode == StatusBarMode.Capsule)
         {
@@ -79,22 +70,17 @@ internal sealed partial class SettingsWindow
         page.Children.Add(choices);
 
         // —— V2-DESKTOP-1「组件放在哪里」：真实 WidgetConfig 清单 + ComponentPlacement 桌面/岛判定 ——
-        page.Children.Add(SectionTitle(UiStrings.PageDesktopPlacement));
-        page.Children.Add(Hint(UiStrings.PageDesktopPlacementNote));
+        page.Children.Add(V2SectionHead(UiStrings.PageDesktopPlacement, UiStrings.PageDesktopPlacementNote));
         page.Children.Add(BuildDesktopPlacementTable());
 
-        // —— 窗口与看板（SET-UX-ROW-3：按状态条选档联动显隐——摆的项都是当前形态真有作用的）——
-        page.Children.Add(SectionTitle(UiStrings.PageDesktopWindowsTitle));
-        // 岛=五项全显；胶囊=岛家族三项（布局/数值/贴边）无桌面悬浮组件可作用，隐藏；
-        // 关闭=只留看板开关（无任何悬浮面，连不透明度都无从作用）。切档重建本页（SaveStatusBarMode
-        // 延后一拍）即得新集合，本方法只做纯条件渲染（SET-UX-01 页面构造零写入）。
+        // —— 窗口与看板：原型一张卡里按形态摆真正用得上的行 ——
         var island = mode == StatusBarMode.Island;
+        var windowRows = new List<FrameworkElement>();
+
         if (island)
         {
-            // ① 桌面组件布局（PinDisplayMode 原字段：panel=集中在一个窗口 / floating=支持的组件独立显示）。
-            // 悬浮形态档自组件中心收编至此正名：它是桌面布局档，不是载体开关；重启生效（ApplySettingsEffects 不重建宿主形态）。
-            _desktopLayoutBox = new ComboBox { Header = UiStrings.PageDesktopLayoutHeader, Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_desktopLayoutBox, "desktop-layout-box"); // UIA 取证：布局档驱动
+            _desktopLayoutBox = new ComboBox { Width = 220 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_desktopLayoutBox, "desktop-layout-box");
             foreach (var item in new[] { ("panel", UiStrings.PageDesktopLayoutPanel), ("floating", UiStrings.PageDesktopLayoutFloating) })
             {
                 var layoutItem = new ComboBoxItem { Content = item.Item2, Tag = item.Item1 };
@@ -103,60 +89,47 @@ internal sealed partial class SettingsWindow
             }
             _desktopLayoutBox.SelectedIndex = IndexOfTag(_desktopLayoutBox, _runtime.Config.App.PinDisplayMode);
             _desktopLayoutBox.SelectionChanged += (_, _) => SavePinDisplayMode();
-            page.Children.Add(_desktopLayoutBox);
-            page.Children.Add(Hint(UiStrings.PageDesktopLayoutHint));
+            windowRows.Add(V2Row(UiStrings.PageDesktopLayoutHeader, UiStrings.PageDesktopLayoutHint, _desktopLayoutBox, V2Chip(UiStrings.PageDesktopRestartHint)));
 
-            // ② 在桌面显示数值和额度（NumericFloatingEnabled 原字段正名）：同时闸集中面板与独立窗的数值类组件
-            //     （WidgetDisplayPolicy.IsNumericSuppressed 两宿主同口径）。
-            _numericFloatingToggle = new ToggleSwitch { Header = UiStrings.PageDesktopNumericHeader, IsOn = _runtime.Config.App.NumericFloatingEnabled };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_numericFloatingToggle, "numeric-floating-toggle"); // UIA 取证：数值总开关驱动
+            _numericFloatingToggle = new ToggleSwitch { IsOn = _runtime.Config.App.NumericFloatingEnabled };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_numericFloatingToggle, "numeric-floating-toggle");
             _numericFloatingToggle.Toggled += (_, _) => SaveNumericFloating();
-            page.Children.Add(_numericFloatingToggle);
-            page.Children.Add(Hint(UiStrings.PageDesktopNumericHint));
+            windowRows.Add(V2Row(UiStrings.PageDesktopNumericHeader, UiStrings.PageDesktopNumericHint, _numericFloatingToggle));
         }
         else
         {
-            // 未建的控件显式置 null——重建后不留旧页实例（保存链只从活控件来，但宁可不留可能触到的旧引用）
             _desktopLayoutBox = null!;
             _numericFloatingToggle = null!;
         }
 
-        // ③ 允许打开看板（BoardEnabled 原字段收编至此）：关=热键/托盘/岛点击不可唤起且已开即收。
-        // 提示当前热键与可用入口（热键改动后本页重建时刷新——SelectModule 每次重建右栏）。
-        // 三档都在（看板是独立窗，与状态条形态无关）。
-        _boardToggle = new ToggleSwitch { Header = UiStrings.PageDesktopBoardHeader, IsOn = _runtime.Config.App.BoardEnabled };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_boardToggle, "board-toggle"); // UIA 取证：看板开关驱动
+        _boardToggle = new ToggleSwitch { IsOn = _runtime.Config.App.BoardEnabled };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_boardToggle, "board-toggle");
         _boardToggle.Toggled += (_, _) => SaveBoardEnabled();
-        page.Children.Add(_boardToggle);
         var boardHotkey = string.IsNullOrWhiteSpace(_runtime.Config.App.Hotkey) ? "Ctrl+Alt+B" : _runtime.Config.App.Hotkey;
-        page.Children.Add(Hint(UiStrings.PageDesktopBoardHint(boardHotkey)));
+        windowRows.Add(V2Row(UiStrings.PageDesktopBoardHeader, UiStrings.PageDesktopBoardHint(boardHotkey), _boardToggle));
 
-        // ④ 窗口不透明度（UiOpacity 原字段移入本页）：百分比读数实时随滑杆，改动即时生效。
-        // 作用于悬浮面与胶囊（App 侧四宿主同值），关闭档已无任何悬浮面 → 该档不摆。
         if (mode != StatusBarMode.Off)
         {
             _desktopOpacityValue = new TextBlock
             {
                 Text = $"{(int)Math.Round(Math.Clamp(_runtime.Config.App.UiOpacity, 0.2, 1.0) * 100)}%",
                 FontSize = DesignTokens.FontBody,
-                Foreground = new SolidColorBrush(ThemeColors.Label()),
                 VerticalAlignment = VerticalAlignment.Center,
             };
             _desktopOpacitySlider = new Slider
             {
-                Header = UiStrings.PageDesktopOpacityHeader,
-                Minimum = 0.2, // 与运行时 clamp(0.2,1.0) 同口径（UI/UX 审计：上下限不一致滑杆一碰就跳）
+                Minimum = 0.2,
                 Maximum = 1.0,
                 StepFrequency = 0.05,
                 Value = Math.Clamp(_runtime.Config.App.UiOpacity, 0.2, 1.0),
-                Width = 240,
+                Width = 200,
             };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_desktopOpacitySlider, "desktop-opacity-slider"); // UIA 取证：不透明度驱动
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_desktopOpacitySlider, "desktop-opacity-slider");
             _desktopOpacitySlider.ValueChanged += (_, _) => SaveDesktopOpacity();
-            var opacityRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            opacityRow.Children.Add(_desktopOpacitySlider);
-            opacityRow.Children.Add(_desktopOpacityValue);
-            page.Children.Add(opacityRow);
+            var opacityControl = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+            opacityControl.Children.Add(_desktopOpacitySlider);
+            opacityControl.Children.Add(_desktopOpacityValue);
+            windowRows.Add(V2Row(UiStrings.PageDesktopOpacityHeader, UiStrings.PageDesktopOpacityHint, opacityControl));
         }
         else
         {
@@ -164,33 +137,29 @@ internal sealed partial class SettingsWindow
             _desktopOpacityValue = null!;
         }
 
-        // ⑤ 面板贴边时收起（EdgeCollapseEnabled 原字段移入本页；AutomationId 沿用 W4 场景锚点）。
-        // 注明只作用于集中面板（独立悬浮窗无贴边收起语义）。
         if (island)
         {
-            _edgeCollapseToggle = new ToggleSwitch { Header = UiStrings.SettingsEdgeCollapse, IsOn = _runtime.Config.App.EdgeCollapseEnabled };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_edgeCollapseToggle, "edge-collapse-toggle"); // UIA 取证：开关驱动（场景 W4 锚点不变）
+            _edgeCollapseToggle = new ToggleSwitch { IsOn = _runtime.Config.App.EdgeCollapseEnabled };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_edgeCollapseToggle, "edge-collapse-toggle");
             _edgeCollapseToggle.Toggled += (_, _) => SaveEdgeCollapse();
-            page.Children.Add(_edgeCollapseToggle);
-            page.Children.Add(Hint(UiStrings.PageDesktopEdgeHint));
-            // V2-DESKTOP-1：岛档下五项全显——底部给确认反馈（原型「当前为悬浮岛形态，以上选项全部可用」）
-            page.Children.Add(new TextBlock
-            {
-                Text = UiStrings.PageDesktopIslandAllAvailable,
-                FontSize = DesignTokens.FontFootnote + 1,
-                Foreground = new SolidColorBrush(ThemeColors.StatusOk()),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 6, 0, 0),
-            });
+            windowRows.Add(V2Row(UiStrings.SettingsEdgeCollapse, UiStrings.PageDesktopEdgeHint, _edgeCollapseToggle));
         }
         else
         {
             _edgeCollapseToggle = null!;
-            // 隐藏原因直显（不静默消失）：切回顶部悬浮岛即恢复
-            page.Children.Add(Hint(mode == StatusBarMode.Capsule
-                ? UiStrings.PageDesktopHiddenCapsule
-                : UiStrings.PageDesktopHiddenOff));
         }
+
+        page.Children.Add(V2SectionHead(UiStrings.PageDesktopWindowsTitle, UiStrings.PageDesktopWindowsNote));
+        page.Children.Add(V2Card(windowRows.ToArray()));
+        page.Children.Add(new TextBlock
+        {
+            Text = island ? UiStrings.PageDesktopIslandAllAvailable : mode == StatusBarMode.Capsule
+                ? UiStrings.PageDesktopHiddenCapsule : UiStrings.PageDesktopHiddenOff,
+            FontSize = DesignTokens.FontCaption + 1,
+            Foreground = new SolidColorBrush(island ? ThemeColors.StatusOk() : ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 0),
+        });
 
         return page;
     }
@@ -201,29 +170,17 @@ internal sealed partial class SettingsWindow
     {
         var app = _runtime.Config.App;
         var islandOn = StatusBarMode.Read(app) == StatusBarMode.Island;
-        var groups = ComponentCenterCatalog.Group(_runtime.Config.Widgets);
-        var items = groups.Where(g => g.Key != ComponentCenterCatalog.CategoryIsland)
+        var items = ComponentCenterCatalog.Group(_runtime.Config.Widgets)
+            .Where(g => g.Key != ComponentCenterCatalog.CategoryIsland)
             .SelectMany(g => g.Items)
-            .Where(item => _runtime.Config.Widgets.Any(w => w.Id == item.WidgetId)) // 虚拟环/条不占桌面
+            .Where(item => _runtime.Config.Widgets.Any(w => w.Id == item.WidgetId))
             .ToList();
         if (items.Count == 0)
         {
-            return new Border
-            {
-                Padding = new Thickness(12, 8, 12, 8),
-                CornerRadius = DesignTokens.RadiusCard,
-                Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-                Child = Hint(UiStrings.PageDesktopPlacementEmpty),
-            };
+            return V2Card(V2Row(UiStrings.PageDesktopPlacement, UiStrings.PageDesktopPlacementEmpty, new TextBlock { Text = "—" }));
         }
 
-        var card = new Border
-        {
-            Padding = new Thickness(10, 8, 10, 8),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-        };
-        var list = new StackPanel { Spacing = 6 };
+        var rows = new List<FrameworkElement[]>();
         foreach (var item in items)
         {
             var widget = _runtime.Config.Widgets.First(w => w.Id == item.WidgetId);
@@ -233,82 +190,57 @@ internal sealed partial class SettingsWindow
                 connectionEnabled: connection?.Enabled ?? true,
                 numericFloatingEnabled: app.NumericFloatingEnabled,
                 floatingMode: string.Equals(app.PinDisplayMode, "floating", StringComparison.OrdinalIgnoreCase));
-            var islandRank = app.IslandComponents.IndexOf(item.WidgetId) + 1;
-            var island = ComponentPlacement.DescribeIsland(app, item.WidgetId, islandOn, islandRank);
+            var island = ComponentPlacement.DescribeIsland(app, item.WidgetId, islandOn,
+                app.IslandComponents.IndexOf(item.WidgetId) + 1);
 
-            var row = new Grid { ColumnSpacing = 10, Padding = new Thickness(2, 4, 2, 4) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100, GridUnitType.Pixel) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100, GridUnitType.Pixel) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var label = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-            label.Children.Add(new TextBlock
-            {
-                Text = item.Label,
-                FontSize = DesignTokens.FontBody,
-                Foreground = new SolidColorBrush(ThemeColors.Label()),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
+            var label = new StackPanel { Spacing = 2 };
+            label.Children.Add(new TextBlock { Text = item.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             label.Children.Add(new TextBlock
             {
                 Text = connection is null ? UiStrings.PageDesktopPlacementSourceMissing : connection.Id,
-                FontSize = DesignTokens.FontFootnote,
+                FontSize = DesignTokens.FontCaption,
                 Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-                TextTrimming = TextTrimming.CharacterEllipsis,
             });
-            Grid.SetColumn(label, 0);
-            row.Children.Add(label);
-            // 桌面列：ComponentPlacement 状态（真数据，与组件中心行同口径）
-            var desktopChip = new TextBlock
-            {
-                Text = ComponentPlacement.DesktopLabel(desktop.State),
-                FontSize = DesignTokens.FontFootnote + 1,
-                Foreground = new SolidColorBrush(desktop.Shown ? ThemeColors.StatusOk() : ThemeColors.TextSecondary()),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(desktopChip, 1);
-            row.Children.Add(desktopChip);
-            // 岛列：已上岛=状态 chip，未上岛=加入悬浮岛链接（白名单尾插，落库后刷新）
+
             FrameworkElement islandCell;
             if (island.Shown)
             {
-                islandCell = new TextBlock
-                {
-                    Text = ComponentPlacement.IslandLabel(island.State),
-                    FontSize = DesignTokens.FontFootnote + 1,
-                    Foreground = new SolidColorBrush(ThemeColors.StatusOk()),
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
+                islandCell = V2Chip(ComponentPlacement.IslandLabel(island.State), V2ChipTone.Good);
             }
             else
             {
-                var add = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementAddIsland, FontSize = DesignTokens.FontFootnote + 1 };
+                var add = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementAddIsland, FontSize = DesignTokens.FontCaption + 1 };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(add, $"desktop-add-island-{item.WidgetId}");
                 var capturedId = item.WidgetId;
                 add.Click += (_, _) => AddWidgetToIsland(capturedId);
                 islandCell = add;
             }
-            Grid.SetColumn(islandCell, 2);
-            row.Children.Add(islandCell);
-            // 操作列：组件样式 / 数据来源（来源未连接直达数据来源）
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            var styleLink = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementEditStyle, FontSize = DesignTokens.FontFootnote + 1 };
+
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+            var styleLink = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementEditStyle, FontSize = DesignTokens.FontCaption + 1 };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(styleLink, $"desktop-edit-style-{item.WidgetId}");
             var captured = item.WidgetId;
             styleLink.Click += (_, _) => OpenWidgetStyle(captured);
             actions.Children.Add(styleLink);
             if (connection is null || !connection.Enabled)
             {
-                var sourceLink = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementOpenSource, FontSize = DesignTokens.FontFootnote + 1 };
+                var sourceLink = new HyperlinkButton { Content = UiStrings.PageDesktopPlacementOpenSource, FontSize = DesignTokens.FontCaption + 1 };
                 sourceLink.Click += (_, _) => OpenSourcesService(connection?.Type ?? "http");
                 actions.Children.Add(sourceLink);
             }
-            Grid.SetColumn(actions, 3);
-            row.Children.Add(actions);
-            list.Children.Add(row);
+
+            rows.Add([
+                label,
+                V2Chip(ComponentPlacement.DesktopLabel(desktop.State), desktop.Shown ? V2ChipTone.Good : V2ChipTone.Neutral),
+                islandCell,
+                actions,
+            ]);
         }
-        card.Child = list;
-        return card;
+
+        return V2Table(
+            [new GridLength(1, GridUnitType.Star), new GridLength(110, GridUnitType.Pixel), new GridLength(130, GridUnitType.Pixel), GridLength.Auto],
+            [UiStrings.PageCenterColComponent, UiStrings.PageCenterColDesktop, UiStrings.PageCenterColIsland, ""],
+            rows);
     }
 
     /// <summary>V2-STAGE-1：打开桌面实况窗口（5 视图，真数据）；已开则前置（单例）。</summary>
@@ -342,37 +274,48 @@ internal sealed partial class SettingsWindow
     }
 
     /// <summary>状态条选项卡：单选 + 位置示意（显示器小图）+ 名称 + 副题（原型 choice 卡等价物）。</summary>
-    private Microsoft.UI.Xaml.Controls.RadioButton BuildStatusBarChoice(string automationId, string title, string subtitle, UIElement demo)
+    private Microsoft.UI.Xaml.Controls.RadioButton BuildStatusBarChoice(string automationId, string title, string subtitle, UIElement demo, bool selected)
     {
-        var titleLabel = new TextBlock
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(new Border
+        {
+            Height = 56,
+            CornerRadius = DesignTokens.RadiusInner,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(8),
+            Child = demo,
+        });
+        content.Children.Add(new TextBlock
         {
             Text = title,
             FontSize = DesignTokens.FontBody,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(ThemeColors.Label()),
-        };
-        var subtitleLabel = new TextBlock
+        });
+        content.Children.Add(new TextBlock
         {
             Text = subtitle,
-            FontSize = DesignTokens.FontCaption,
+            FontSize = DesignTokens.FontCaption + 1,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextWrapping = TextWrapping.Wrap,
-        };
-        var textColumn = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        textColumn.Children.Add(titleLabel);
-        textColumn.Children.Add(subtitleLabel);
-
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        content.Children.Add(demo);
-        content.Children.Add(textColumn);
+        });
 
         var radio = new Microsoft.UI.Xaml.Controls.RadioButton
         {
             Content = content,
-            Padding = new Thickness(6, 4, 6, 4),
+            Padding = new Thickness(10),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Background = SelectedCardBackground(selected),
+            BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(selected ? 2 : 1),
+            CornerRadius = DesignTokens.RadiusCard,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(radio, automationId); // UIA 取证：状态条三档驱动
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(radio, title); // 读屏可辨（原型 aria-label 面）
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(radio, automationId);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(radio, title);
         return radio;
     }
 

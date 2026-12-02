@@ -27,41 +27,42 @@ internal sealed partial class SettingsWindow
     private UIElement BuildGeneralPage()
     {
         var page = PageShell();
-        // V2-GENERAL-1（2026-12-02 v2 原型落地）：页头 + 「启动与入口」「刷新」两分区，
-        // 控件与 UIA 锚全部沿用（SET-UX-* 自动化不断链），只重组织与补省电开关。
-        var head = new StackPanel { Spacing = 2 };
-        head.Children.Add(new TextBlock { Text = UiStrings.PageGeneralTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        head.Children.Add(Hint(UiStrings.PageGeneralSubtitle));
-        page.Children.Add(head);
+        // V2 逐页对齐：页头 + 两张分区卡（启动与入口 / 刷新）。控件与 UIA 锚全部沿用，旧的详细提示
+        // 收进 ToolTip，不再在页面正文堆成一长列；关于/更新作为折叠区放在页尾，功能不丢。
+        page.Children.Add(V2PageHead(UiStrings.PageGeneralTitle, UiStrings.PageGeneralSubtitle));
 
-        _hotkeyBox = new TextBox { Header = UiStrings.PageGeneralHotkeyHeader, Text = _runtime.Config.App.Hotkey, MaxWidth = 280, HorizontalAlignment = HorizontalAlignment.Left };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_hotkeyBox, "hotkey-box"); // UIA 取证：热键驱动（SET-UX-11 场景 SJ）
-        _hotkeyBox.LostFocus += (_, _) => SaveHotkey(); // SET-UX-01 单项保存：只写 Hotkey，不碰其他字段
-        // SET-UX-11：生效时机与影响面写在控件旁；失败反馈行紧贴热键框（修复入口=上方框，改完即再注册）
-        _hotkeyFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap };
+        _hotkeyBox = new TextBox { Text = _runtime.Config.App.Hotkey, MaxWidth = 240 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_hotkeyBox, "hotkey-box");
+        _hotkeyBox.LostFocus += (_, _) => SaveHotkey();
+        ToolTipService.SetToolTip(_hotkeyBox, UiStrings.PageGeneralHotkeyHint);
+        _hotkeyFeedback = new TextBlock
+        {
+            FontSize = DesignTokens.FontCaption,
+            Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)),
+            TextWrapping = TextWrapping.Wrap,
+        };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_hotkeyFeedback, "hotkey-feedback");
-        _startupToggle = new ToggleSwitch { Header = UiStrings.PageGeneralStartupHeader, IsOn = _runtime.Config.App.LaunchOnStartup };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_startupToggle, "startup-toggle"); // UIA 取证：开机自启驱动
-        _startupToggle.Toggled += (_, _) => SaveStartup(); // SET-UX-01 单项保存：只写 LaunchOnStartup
-        // BEACON-THEME-002：主题入口迁「外观」页卡片选择器（theme-box/theme-card-* 锚随迁），本页留指路
-        // 界面语言（2026-10-14 用户单②）：看板/托盘即时生效（UiStrings.LanguageChanged 广播重画）；
-        // 设置页正文已随 I18N-SETTINGS-1 批 4 全经 UiStrings 取词（切语言整窗重建）。语言名按惯例用本名不翻译。
-        _languageBox = new ComboBox { Header = UiStrings.SettingsLanguage, MaxWidth = 240, HorizontalAlignment = HorizontalAlignment.Left };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_languageBox, "language-box"); // UIA 取证：语言切换驱动
+
+        _startupToggle = new ToggleSwitch { IsOn = _runtime.Config.App.LaunchOnStartup };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_startupToggle, "startup-toggle");
+        _startupToggle.Toggled += (_, _) => SaveStartup();
+        ToolTipService.SetToolTip(_startupToggle, UiStrings.PageGeneralStartupHint);
+
+        _languageBox = new ComboBox { MaxWidth = 220 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_languageBox, "language-box");
         foreach (var item in new[] { ("", UiStrings.SettingsLanguageAuto), ("zh", "中文"), ("en", "English") })
         {
-            var languageTag = item.Item1.Length == 0 ? "auto" : item.Item1; // 插值内不放条件表达式（WinUI 坑记录），先算出 id
+            var languageTag = item.Item1.Length == 0 ? "auto" : item.Item1;
             var languageItem = new ComboBoxItem { Content = item.Item2, Tag = item.Item1 };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(languageItem, $"language-{languageTag}"); // UIA 取证：语言切换驱动（场景 W）
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(languageItem, $"language-{languageTag}");
             _languageBox.Items.Add(languageItem);
         }
         _languageBox.SelectedIndex = IndexOfTag(_languageBox, _runtime.Config.App.Language);
-        _languageBox.SelectionChanged += (_, _) => SaveLanguage(); // SET-UX-01 单项保存：只写 Language
-        // 全局检查频率（2026-10-09 用户令）：组件级「检测间隔」优先，未设组件级的按此走；改后立即重建调度。
-        // SET-UX-01：预设外合法旧值（如 120 秒）补「自定义」项按原值回显——此前无档可选且全字段回写会把它洗回默认。
-        // SET-UX-10 正名：「检查频率」→「默认刷新间隔」（与组件行「此组件刷新频率」同一套继承词汇）。
-        _pollBox = new ComboBox { Header = UiStrings.PageGeneralPollHeader, MaxWidth = 300, HorizontalAlignment = HorizontalAlignment.Left };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_pollBox, "poll-interval-box"); // UIA 取证：检查频率改动驱动
+        _languageBox.SelectionChanged += (_, _) => SaveLanguage();
+        ToolTipService.SetToolTip(_languageBox, UiStrings.PageGeneralLanguageHint);
+
+        _pollBox = new ComboBox { MaxWidth = 240 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_pollBox, "poll-interval-box");
         foreach (var preset in PollIntervalOptions.Presets)
         {
             var pollItem = new ComboBoxItem { Content = preset.Label, Tag = preset.Seconds.ToString(CultureInfo.InvariantCulture) };
@@ -73,53 +74,34 @@ internal sealed partial class SettingsWindow
         {
             var customItem = new ComboBoxItem { Content = PollIntervalOptions.CustomLabel(configuredPoll), Tag = configuredPoll.ToString(CultureInfo.InvariantCulture) };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(customItem, "poll-custom");
-            _pollBox.Items.Add(customItem); // 自定义项在预设后追加，原值原样保留
+            _pollBox.Items.Add(customItem);
         }
         _pollBox.SelectedIndex = IndexOfTag(_pollBox, configuredPoll > 0 ? configuredPoll.ToString(CultureInfo.InvariantCulture) : "0");
-        _pollBox.SelectionChanged += (_, _) => SavePoll(); // SET-UX-01 单项保存：只写 PollIntervalSeconds
-        // —— 分区 1：启动与入口（原型「启动与入口 / 改完立即生效」）——
-        page.Children.Add(SectionTitle(UiStrings.PageGeneralSectionStart));
-        page.Children.Add(Hint(UiStrings.PageGeneralSectionStartNote));
-        page.Children.Add(new StackPanel
-        {
-            Spacing = 10,
-            Children =
-            {
-                _startupToggle,
-                // SET-UX-11：生效时机与影响面注明（写 HKCU Run 键保存即落，下次登录随 explorer 拉起）
-                Hint(UiStrings.PageGeneralStartupHint),
-                _hotkeyBox,
-                Hint(UiStrings.PageGeneralHotkeyHint),
-                _hotkeyFeedback!,
-                Hint(UiStrings.PageGeneralThemePointerHint),
-                _languageBox,
-                // SET-UX-11：语言覆盖面注明（看板/托盘/设置窗口即时，I18N-SETTINGS-1 批 4 起设置页正文已全迁）
-                Hint(UiStrings.PageGeneralLanguageHint),
-            },
-        });
-        // —— 分区 2：刷新（原型「刷新 / 只影响没有单独设置频率的组件」）——
-        page.Children.Add(SectionTitle(UiStrings.PageGeneralSectionRefresh));
-        page.Children.Add(Hint(UiStrings.PageGeneralSectionRefreshNote));
-        _lowPowerToggle = new ToggleSwitch
-        {
-            Header = UiStrings.PageGeneralLowPower,
-            IsOn = _runtime.Config.App.LowPowerReducePolling,
-        };
-        page.Children.Add(new StackPanel
-        {
-            Spacing = 10,
-            Children =
-            {
-                _pollBox,
-                Hint(UiStrings.PageGeneralPollHint),
-                _lowPowerToggle,
-                Hint(UiStrings.PageGeneralLowPowerDesc),
-            },
-        });
+        _pollBox.SelectionChanged += (_, _) => SavePoll();
+        ToolTipService.SetToolTip(_pollBox, UiStrings.PageGeneralPollHint);
+
+        _lowPowerToggle = new ToggleSwitch { IsOn = _runtime.Config.App.LowPowerReducePolling };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_lowPowerToggle, "low-power-poll-toggle");
         _lowPowerToggle.Toggled += (_, _) => SaveLowPowerPolling();
-        page.Children.Add(Hint(UiStrings.PageGeneralDesktopPointerHint));
-        page.Children.Add(BuildAboutSection());
+
+        page.Children.Add(V2SectionHead(UiStrings.PageGeneralSectionStart, UiStrings.PageGeneralSectionStartNote));
+        page.Children.Add(V2Card(
+            V2Row(UiStrings.PageGeneralStartupHeader, UiStrings.PageGeneralStartupDesc, _startupToggle),
+            V2Row(UiStrings.PageGeneralHotkeyHeader, UiStrings.PageGeneralHotkeyDesc, _hotkeyBox, _hotkeyFeedback),
+            V2Row(UiStrings.SettingsLanguage, UiStrings.PageGeneralLanguageDesc, _languageBox)));
+
+        page.Children.Add(V2SectionHead(UiStrings.PageGeneralSectionRefresh, UiStrings.PageGeneralSectionRefreshNote));
+        page.Children.Add(V2Card(
+            V2Row(UiStrings.PageGeneralPollHeader, UiStrings.PageGeneralPollDesc, _pollBox),
+            V2Row(UiStrings.PageGeneralLowPower, UiStrings.PageGeneralLowPowerDesc, _lowPowerToggle)));
+
+        page.Children.Add(new Expander
+        {
+            Header = UiStrings.PageAboutExpander,
+            Content = BuildAboutSection(),
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        });
         return page;
     }
 
@@ -132,65 +114,118 @@ internal sealed partial class SettingsWindow
     private UIElement BuildComponentCenterPage()
     {
         var page = PageShell();
-        page.Children.Add(SectionTitle(UiStrings.PageCenterTitle));
-        page.Children.Add(Hint(UiStrings.PageCenterHint));
+        var styleButton = new Button { Content = UiStrings.PageComponentsOpenStyle };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(styleButton, "components-open-style");
+        styleButton.Click += (_, _) =>
+        {
+            var style = _modules.FirstOrDefault(m => m.Key == "style");
+            if (style is not null)
+            {
+                SelectModule(style);
+            }
+        };
+        page.Children.Add(V2PageHead(UiStrings.PageCenterTitle, UiStrings.PageCenterHint, styleButton));
 
-        // —— 展示载体（SET-UX-02/03 收编进「桌面显示」页，2026-11-23 用户令原型落地批1）：
-        // 状态条三选一（关闭/右下角胶囊/顶部悬浮岛，投影 CapsuleIsland+ShowCapsule 成组保存）+
-        // 窗口与看板区（桌面组件布局=PinDisplayMode / 在桌面显示数值和额度=NumericFloatingEnabled /
-        // 允许打开看板=BoardEnabled / 不透明度 / 贴边收起）。本页不再放重复入口——此前两处开关
-        // 分管两字段，关岛可能露出右下角胶囊（SET-UX-02 问题面）。岛内容设置保留在本页岛组内，
-        // 岛未启用时折叠（BuildIslandSection 口径），列表与顺序在 config 里原样保留。
-        page.Children.Add(SectionTitle(UiStrings.PageCenterCarrierTitle));
-        page.Children.Add(Hint(UiStrings.PageCenterCarrierHint));
+        page.Children.Add(V2SectionHead(UiStrings.PageComponentsCatalog, UiStrings.PageComponentsCatalogNote));
+        page.Children.Add(BuildComponentCatalogTable());
+
+        page.Children.Add(V2SectionHead(UiStrings.PageComponentsCapabilityTitle, UiStrings.PageComponentsCapabilityNote));
+        page.Children.Add(V2Card(
+            BuildCapabilityRow(UiStrings.PageComponentsCapPercent, UiStrings.PageComponentsCapPercentDesc,
+                [UiStrings.PageComponentsStyleBar, UiStrings.PageStyleRing, UiStrings.PageStyleNumber, UiStrings.PageComponentsStylePool, UiStrings.PageComponentsStyleAquarium]),
+            BuildCapabilityRow(UiStrings.PageComponentsCapMultiWindow, UiStrings.PageComponentsCapMultiWindowDesc,
+                [UiStrings.PageComponentsCapMultiWindow]),
+            BuildCapabilityRow(UiStrings.PageComponentsCapMultiMetric, UiStrings.PageComponentsCapMultiMetricDesc,
+                [UiStrings.PageComponentsStyleLine]),
+            BuildCapabilityRow(UiStrings.PageComponentsCapAmount, UiStrings.PageComponentsCapAmountDesc,
+                [UiStrings.PageComponentsStyleLine]),
+            BuildCapabilityRow(UiStrings.PageComponentsCapStatus, UiStrings.PageComponentsCapStatusDesc,
+                [UiStrings.PageComponentsStyleLine, UiStrings.PageComponentsTimeline])));
 
         var groups = ComponentCenterCatalog.Group(_runtime.Config.Widgets);
+        var legacy = new StackPanel { Spacing = 8 };
         if (groups.Count == 0)
         {
-            page.Children.Add(Hint(UiStrings.PageCenterEmptyHint));
-            return page;
+            legacy.Children.Add(Hint(UiStrings.PageCenterEmptyHint));
         }
-
-        // SET-UX-04 四列表头（原型：组件 | 桌面 | 悬浮岛 | 设置）：列宽与行内 Grid 同像素值对齐；
-        // 岛组（末位、虚拟环/条两列行）在表头覆盖范围之外，不受影响。
-        page.Children.Add(BuildComponentCenterHeader());
-
-        foreach (var group in groups)
+        else
         {
-            page.Children.Add(SectionTitle(UiStrings.PageCenterGroupCount(group.DisplayName, group.Items.Count)));
-            if (group.Key == ComponentCenterCatalog.CategoryIsland)
+            legacy.Children.Add(BuildComponentCenterHeader());
+            foreach (var group in groups)
             {
-                page.Children.Add(BuildIslandSection(group)); // ISLAND-D1/D2：展示方式 + 上岛勾选
-            }
-            else
-            {
-                foreach (var item in group.Items)
+                legacy.Children.Add(SectionTitle(UiStrings.PageCenterGroupCount(group.DisplayName, group.Items.Count)));
+                if (group.Key == ComponentCenterCatalog.CategoryIsland)
                 {
-                    page.Children.Add(BuildComponentCenterRow(item));
+                    legacy.Children.Add(BuildIslandSection(group));
+                }
+                else
+                {
+                    foreach (var item in group.Items)
+                    {
+                        legacy.Children.Add(BuildComponentCenterRow(item));
+                    }
                 }
             }
         }
-
-        // V2-COMPONENTS-1（2026-12-02 用户令 v2 原型落地，原型 §components）：数据能力 → 可用样式对照。
-        // 说明性卡片区（只读，无开关）——UI 筛选样式的唯一依据是什么、每类数据能选哪些样式。
-        page.Children.Add(SectionTitle(UiStrings.PageComponentsCapabilityTitle));
-        page.Children.Add(Hint(UiStrings.PageComponentsCapabilityNote));
-        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapPercent, UiStrings.PageComponentsCapPercentDesc,
-            [UiStrings.PageComponentsStyleBar, UiStrings.PageComponentsStylePool, UiStrings.PageComponentsStyleAquarium]));
-        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapMultiWindow, UiStrings.PageComponentsCapMultiWindowDesc,
-            [UiStrings.PageComponentsStyleBar, UiStrings.PageComponentsStylePool, UiStrings.PageComponentsStyleAquarium]));
-        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapMultiMetric, UiStrings.PageComponentsCapMultiMetricDesc,
-            [UiStrings.PageComponentsStyleLine]));
-        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapAmount, UiStrings.PageComponentsCapAmountDesc,
-            [UiStrings.PageComponentsStyleLine]));
-        page.Children.Add(BuildCapabilityRow(UiStrings.PageComponentsCapStatus, UiStrings.PageComponentsCapStatusDesc,
-            [UiStrings.PageComponentsStyleLine]));
+        page.Children.Add(new Expander
+        {
+            Header = UiStrings.PageComponentsAdvanced,
+            Content = legacy,
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        });
         return page;
+    }
+
+    /// <summary>原型 §components 组件清单表：组件 / 来源 / 数据能力 / 显示位置 / 动作 / 样式，全部取真实配置。</summary>
+    private UIElement BuildComponentCatalogTable()
+    {
+        var rows = new List<FrameworkElement[]>();
+        foreach (var widget in _runtime.Config.Widgets)
+        {
+            var descriptor = AllWidgetDescriptors().FirstOrDefault(d => d.Type == widget.Type);
+            var connection = _runtime.Config.Connections.FirstOrDefault(c => c.Id == widget.ConnectionId);
+            var capability = WidgetActionCatalog.Of(widget.Type);
+            var actionLabels = capability.BuiltIn.Select(UiStrings.ProviderStepBuiltIn)
+                .Concat(capability.Configurable.Select(UiStrings.ActionTypeLabel));
+            var kinds = descriptor?.DataKinds.Count > 0 ? string.Join(" · ", descriptor.DataKinds) : UiStrings.PageComponentsCapStatus;
+            var state = _runtime.Host.GetState(widget.Id);
+            var cell = new StackPanel { Spacing = 2 };
+            cell.Children.Add(new TextBlock { Text = ComponentCenterCatalog.ItemLabel(widget), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            cell.Children.Add(new TextBlock
+            {
+                Text = state?.Summary ?? UiStrings.PageCenterNoSource,
+                FontSize = DesignTokens.FontCaption,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            });
+            rows.Add([
+                cell,
+                new TextBlock { Text = connection?.Id ?? UiStrings.PageCenterNoSource, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = kinds, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = UiStrings.PageComponentsPlacements, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = string.Join(" · ", actionLabels), TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = UiStrings.GalleryInheritFollow, TextWrapping = TextWrapping.Wrap },
+            ]);
+        }
+        if (rows.Count == 0)
+        {
+            rows.Add([new TextBlock { Text = UiStrings.PageCenterEmptyHint }, new TextBlock(), new TextBlock(), new TextBlock(), new TextBlock(), new TextBlock()]);
+        }
+        return V2Table(
+        [
+            new GridLength(1.2, GridUnitType.Star), new GridLength(0.8, GridUnitType.Star), new GridLength(1, GridUnitType.Star),
+            new GridLength(0.8, GridUnitType.Star), new GridLength(1.2, GridUnitType.Star), new GridLength(0.7, GridUnitType.Star),
+        ],
+        [
+            UiStrings.PageComponentsColWidget, UiStrings.PageComponentsColSource, UiStrings.PageComponentsColCapability,
+            UiStrings.PageComponentsColPlacement, UiStrings.PageComponentsColAction, UiStrings.PageComponentsColStyle,
+        ],
+        rows);
     }
 
     /// <summary>数据能力对照单行（V2-COMPONENTS-1）：左侧能力名+依据描述，右侧样式 chip 组；
     /// 只读展示（原型语义「这是 UI 筛选样式的唯一依据」）。</summary>
-    private UIElement BuildCapabilityRow(string title, string desc, string[] chips)
+    private FrameworkElement BuildCapabilityRow(string title, string desc, string[] chips)
     {
         var card = new Border
         {
@@ -783,7 +818,7 @@ internal sealed partial class SettingsWindow
     }
     // —— 导入导出（B-802）：五份配置单文件（含自定义动作）；secrets 绝不入包，导入后按 credentialRef 提示重录 ——
 
-    private UIElement BuildImportExportSection()
+    private FrameworkElement BuildImportExportSection()
     {
         var export = new Button { Content = UiStrings.PageIoExport };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(export, "export-config-button"); // UIA 取证/搜索跳转锚（SET-UX-08）

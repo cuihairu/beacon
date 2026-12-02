@@ -17,7 +17,9 @@ internal sealed partial class SettingsWindow
 
     private readonly System.Collections.Generic.Dictionary<string, Button> _styleCardButtons = [];
     private TextBlock? _styleFeedback;
+    private ComboBox? _styleQualityBox;
     private string _styleSurface = ProgressStyles.SurfaceDesktop; // V2-STYLE-3：当前编辑位置（原型 tabs）
+    private string _styleChosen = ProgressStyles.Bar; // 待应用的样式档（原型「选择后点应用」）
     private static string SurfaceLabel(string surface) => surface switch
     {
         ProgressStyles.SurfaceIsland => UiStrings.PageStyleSurfaceIsland,
@@ -37,6 +39,8 @@ internal sealed partial class SettingsWindow
     private static (string Tag, string Label, string Desc)[] StyleChoices() =>
     [
         ("bar", UiStrings.PageProgressBar, UiStrings.PageStyleBarDesc),
+        ("ring", UiStrings.PageStyleRing, UiStrings.PageStyleRingDesc),
+        ("number", UiStrings.PageStyleNumber, UiStrings.PageStyleNumberDesc),
         ("pool", UiStrings.PageProgressPool, UiStrings.PageStylePoolDesc),
         ("aquarium", UiStrings.PageProgressAquarium, UiStrings.PageStyleAquariumDesc),
     ];
@@ -46,17 +50,13 @@ internal sealed partial class SettingsWindow
     {
         var page = PageShell();
 
-        // 页头：标题 + 副标题
-        var head = new StackPanel { Spacing = 2 };
-        head.Children.Add(new TextBlock { Text = UiStrings.PageStyleTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        head.Children.Add(Hint(UiStrings.PageStyleSubtitle));
-        page.Children.Add(head);
+        var stageButton = new Button { Content = UiStrings.PageStyleOpenStage };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(stageButton, "style-open-stage");
+        stageButton.Click += (_, _) => OpenDesktopStage();
+        page.Children.Add(V2PageHead(UiStrings.PageStyleTitle, UiStrings.PageStyleSubtitle, stageButton));
 
-        var current = CurrentSurfaceStyle();
-
-        // V2-STYLE-3：位置 tabs（桌面/悬浮岛/看板/详情）——每位置独立样式档，切 tab 重建本页
-        // SOURCES-UX：4 个位置 tab 等宽 Grid（原横排按内容宽度长短不一）
-        var tabs = new Grid { ColumnSpacing = 6 };
+        // 位置 tabs：桌面 / 悬浮岛 / 看板状态行 / 详情（原型 .tabs）
+        var tabs = new Grid { ColumnSpacing = 4, Margin = new Thickness(0, 0, 0, 4) };
         for (var i = 0; i < ProgressStyles.Surfaces.Length; i++)
         {
             tabs.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
@@ -64,60 +64,117 @@ internal sealed partial class SettingsWindow
         for (var i = 0; i < ProgressStyles.Surfaces.Length; i++)
         {
             var surface = ProgressStyles.Surfaces[i];
+            var selected = surface == _styleSurface;
             var tab = new Button
             {
                 Content = SurfaceLabel(surface),
-                Background = SelectedCardBackground(surface == _styleSurface),
+                Background = SelectedCardBackground(selected),
+                BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary()),
+                BorderThickness = new Thickness(0, 0, 0, selected ? 2 : 0),
+                CornerRadius = new CornerRadius(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(tab, $"style-surface-{surface}");
             var captured = surface;
-            tab.Click += (_, _) => { _styleSurface = captured; _rightHost.Content = BuildStylePage(); };
+            tab.Click += (_, _) =>
+            {
+                _styleSurface = captured;
+                _styleChosen = CurrentSurfaceStyle();
+                _rightHost.Content = BuildStylePage();
+            };
             Grid.SetColumn(tab, i);
             tabs.Children.Add(tab);
         }
         page.Children.Add(tabs);
 
-        // 显示样式选择卡（3 列 Grid）——当前位置的样式档
-        page.Children.Add(SectionTitle(UiStrings.PageStyleStylesTitle));
-        page.Children.Add(Hint($"{SurfaceLabel(_styleSurface)} · {CurrentStyleInheritNote()}"));
+        // 显示样式 + 预览并排（原型 .style-layout）
+        _styleChosen = CurrentSurfaceStyle();
+        var chosen = _styleChosen;
+        var layout = new Grid { ColumnSpacing = 16 };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340, GridUnitType.Pixel), MinWidth = 0 });
+
+        var left = new StackPanel { Spacing = 8 };
+        left.Children.Add(V2SectionHead(UiStrings.PageStyleStylesTitle, CurrentStyleInheritNote()));
         _styleCardButtons.Clear();
-        // 三张等宽卡（原型同款）。防挤压三件套已在 BuildStyleCard 内：demo 走 Viewbox 自适应、
-        // 标题 TextWrapping=Wrap、列 MinWidth=0——之前重叠根因是固定 120px demo + 不换行标题，
-        // 已修，不需要再让第三张跨行（会造成三张大小不一）。
-        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
-        for (var i = 0; i < StyleChoices().Length; i++)
-        {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
-        }
         var choices = StyleChoices();
+        var styleGrid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
+        for (var i = 0; i < 2; i++)
+        {
+            styleGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        }
+        for (var i = 0; i < 3; i++)
+        {
+            styleGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
         for (var index = 0; index < choices.Length; index++)
         {
             var (tag, label, desc) = choices[index];
-            var card = BuildStyleCard(tag, label, desc, tag == current);
-            Grid.SetColumn(card, index);
-            grid.Children.Add(card);
+            var card = BuildStyleCard(tag, label, desc, tag == chosen);
+            Grid.SetRow(card, index / 2);
+            Grid.SetColumn(card, index % 2);
+            styleGrid.Children.Add(card);
         }
-        page.Children.Add(grid);
+        left.Children.Add(styleGrid);
+        Grid.SetColumn(left, 0);
+        layout.Children.Add(left);
 
-        // 预览（当前位置解析出的样式）
-        page.Children.Add(SectionTitle(UiStrings.PageStylePreviewTitle));
-        page.Children.Add(BuildStylePreview(current));
+        var right = new StackPanel { Spacing = 8 };
+        _styleQualityBox = new ComboBox { MinWidth = 150, HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var (tag, label) in new[]
+        {
+            ("0", UiStrings.PageStyleQualityValid),
+            ("1", UiStrings.PageStyleQualityEmpty),
+            ("2", UiStrings.PageStyleQualityOffline),
+            ("3", UiStrings.PageStyleQualityStale),
+        })
+        {
+            _styleQualityBox.Items.Add(new ComboBoxItem { Content = label, Tag = tag });
+        }
+        _styleQualityBox.SelectedIndex = 0;
+        _styleQualityBox.SelectionChanged += (_, _) => _rightHost.Content = BuildStylePage();
+        var quality = int.TryParse(TagOf(_styleQualityBox), out var parsed) ? parsed : 0;
+        right.Children.Add(V2Between(
+            new TextBlock { Text = UiStrings.PageStylePreview(SurfaceLabel(_styleSurface)), FontSize = DesignTokens.FontSubtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+            _styleQualityBox));
+        right.Children.Add(BuildStylePreview(chosen, quality));
+        Grid.SetColumn(right, 1);
+        layout.Children.Add(right);
+        page.Children.Add(layout);
 
-        // 底部动作：恢复此处默认（只清当前位置的覆盖，其余位置保留）
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        // 底部动作（原型 .foot-actions）
+        _styleFeedback = new TextBlock
+        {
+            Text = UiStrings.PageStyleApplyHint,
+            FontSize = DesignTokens.FontCaption + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         var reset = new Button { Content = UiStrings.PageStyleReset };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(reset, "style-reset");
         reset.Click += (_, _) => ResetSurfaceStyle();
-        actions.Children.Add(reset);
-        page.Children.Add(actions);
-        page.Children.Add(_styleFeedback = new TextBlock
+        var apply = new Button
         {
-            FontSize = DesignTokens.FontBody,
-            Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)),
-            TextWrapping = TextWrapping.Wrap,
-        });
+            Content = UiStrings.PageStyleApply(SurfaceLabel(_styleSurface)),
+            Background = new SolidColorBrush(ThemeColors.Brand()),
+            Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(apply, "style-apply");
+        apply.Click += (_, _) => ApplySurfaceStyleChoice(chosen);
+        var foot = new Grid { ColumnSpacing = 10 };
+        foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(_styleFeedback, 0);
+        foot.Children.Add(_styleFeedback);
+        var footButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        footButtons.Children.Add(reset);
+        footButtons.Children.Add(apply);
+        Grid.SetColumn(footButtons, 1);
+        foot.Children.Add(footButtons);
+        page.Children.Add(foot);
 
-        // 高级：组件树 JSON 编辑器（SET-UX-09 折叠口径；编辑器字段引用随页切换重建，无跨页残留）
+        // 高级：组件树 JSON 编辑器（折叠收起，不抢原型主视线）
         page.Children.Add(new Expander
         {
             Header = UiStrings.ProviderTreeExpander,
@@ -126,19 +183,11 @@ internal sealed partial class SettingsWindow
             HorizontalAlignment = HorizontalAlignment.Stretch,
         });
 
-        // V2-STYLE-2：四位置同屏对照（读同一 widget 实时状态，不同位置不同呈现口径）
-        page.Children.Add(SectionTitle(UiStrings.PageStyleSurfaces));
-        page.Children.Add(Hint(UiStrings.PageStyleSurfacesNote));
+        page.Children.Add(V2SectionHead(UiStrings.PageStyleSurfaces, UiStrings.PageStyleSurfacesNote));
         page.Children.Add(BuildSurfacesGrid());
-
-        // V2-STYLE-2：展示样式库（由组件类型 DataKinds 真实筛选，不按数据源硬编码）
-        page.Children.Add(SectionTitle(UiStrings.PageStyleGallery));
-        page.Children.Add(Hint(UiStrings.PageStyleGalleryNote));
+        page.Children.Add(V2SectionHead(UiStrings.PageStyleGallery, UiStrings.PageStyleGalleryNote));
         page.Children.Add(BuildStyleGallery());
-
-        // V2-STYLE-2：其他数据类型呈现（金额/状态/多指标/事件流——各按数据能力，不画成进度）
-        page.Children.Add(SectionTitle(UiStrings.PageStyleOtherData));
-        page.Children.Add(Hint(UiStrings.PageStyleOtherDataNote));
+        page.Children.Add(V2SectionHead(UiStrings.PageStyleOtherData, UiStrings.PageStyleOtherDataNote));
         page.Children.Add(BuildOtherDataCards());
         return page;
     }
@@ -151,27 +200,52 @@ internal sealed partial class SettingsWindow
         var state = widget is null ? null : _runtime.Host.GetState(widget.Id);
         var label = widget is null ? "—" : ComponentCenterCatalog.ItemLabel(widget);
         var value = state?.Summary ?? "—";
-        var grid = new Grid { ColumnSpacing = 10 };
+        var grid = new Grid { ColumnSpacing = 12 };
         for (var i = 0; i < 4; i++)
         {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
         }
-        (string Title, string HintText, string Body)[] surfaces =
+        (string Title, string HintText, UIElement Body, string Foot)[] surfaces =
         [
-            (UiStrings.PageStyleSurfaceDesktop, UiStrings.PageStyleSurfaceDesktopHint, $"{label}\n{value}"),
-            (UiStrings.PageStyleSurfaceIsland, UiStrings.PageStyleSurfaceIslandHint, $"Beacon · {value}"),
-            (UiStrings.PageStyleSurfaceBoard, UiStrings.PageStyleSurfaceBoardHint, $"{label} · {value}"),
-            (UiStrings.PageStyleSurfaceDetail, UiStrings.PageStyleSurfaceDetailHint, $"{label}\n{value}"),
+            (UiStrings.PageStyleSurfaceDesktop, UiStrings.PageStyleSurfaceDesktopHint,
+                new StackPanel { Spacing = 6, Children =
+                {
+                    V2Between(new TextBlock { Text = label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, V2Chip(UiStrings.PageStyleQualityValid, V2ChipTone.Good)),
+                    new TextBlock { Text = value, FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+                    StyleDemo(CurrentSurfaceStyle(), 180, 10),
+                } }, UiStrings.PageStyleSurfaceDesktopFoot),
+            (UiStrings.PageStyleSurfaceIsland, UiStrings.PageStyleSurfaceIslandHint,
+                new StackPanel { Spacing = 6, Children =
+                {
+                    new Border { Background = new SolidColorBrush(ThemeColors.IslandPill()), CornerRadius = DesignTokens.RadiusPill, Padding = new Thickness(10, 6, 10, 6),
+                        Child = new TextBlock { Text = $"Beacon  ·  {value}", Foreground = new SolidColorBrush(ThemeColors.IslandText()), FontSize = DesignTokens.FontCaption } },
+                    new TextBlock { Text = $"{label}  ·  {value}", FontSize = DesignTokens.FontCaption + 1 },
+                } }, UiStrings.PageStyleSurfaceIslandFoot),
+            (UiStrings.PageStyleSurfaceBoard, UiStrings.PageStyleSurfaceBoardHint,
+                new StackPanel { Spacing = 6, Children =
+                {
+                    V2Between(new TextBlock { Text = label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, V2Chip(UiStrings.PageStyleQualityValid, V2ChipTone.Good)),
+                    new TextBlock { Text = $"{UiStrings.PageStyleSurfaceBoardValue}  {value}", FontSize = DesignTokens.FontCaption + 1 },
+                    new TextBlock { Text = UiStrings.PageStyleSurfaceBoardEvent, FontSize = DesignTokens.FontCaption, Foreground = new SolidColorBrush(ThemeColors.TextSecondary()) },
+                } }, UiStrings.PageStyleSurfaceBoardFoot),
+            (UiStrings.PageStyleSurfaceDetail, UiStrings.PageStyleSurfaceDetailHint,
+                new StackPanel { Spacing = 6, Children =
+                {
+                    new TextBlock { Text = UiStrings.DetailSectionActions, FontSize = DesignTokens.FontCaption, Foreground = new SolidColorBrush(ThemeColors.TextSecondary()) },
+                    new TextBlock { Text = $"{label}  ·  {value}", FontSize = DesignTokens.FontBody },
+                    new TextBlock { Text = UiStrings.PageStyleSurfaceDetailNote, FontSize = DesignTokens.FontCaption, Foreground = new SolidColorBrush(ThemeColors.TextSecondary()) },
+                } }, UiStrings.PageStyleSurfaceDetailFoot),
         ];
         for (var i = 0; i < surfaces.Length; i++)
         {
-            var body = new StackPanel { Spacing = 6, Padding = new Thickness(10) };
+            var body = new StackPanel { Spacing = 10, Padding = new Thickness(12) };
             body.Children.Add(SurfaceHead(surfaces[i].Title, surfaces[i].HintText));
+            body.Children.Add(surfaces[i].Body);
             body.Children.Add(new TextBlock
             {
-                Text = surfaces[i].Body,
-                FontSize = DesignTokens.FontBody,
-                Foreground = new SolidColorBrush(ThemeColors.Label()),
+                Text = surfaces[i].Foot,
+                FontSize = DesignTokens.FontCaption,
+                Foreground = new SolidColorBrush(ThemeColors.TextTertiary()),
                 TextWrapping = TextWrapping.Wrap,
             });
             var card = new Border
@@ -179,6 +253,8 @@ internal sealed partial class SettingsWindow
                 Padding = new Thickness(2),
                 CornerRadius = DesignTokens.RadiusCard,
                 Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+                BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+                BorderThickness = new Thickness(1),
                 Child = body,
             };
             Grid.SetColumn(card, i);
@@ -208,69 +284,115 @@ internal sealed partial class SettingsWindow
     /// <summary>展示样式库：按真实 DisplayTemplateKinds/DataKinds 过滤出可用样式，不按数据源硬编码。</summary>
     private UIElement BuildStyleGallery()
     {
-        var kinds = AllWidgetDescriptors()
-            .Where(d => _runtime.Config.Widgets.Any(w => w.Type == d.Type))
-            .SelectMany(d => d.DataKinds)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var card = new Border
+        (string Name, string Desc, UIElement Demo)[] cards =
+        [
+            (UiStrings.PageComponentsStyleBar, UiStrings.PageStyleBarDesc, StyleDemo("bar", 100, 10)),
+            (UiStrings.PageStyleRing, UiStrings.PageStyleRingDesc, StyleDemo("ring", 24, 24)),
+            (UiStrings.PageStyleNumber, UiStrings.PageStyleNumberDesc, StyleDemo("number", 60, 14)),
+            (UiStrings.PageComponentsStylePool, UiStrings.PageStylePoolDesc, StyleDemo("pool", 24, 24)),
+            (UiStrings.PageComponentsStyleAquarium, UiStrings.PageStyleAquariumDesc, StyleDemo("aquarium", 100, 10)),
+            (UiStrings.PageComponentsStyleLine, UiStrings.PageComponentsCapStatusDesc, new TextBlock { Text = "●  构建失败", FontSize = DesignTokens.FontCaption + 1, Foreground = new SolidColorBrush(ThemeColors.StatusCrit()) }),
+            (UiStrings.PageComponentsCapMultiWindow, UiStrings.PageComponentsCapMultiWindowDesc, new TextBlock { Text = "5h 65%  ·  周 38%", FontSize = DesignTokens.FontCaption }),
+            (UiStrings.PageComponentsCapMultiMetric, UiStrings.PageComponentsCapMultiMetricDesc, new TextBlock { Text = "CPU 28%  ·  内存 62%  ·  磁盘 41%", FontSize = DesignTokens.FontCaption, TextWrapping = TextWrapping.Wrap }),
+        ];
+        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+        for (var i = 0; i < 4; i++)
         {
-            Padding = new Thickness(12),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-        };
-        var list = new StackPanel { Spacing = 6 };
-        list.Children.Add(new TextBlock
-        {
-            Text = kinds.Count == 0 ? "当前组件未声明数据能力。" : string.Join(" · ", kinds),
-            FontSize = DesignTokens.FontBody,
-            Foreground = new SolidColorBrush(ThemeColors.Label()),
-            TextWrapping = TextWrapping.Wrap,
-        });
-        foreach (var (tag, label, desc) in StyleChoices())
-        {
-            var row = new Grid { ColumnSpacing = 10 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(StyleDemo(tag, 60, 14));
-            var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = label, FontSize = DesignTokens.FontBody });
-            text.Children.Add(new TextBlock { Text = desc, FontSize = DesignTokens.FontFootnote, Foreground = new SolidColorBrush(ThemeColors.TextSecondary()) });
-            Grid.SetColumn(text, 1);
-            row.Children.Add(text);
-            list.Children.Add(row);
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
         }
-        card.Child = list;
-        return card;
+        for (var i = 0; i < 2; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+        for (var i = 0; i < cards.Length; i++)
+        {
+            var body = new StackPanel { Spacing = 6, Padding = new Thickness(10) };
+            body.Children.Add(new Border { Height = 28, Child = cards[i].Demo, VerticalAlignment = VerticalAlignment.Center });
+            body.Children.Add(new TextBlock { Text = cards[i].Name, FontSize = DesignTokens.FontBody, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            body.Children.Add(new TextBlock
+            {
+                Text = cards[i].Desc,
+                FontSize = DesignTokens.FontCaption,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                TextWrapping = TextWrapping.Wrap,
+            });
+            var card = new Border
+            {
+                Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+                BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+                BorderThickness = new Thickness(1),
+                CornerRadius = DesignTokens.RadiusCard,
+                Child = body,
+            };
+            Grid.SetRow(card, i / 4);
+            Grid.SetColumn(card, i % 4);
+            grid.Children.Add(card);
+        }
+        return grid;
     }
 
     /// <summary>其他数据呈现：按真实组件类型的 DataKinds 列出各类型及其可用样式口径（无进度就不画进度）。</summary>
     private UIElement BuildOtherDataCards()
     {
-        var card = new Border
-        {
-            Padding = new Thickness(12),
-            CornerRadius = DesignTokens.RadiusCard,
-            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-        };
-        var list = new StackPanel { Spacing = 6 };
-        foreach (var descriptor in AllWidgetDescriptors().Where(d => _runtime.Config.Widgets.Any(w => w.Type == d.Type)).Take(10))
-        {
-            var kinds = descriptor.DataKinds.Count == 0 ? "状态/文本" : string.Join(" · ", descriptor.DataKinds);
-            list.Children.Add(new TextBlock
+        var items = AllWidgetDescriptors()
+            .Where(d => _runtime.Config.Widgets.Any(w => w.Type == d.Type))
+            .Take(7)
+            .Select(d =>
             {
-                Text = $"{descriptor.DisplayName}  ·  {kinds}",
-                FontSize = DesignTokens.FontBody,
-                Foreground = new SolidColorBrush(ThemeColors.Label()),
+                var widget = _runtime.Config.Widgets.First(w => w.Type == d.Type);
+                var state = _runtime.Host.GetState(widget.Id);
+                var kinds = d.DataKinds.Count == 0 ? UiStrings.PageComponentsCapStatus : string.Join(" · ", d.DataKinds);
+                return (d.DisplayName, state?.Summary ?? "—", kinds);
+            })
+            .ToList();
+        if (items.Count == 0)
+        {
+            items.Add((UiStrings.PageStylePreviewTitle, "—", UiStrings.PageComponentsCapStatus));
+        }
+        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+        for (var i = 0; i < 3; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        }
+        for (var i = 0; i < items.Count; i++)
+        {
+            var body = new StackPanel { Spacing = 6, Padding = new Thickness(12) };
+            body.Children.Add(new TextBlock
+            {
+                Text = items[i].DisplayName,
+                FontSize = DesignTokens.FontCaption,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            });
+            body.Children.Add(new TextBlock
+            {
+                Text = items[i].Item2,
+                FontSize = DesignTokens.FontHeader,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            });
+            body.Children.Add(new TextBlock
+            {
+                Text = items[i].kinds,
+                FontSize = DesignTokens.FontCaption,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
                 TextWrapping = TextWrapping.Wrap,
             });
+            var card = new Border
+            {
+                Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+                BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+                BorderThickness = new Thickness(1),
+                CornerRadius = DesignTokens.RadiusCard,
+                Child = body,
+            };
+            Grid.SetRow(card, i / 3);
+            Grid.SetColumn(card, i % 3);
+            if (i / 3 >= grid.RowDefinitions.Count)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            grid.Children.Add(card);
         }
-        if (list.Children.Count == 0)
-        {
-            list.Children.Add(Hint("尚无组件实例可展示。"));
-        }
-        card.Child = list;
-        return card;
+        return grid;
     }
 
     /// <summary>样式选择卡：小样图 + 名称 + 描述；选中态品牌粉描边（同数据来源服务卡语言）。</summary>
@@ -321,7 +443,11 @@ internal sealed partial class SettingsWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, label);
         card.Background = SelectedCardBackground(selected);
         card.BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary());
-        card.Click += (_, _) => SaveStyleFromCard(tag);
+        card.Click += (_, _) =>
+        {
+            _styleChosen = tag;
+            _rightHost.Content = BuildStylePage();
+        };
         _styleCardButtons[tag] = card;
         return card;
     }
@@ -333,6 +459,42 @@ internal sealed partial class SettingsWindow
         var track = ThemeColors.SurfaceCard();
         return tag switch
         {
+            // 圆环：突出已用比例（与桌面 tile 同几何）
+            "ring" => new Grid
+            {
+                Width = height,
+                Height = height,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children =
+                {
+                    new Ellipse
+                    {
+                        Width = height,
+                        Height = height,
+                        Stroke = new SolidColorBrush(track),
+                        StrokeThickness = 3,
+                    },
+                    new global::Microsoft.UI.Xaml.Shapes.Path
+                    {
+                        Width = height,
+                        Height = height,
+                        Data = PinTile.RingGeometry(0.65),
+                        Stroke = new SolidColorBrush(accent),
+                        StrokeThickness = 3,
+                        StrokeLineJoin = global::Microsoft.UI.Xaml.Media.PenLineJoin.Round,
+                    },
+                },
+            },
+            // 数字卡：优先读精确值
+            "number" => new TextBlock
+            {
+                Text = "65%",
+                FontSize = DesignTokens.FontHeader,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(accent),
+                VerticalAlignment = VerticalAlignment.Center,
+            },
             // 横条：4DIP 圆角进度条
             "bar" => new Border
             {
@@ -386,47 +548,68 @@ internal sealed partial class SettingsWindow
     }
 
     /// <summary>样式预览卡：标题行（Kimi 额度 65% 演示）+ 大样图 + 副行（周已用 38% · 剩余 62%）。</summary>
-    private UIElement BuildStylePreview(string tag)
+    private UIElement BuildStylePreview(string tag, int quality)
     {
-        var card = new Border
+        var widget = _runtime.Config.FindWidget(_focusWidgetId ?? "") ?? _runtime.Config.Widgets.FirstOrDefault();
+        var label = widget is null ? UiStrings.PageStylePreviewTitle : ComponentCenterCatalog.ItemLabel(widget);
+        var state = widget is null ? null : _runtime.Host.GetState(widget.Id);
+        var summary = state?.Summary ?? "65%";
+        var condition = quality switch
         {
-            Padding = new Thickness(14),
+            1 => UiStrings.PageStyleQualityEmpty,
+            2 => UiStrings.PageStyleQualityOffline,
+            3 => UiStrings.PageStyleQualityStale,
+            _ => UiStrings.PageStyleQualityValid,
+        };
+        var tone = quality >= 2 ? V2ChipTone.Bad : quality == 1 ? V2ChipTone.Warn : V2ChipTone.Good;
+
+        var body = new StackPanel { Spacing = 10 };
+        body.Children.Add(V2Between(
+            new TextBlock { Text = label, FontSize = DesignTokens.FontSubtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+            V2Chip(condition, tone)));
+        if (quality > 0)
+        {
+            body.Children.Add(new TextBlock
+            {
+                Text = "—",
+                FontSize = 26,
+                Foreground = new SolidColorBrush(ThemeColors.TextTertiary()),
+            });
+            body.Children.Add(new TextBlock
+            {
+                Text = UiStrings.PageStyleQualityEmptyDesc,
+                FontSize = DesignTokens.FontCaption + 1,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        else
+        {
+            body.Children.Add(new TextBlock
+            {
+                Text = summary,
+                FontSize = 26,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(ThemeColors.Label()),
+            });
+            body.Children.Add(StyleDemo(tag, 300, tag == "pool" || tag == "ring" ? 28 : 14));
+            body.Children.Add(new TextBlock
+            {
+                Text = UiStrings.PageStylePreviewNote,
+                FontSize = DesignTokens.FontCaption + 1,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        return new Border
+        {
+            Padding = new Thickness(16),
             CornerRadius = DesignTokens.RadiusCard,
             Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            MinWidth = 320,
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(1),
+            Child = body,
         };
-        var body = new StackPanel { Spacing = 8 };
-        var head = new Grid { ColumnSpacing = 10 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var previewTitle = new TextBlock
-        {
-            Text = "Kimi 额度",
-            FontSize = DesignTokens.FontBody,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        };
-        Grid.SetColumn(previewTitle, 0); // FIX：不设 Column 时两个 TextBlock 都落 0 列 → 文字重叠
-        head.Children.Add(previewTitle);
-        var previewBadge = new TextBlock
-        {
-            Text = UiStrings.PageSourcesServiceOn,
-            FontSize = DesignTokens.FontFootnote + 1,
-            Foreground = new SolidColorBrush(ThemeColors.StatusOk()),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(previewBadge, 1);
-        head.Children.Add(previewBadge);
-        body.Children.Add(head);
-        body.Children.Add(StyleDemo(tag, 260, tag == "pool" ? 44 : 16));
-        body.Children.Add(new TextBlock
-        {
-            Text = "65%  ·  5 小时已用（周已用 38% · 剩余 62%）",
-            FontSize = DesignTokens.FontFootnote + 1,
-            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-        });
-        card.Child = body;
-        return card;
     }
 
     /// <summary>V2-STYLE-3：当前位置的继承说明——有组件焦点显示该位置实际档，否则提示选组件。</summary>
@@ -444,7 +627,7 @@ internal sealed partial class SettingsWindow
 
     /// <summary>样式卡选择保存（V2-STYLE-3）：有组件焦点→写该组件 config["progressStyle.{surface}"]，
     /// 无焦点→写全局 Appearance.ProgressStyle（原行为）。都经 SettingsApplied 重建相关宿主。</summary>
-    private void SaveStyleFromCard(string tag)
+    private void ApplySurfaceStyleChoice(string tag)
     {
         var widget = _runtime.Config.FindWidget(_focusWidgetId ?? "");
         if (widget is null)
@@ -467,6 +650,9 @@ internal sealed partial class SettingsWindow
         }
         _rightHost.Content = BuildStylePage();
     }
+
+    /// <summary>兼容旧调用入口：选择即应用（UIA/历史自动化使用）。</summary>
+    private void SaveStyleFromCard(string tag) => ApplySurfaceStyleChoice(tag);
 
     /// <summary>V2-STYLE-3「恢复此处默认」：只清当前位置覆盖键，其余位置/组件级/全局档保留。</summary>
     private void ResetSurfaceStyle()

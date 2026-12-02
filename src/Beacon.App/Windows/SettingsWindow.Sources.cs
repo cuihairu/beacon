@@ -55,47 +55,27 @@ internal sealed partial class SettingsWindow
     {
         var page = PageShell();
 
-        // 页头：标题 + 副标题，右侧「添加服务」
-        var head = new Grid { ColumnSpacing = 12 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var headText = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        headText.Children.Add(new TextBlock { Text = UiStrings.PageSourcesTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        headText.Children.Add(Hint(UiStrings.PageSourcesSubtitle));
-        Grid.SetColumn(headText, 0);
-        head.Children.Add(headText);
-        var addService = new Button { Content = UiStrings.PageSourcesAddService, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var addService = new Button { Content = UiStrings.PageSourcesAddService };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(addService, "sources-add-service");
         addService.Click += (_, _) => SelectFirstUnconnectedService();
-        Grid.SetColumn(addService, 1);
-        head.Children.Add(addService);
-        page.Children.Add(head);
+        page.Children.Add(V2PageHead(UiStrings.PageSourcesTitle, UiStrings.PageSourcesSubtitle, addService));
 
-        // 服务区标题
-        page.Children.Add(SectionTitle(UiStrings.PageSourcesServices));
-        page.Children.Add(Hint(UiStrings.PageSourcesServicesNote));
+        page.Children.Add(V2SectionHead(UiStrings.PageSourcesServices, UiStrings.PageSourcesServicesNote));
 
-        // 服务卡网格：3 列 Grid，17 类型 → 6 行（右侧 _rightHost 已滚动）
+        // 原型 4 张代表服务卡 + 「全部服务」折叠区；17 个真实 Provider 一个不少，只是不挤在首屏。
         _serviceCardButtons.Clear();
-        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
-        for (var column = 0; column < 3; column++)
+        string[] featured = ["kimi", "github", "deepseek", "machine"];
+        var featuredGrid = BuildServiceCardGrid(featured, 4);
+        page.Children.Add(featuredGrid);
+
+        var rest = ProviderTypes.Where(type => !featured.Contains(type)).ToArray();
+        page.Children.Add(new Expander
         {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        }
-        var types = ProviderTypes;
-        for (var index = 0; index < types.Length; index++)
-        {
-            var row = index / 3;
-            if (index % 3 == 0)
-            {
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            }
-            var card = BuildServiceCard(types[index]);
-            Grid.SetRow(card, row);
-            Grid.SetColumn(card, index % 3);
-            grid.Children.Add(card);
-        }
-        page.Children.Add(grid);
+            Header = UiStrings.PageServicesAll,
+            Content = BuildServiceCardGrid(rest, 3),
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        });
 
         page.Children.Add(_sourcesHint = new TextBlock
         {
@@ -105,7 +85,6 @@ internal sealed partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
         });
 
-        // 详情：选中服务的启用开关行 + Provider 全套页；未选中给占位提示
         if (_selectedServiceType.Length == 0 || !ProviderTypes.Contains(_selectedServiceType))
         {
             page.Children.Add(Hint(UiStrings.PageSourcesDetailEmpty));
@@ -113,6 +92,29 @@ internal sealed partial class SettingsWindow
         }
         page.Children.Add(BuildServiceDetail(_selectedServiceType));
         return page;
+    }
+
+    /// <summary>服务卡网格（原型 .service-grid）：列数由调用方给定， featured 4 列 / 全部服务 3 列。</summary>
+    private Grid BuildServiceCardGrid(IReadOnlyList<string> types, int columns)
+    {
+        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+        for (var i = 0; i < columns; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        }
+        for (var index = 0; index < types.Count; index++)
+        {
+            var row = index / columns;
+            if (row >= grid.RowDefinitions.Count)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            var card = BuildServiceCard(types[index]);
+            Grid.SetRow(card, row);
+            Grid.SetColumn(card, index % columns);
+            grid.Children.Add(card);
+        }
+        return grid;
     }
 
     /// <summary>服务卡（Button）：图标 + 状态 chip（已启用绿/已停用琥珀/未连接灰）+ 名称 + 状态句。</summary>
@@ -202,42 +204,11 @@ internal sealed partial class SettingsWindow
     {
         var module = ProviderModule(type);
         var detail = new StackPanel { Spacing = 14, Padding = new Thickness(4, 2, 4, 16) };
-
-        var statusRow = new Grid { ColumnSpacing = 12 };
-        statusRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        statusRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var statusStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         var connections = _runtime.Config.Connections.Where(c => c.Type == type).ToList();
         var widgetCount = ModuleDescriptors(type).Count(d => _runtime.Config.Widgets.Any(w => w.Type == d.Type));
-        var detailIcon = MakeModuleIcon(module);
-        detailIcon.VerticalAlignment = VerticalAlignment.Center;
-        statusStack.Children.Add(detailIcon);
-        statusStack.Children.Add(new TextBlock
-        {
-            Text = module.DisplayName,
-            FontSize = DesignTokens.FontDisplay,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        statusStack.Children.Add(new TextBlock
-        {
-            Text = connections.Count == 0
-                ? UiStrings.PageSourcesServiceNone
-                : connections.All(c => c.Enabled) ? UiStrings.PageSourcesServiceOn : UiStrings.PageSourcesServiceOff,
-            FontSize = DesignTokens.FontCaptionEmphasis,
-            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        statusStack.Children.Add(new TextBlock
-        {
-            Text = widgetCount > 0 ? UiStrings.PageSourcesServiceWidgets(widgetCount) : UiStrings.PageSourcesServiceNoWidget,
-            FontSize = DesignTokens.FontCaption,
-            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        Grid.SetColumn(statusStack, 0);
-        statusRow.Children.Add(statusStack);
-        // 启用开关：语义沿原左栏行（SetConnectionTypeEnabled 落库 + PinsChanged 重建宿主）
+        var connected = connections.Count > 0;
+        var enabled = connections.Any(c => c.Enabled);
+
         var toggle = new ToggleSwitch
         {
             OnContent = "",
@@ -254,20 +225,66 @@ internal sealed partial class SettingsWindow
                 return;
             }
             _runtime.SetConnectionTypeEnabled(type, toggle.IsOn);
-            PinsChanged?.Invoke(); // 停用/启用必须重建 L0（漏发导致停用后悬浮框不消失，2026-10-09 修）
+            PinsChanged?.Invoke();
         };
-        _moduleToggles[type] = toggle; // SyncModuleToggles 按类型回写（RebuildConnections 测试后对齐）
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(toggle, $"module-toggle-{type}"); // UIA 锚沿用（原左栏行开关）
+        _moduleToggles[type] = toggle;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(toggle, $"module-toggle-{type}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, UiStrings.NavToggleName(module.DisplayName));
-        Grid.SetColumn(toggle, 1);
-        statusRow.Children.Add(toggle);
-        detail.Children.Add(statusRow);
 
-        // Provider 全套页：scope 与 SelectModule(provider) 同口径后再装配
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        chips.Children.Add(V2Chip(
+            !connected ? UiStrings.PageSourcesServiceNone : enabled ? UiStrings.PageSourcesServiceOn : UiStrings.PageSourcesServiceOff,
+            !connected ? V2ChipTone.Warn : enabled ? V2ChipTone.Good : V2ChipTone.Neutral));
+        chips.Children.Add(V2Chip(widgetCount > 0 ? UiStrings.PageSourcesServiceWidgets(widgetCount) : UiStrings.PageSourcesServiceNoWidget));
+        detail.Children.Add(V2PageHead(module.DisplayName, module.Subtitle, toggle));
+
+        var retest = new Button { Content = UiStrings.PageSourcesRetest };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(retest, $"sources-retest-{type}");
+        retest.Click += async (_, _) => await RetestServiceAsync(type);
+        var statusLine = new StackPanel { Spacing = 4 };
+        statusLine.Children.Add(V2Between(chips, retest));
+        statusLine.Children.Add(V2StepBar(
+            (UiStrings.PageSourcesStep1, connected ? "done" : "current"),
+            (UiStrings.PageSourcesStep2, enabled ? "done" : connected ? "current" : ""),
+            (UiStrings.PageSourcesStep3, widgetCount > 0 ? "done" : enabled ? "current" : "")));
+        var next = new TextBlock
+        {
+            Text = enabled ? UiStrings.PageSourcesNextAdd : UiStrings.PageSourcesNextTest,
+            FontSize = DesignTokens.FontCaption + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        statusLine.Children.Add(next);
+        detail.Children.Add(V2Panel(UiStrings.PageSourcesTitle, UiStrings.PageSourcesSubtitle, statusLine));
+
         _scopeType = module.ConnectionType;
         _scopeDescriptors = ModuleDescriptors(module.ConnectionType!);
-        detail.Children.Add(BuildProviderPage(module, fromSources: true));
+        detail.Children.Add(V2Panel(UiStrings.PageSourcesConnectionsTitle, UiStrings.PageSourcesConnectionsNote, BuildProviderPage(module, fromSources: true)));
+
+        var refresh = new StackPanel { Spacing = 6 };
+        refresh.Children.Add(new TextBlock
+        {
+            Text = UiStrings.PageSourcesRefreshInherited,
+            FontSize = DesignTokens.FontBody,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+        });
+        detail.Children.Add(V2Panel(UiStrings.PageAdvancedRules, null, refresh));
         return detail;
+    }
+
+    /// <summary>详情面板「重新测试」：复用连接编辑器的真实测试链，不造绿灯。</summary>
+    private async Task RetestServiceAsync(string type)
+    {
+        var connection = _runtime.Config.Connections.FirstOrDefault(c => c.Type == type);
+        if (connection is null)
+        {
+            if (_sourcesHint is { } hint)
+            {
+                Feedback(hint, UiStrings.PageSourcesNextTest, error: false);
+            }
+            return;
+        }
+        await TestConnectionAsync(connection);
     }
 
     /// <summary>「添加服务」：选第一个未连接类型的服务卡开始新增；全部已连接给提示。</summary>

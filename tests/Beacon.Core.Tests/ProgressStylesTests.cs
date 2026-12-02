@@ -19,6 +19,10 @@ public sealed class ProgressStylesTests
     [InlineData("POOL", "pool")]
     [InlineData("aquarium", "aquarium")]
     [InlineData("AQUARIUM", "aquarium")]
+    [InlineData("ring", "ring")]
+    [InlineData("RING", "ring")]
+    [InlineData("number", "number")]
+    [InlineData(" NUMBER ", "number")]
     [InlineData(" aquarium ", "aquarium")]
     [InlineData("circle", "bar")] // 非法值落 bar（fail-open）
     [InlineData("tank", "bar")]
@@ -31,6 +35,8 @@ public sealed class ProgressStylesTests
         Assert.Equal("bar", ProgressStyles.Bar);
         Assert.Equal("pool", ProgressStyles.Pool);
         Assert.Equal("aquarium", ProgressStyles.Aquarium);
+        Assert.Equal("ring", ProgressStyles.Ring);
+        Assert.Equal("number", ProgressStyles.Number);
     }
 
     [Theory]

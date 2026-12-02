@@ -29,6 +29,7 @@ internal sealed partial class SettingsWindow
     // together with the page; the dictionary is capped at the three fixed tags (system/light/dark).
     private readonly Dictionary<string, Button> _themeCards = [];
     private readonly Dictionary<string, TextBlock> _themeChecks = [];
+    private UIElement? _appearanceLegacyContent;
 
     private const double ThemeCardWidth = 150;
     private const double ThemeCardPreviewHeight = 56;
@@ -36,18 +37,28 @@ internal sealed partial class SettingsWindow
     private UIElement BuildAppearancePage()
     {
         var page = PageShell();
-        // V2-APPEARANCE-1：页头 + 主题/整体节奏分区（v2 原型 §appearance），旧分区与 UIA 锚全保留。
-        var head = new StackPanel { Spacing = 2 };
-        head.Children.Add(new TextBlock { Text = UiStrings.PageAppearanceTitle, FontSize = DesignTokens.FontDisplay, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        head.Children.Add(Hint(UiStrings.PageAppearanceSubtitle));
-        page.Children.Add(head);
-        page.Children.Add(SectionTitle(UiStrings.PageThemeTitle));
+        // 原型主面只留「主题」与「整体节奏」；旧配色/动效/密度/预览收进折叠区，锚点不丢。
+        page.Children.Add(V2PageHead(UiStrings.PageAppearanceTitle, UiStrings.PageAppearanceSubtitle));
+        page.Children.Add(V2SectionHead(UiStrings.PageThemeTitle));
         page.Children.Add(BuildThemeCardsSection());
-        page.Children.Add(SectionTitle(UiStrings.PageThemePaletteTitle));
-        page.Children.Add(BuildPaletteSection());
-        page.Children.Add(Hint(UiStrings.PageThemeHint));
-        page.Children.Add(SectionTitle(UiStrings.PageAppearanceRhythm));
+        page.Children.Add(V2SectionHead(UiStrings.PageAppearanceRhythm));
         page.Children.Add(BuildAppearanceSection());
+        var legacy = new StackPanel { Spacing = 8 };
+        legacy.Children.Add(BuildPaletteSection());
+        legacy.Children.Add(new TextBlock
+        {
+            Text = UiStrings.PageThemeHint,
+            FontSize = DesignTokens.FontCaption,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        page.Children.Add(new Expander
+        {
+            Header = UiStrings.PageAppearanceAdvanced,
+            Content = _appearanceLegacyContent ?? legacy,
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        });
         return page;
     }
 
@@ -252,9 +263,8 @@ internal sealed partial class SettingsWindow
 
     private UIElement BuildAppearanceSection()
     {
-        // SET-UX-06 外观页口径：主面保留动效档位/额度显示方式/密度/逐族预览；颜色（级别色）与
-        // 强度（动效强度）收进「更多选项」折叠区——高频档不占主视线，锚点全部保留（UIA 取证口
-        // 不迁移，场景 G4/G5/G6 先展开 appearance-more-options 再找锚）。
+        // 原型「整体节奏」三行：组件间距 / 动画 / 默认额度样式。旧颜色与动效强度、逐族预览
+        // 收进 _appearanceLegacyContent（折叠区），UIA 锚点全部保留。
         var palette = new StackPanel { Spacing = 6 };
         foreach (var key in new[] { "info", "success", "warning", "error", "critical", "offline" })
         {
@@ -268,20 +278,20 @@ internal sealed partial class SettingsWindow
             };
             var captured = key;
             box.LostFocus += (_, _) => SaveSeverityColor(captured, box.Text.Trim());
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(box, $"appearance-color-{key}"); // UIA 取证/自动化入口（同 module-* 口径）
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(box, $"appearance-color-{key}");
             _colorBoxes[key] = box;
             palette.Children.Add(box);
         }
         var reset = new Button { Content = UiStrings.PageThemeReset };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(reset, "appearance-reset-button"); // UIA 取证：重置默认驱动
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(reset, "appearance-reset-button");
         reset.Click += (_, _) => ResetSeverityColors();
 
-        _motionModeBox = new ComboBox { Header = UiStrings.PageMotionModeHeader, MaxWidth = 200 };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_motionModeBox, "appearance-motion-mode-box"); // UIA 取证：动效档位驱动
+        _motionModeBox = new ComboBox { MaxWidth = 200 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_motionModeBox, "appearance-motion-mode-box");
         foreach (var (value, label) in new[] { ("full", UiStrings.PageMotionModeFull), ("reduced", UiStrings.PageMotionModeReduced), ("off", UiStrings.PageMotionModeOff) })
         {
             var item = new ComboBoxItem { Content = label, Tag = value };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(item, $"motion-{value}"); // 同 poll-{n} 口径
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(item, $"motion-{value}");
             _motionModeBox.Items.Add(item);
         }
         _motionModeBox.SelectedIndex = Math.Max(0, IndexOfTag(_motionModeBox, _runtime.Config.App.Appearance.Motion.Mode));
@@ -296,41 +306,29 @@ internal sealed partial class SettingsWindow
             Value = Math.Clamp(_runtime.Config.App.Appearance.Motion.Intensity, 0.5, 2.0),
             MaxWidth = 280,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_motionIntensitySlider, "appearance-motion-intensity"); // UIA 取证：动效强度驱动
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_motionIntensitySlider, "appearance-motion-intensity");
         _motionIntensitySlider.ValueChanged += (_, _) => SaveMotion();
 
-        var moreOptions = new Expander
-        {
-            Header = UiStrings.PageMotionMoreOptions,
-            Content = new StackPanel { Spacing = 8, Children = { palette, reset, _motionIntensitySlider } },
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(moreOptions, "appearance-more-options"); // UIA 取证：折叠区展开驱动（G4/G5/G6 前置）
-
-        // 2026-10-10 用户令「设置里让用户自己选表现方式，比如一开始的进度条」：额度显示方式全局可选。
-        // 2026-10-11 用户令重设计后 bar 为默认（4 DIP 圆角条 + NN% 读数），标签按用户易读序排列：
-        // 进度条（默认）在前，圆池注水（旧特效）在后；第三档 aquarium（2026-11-15 用户令「整个一行都
-        // 是进度条…做成水族箱」立档，2026-11-17 用户令横向改版「整个就是注水桶」——桶身=整个 tile，
-        // 水从左往右灌满，标签随之改注水桶）。保存走既有 SaveProgressStyle（SettingsApplied 已广播，即时重建）。
-        _progressStyleBox = new ComboBox { Header = UiStrings.PageProgressHeader, MaxWidth = 300 };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_progressStyleBox, "appearance-progress-style-box"); // UIA 取证：显示方式锚点（对齐 appearance-density-box 命名法）
+        _progressStyleBox = new ComboBox { MaxWidth = 240 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_progressStyleBox, "appearance-progress-style-box");
         foreach (var (value, label) in new[]
         {
             ("bar", UiStrings.PageProgressBar),
+            ("ring", UiStrings.PageStyleRing),
+            ("number", UiStrings.PageStyleNumber),
             ("pool", UiStrings.PageProgressPool),
             ("aquarium", UiStrings.PageProgressAquarium),
         })
         {
             var progressItem = new ComboBoxItem { Content = label, Tag = value };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(progressItem, $"progress-{value}"); // 语言中性驱动锚（CI Select-ComboItemById）
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(progressItem, $"progress-{value}");
             _progressStyleBox.Items.Add(progressItem);
         }
+        _progressStyleBox.SelectedIndex = Math.Max(0, IndexOfTag(_progressStyleBox, _runtime.Config.App.Appearance.ProgressStyle));
+        _progressStyleBox.SelectionChanged += (_, _) => SaveProgressStyle();
 
-        // Phase 5 行 5：界面密度（regular 恒等 / compact 间距 ×0.75，Core UiDensity 单源 fail-open）。
-        // 与 progressStyle 同「构造期实时读」口径：保存即广播 SettingsApplied 重建两宿主（SET-INST-001 已补）。
-        _densityBox = new ComboBox { Header = UiStrings.PageDensityHeader, MaxWidth = 300 };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_densityBox, "appearance-density-box"); // UIA 取证：密度档锚点（场景 AA 驱动）
+        _densityBox = new ComboBox { MaxWidth = 240 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_densityBox, "appearance-density-box");
         foreach (var (value, label) in new[]
         {
             ("regular", UiStrings.PageDensityRegular),
@@ -339,13 +337,11 @@ internal sealed partial class SettingsWindow
         })
         {
             var densityItem = new ComboBoxItem { Content = label, Tag = value };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(densityItem, $"density-{value}"); // 语言中性驱动锚（I18N-SETTINGS-1 批 4：CI 按 id 选档）
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(densityItem, $"density-{value}");
             _densityBox.Items.Add(densityItem);
         }
         _densityBox.SelectedIndex = Math.Max(0, IndexOfTag(_densityBox, _runtime.Config.App.Appearance.Density));
         _densityBox.SelectionChanged += (_, _) => SaveDensity();
-        _progressStyleBox.SelectedIndex = Math.Max(0, IndexOfTag(_progressStyleBox, _runtime.Config.App.Appearance.ProgressStyle));
-        _progressStyleBox.SelectionChanged += (_, _) => SaveProgressStyle();
 
         _previewLight = new Ellipse { Width = 24, Height = 24, Fill = new SolidColorBrush(SeverityPalette.Rgb(255, 63, 185, 80)) };
         _previewHost = Card(_previewLight, 12);
@@ -354,28 +350,11 @@ internal sealed partial class SettingsWindow
         Button PreviewButton(string label, string family)
         {
             var button = new Button { Content = label };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, $"motion-preview-{family}"); // 语言中性驱动锚（I18N-SETTINGS-1 批 4：CI 按 id 找按钮）
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, $"motion-preview-{family}");
             button.Click += (_, _) => PreviewMotion(family);
             return button;
         }
 
-        var form = new StackPanel { Spacing = 8 };
-        form.Children.Add(_motionModeBox);
-        form.Children.Add(moreOptions); // SET-UX-06：颜色与强度收进折叠区（主面只留档位）
-        form.Children.Add(_progressStyleBox);
-        // 2026-10-22 评审 G10 口径声明：此档是「传统渲染」的全局额度表现（无展示样式面的组件）；
-        // 组件行「展示样式」另选的面不受影响，想回传统渲染 = 组件中心「恢复传统渲染」。
-        form.Children.Add(new TextBlock
-        {
-            Text = UiStrings.PageProgressNote,
-            FontSize = DesignTokens.FontCaption,
-            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            TextWrapping = TextWrapping.Wrap,
-        });
-        form.Children.Add(_densityBox);
-        // SET-UX-11：密度档生效时机注明（SaveDensity 广播重建两宿主，桌面 tile 即刻重排；已开详情窗构造期读，下次打开生效）
-        form.Children.Add(Hint(UiStrings.PageDensityHint));
-        // SOURCES-UX：6 个预览按钮 + 预览块横排会被截 → 按钮走 3 列等宽 Grid，预览块另起一行
         var previewGrid = new Grid { ColumnSpacing = 6, RowSpacing = 6 };
         for (var i = 0; i < 3; i++)
         {
@@ -397,16 +376,42 @@ internal sealed partial class SettingsWindow
         Grid.SetRow(_previewHost, 1);
         Grid.SetColumnSpan(_previewHost, 3);
         previewGrid.Children.Add(_previewHost);
-        form.Children.Add(previewGrid);
-        form.Children.Add(_appearanceFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap });
-        form.Children.Add(new TextBlock
+
+        _appearanceFeedback = new TextBlock { FontSize = DesignTokens.FontBody, Foreground = new SolidColorBrush(SeverityPalette.Rgb(255, 139, 148, 158)), TextWrapping = TextWrapping.Wrap };
+        var moreOptions = new Expander
+        {
+            Header = UiStrings.PageMotionMoreOptions,
+            Content = new StackPanel { Spacing = 8, Children = { palette, reset, _motionIntensitySlider } },
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(moreOptions, "appearance-more-options");
+
+        var legacy = new StackPanel { Spacing = 8 };
+        legacy.Children.Add(moreOptions);
+        legacy.Children.Add(previewGrid);
+        legacy.Children.Add(_appearanceFeedback);
+        legacy.Children.Add(new TextBlock
         {
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             Text = UiStrings.PageMotionPreviewNote,
             TextWrapping = TextWrapping.Wrap,
         });
-        return Card(form);
+        legacy.Children.Add(new TextBlock
+        {
+            Text = UiStrings.PageProgressNote,
+            FontSize = DesignTokens.FontCaption,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        legacy.Children.Add(Hint(UiStrings.PageDensityHint));
+        _appearanceLegacyContent = legacy;
+
+        return V2Card(
+            V2Row(UiStrings.PageDensityHeader, UiStrings.PageDensityHint, _densityBox),
+            V2Row(UiStrings.PageMotionModeHeader, UiStrings.PageMotionMoreOptions, _motionModeBox),
+            V2Row(UiStrings.PageProgressHeader, UiStrings.PageProgressNote, _progressStyleBox));
     }
 
     private void SaveSeverityColor(string key, string text)

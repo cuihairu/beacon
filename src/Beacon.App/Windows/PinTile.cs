@@ -100,6 +100,47 @@ internal sealed class PinTile
         return geometry;
     }
 
+    /// <summary>圆环进度几何：从正上方顺时针扫过 fraction 圈。折线近似与 PoolGeometry 同口径，
+    /// 规避 ArcSegment 的 SweepDirection/IsLargeArc 在 CI 上方向歧义。</summary>
+    internal static Geometry RingGeometry(double fraction)
+    {
+        var center = PoolRadius;
+        var radius = PoolRadius - 1.5;
+        if (fraction <= 0.001)
+        {
+            return null;
+        }
+        if (fraction >= 0.999)
+        {
+            return new EllipseGeometry
+            {
+                Center = new global::Windows.Foundation.Point(center, center),
+                RadiusX = radius,
+                RadiusY = radius,
+            };
+        }
+        var figure = new PathFigure
+        {
+            StartPoint = new global::Windows.Foundation.Point(center, center - radius),
+            IsClosed = false,
+        };
+        const int fullSegments = 36;
+        var segments = Math.Max(2, (int)Math.Ceiling(fullSegments * fraction));
+        for (var i = 1; i <= segments; i++)
+        {
+            var angle = -Math.PI / 2 + 2 * Math.PI * fraction * i / segments;
+            figure.Segments.Add(new LineSegment
+            {
+                Point = new global::Windows.Foundation.Point(
+                    center + radius * Math.Cos(angle),
+                    center + radius * Math.Sin(angle)),
+            });
+        }
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        return geometry;
+    }
+
     private WidgetConfig _widget; // 非只读（P3-01 RefreshConfig：配置替换语义下换新对象）
     private readonly UiPalette _palette;
     private readonly MotionEngine _motion;
@@ -186,6 +227,8 @@ internal sealed class PinTile
     // 三者无字段初始化器、构建主体在 BuildTraditionalContent 赋值——readonly 须去（方法内赋 readonly 是 CS0191）
     private Ellipse _poolRing;
     private global::Microsoft.UI.Xaml.Shapes.Path _poolFill;
+    private Ellipse _ringTrack;
+    private global::Microsoft.UI.Xaml.Shapes.Path _ringArc;
     private Grid _waveHost;
     private readonly TextBlock _progressText = new()
     {
@@ -195,6 +238,8 @@ internal sealed class PinTile
         Visibility = Visibility.Collapsed,
     };
     private bool _barMode; // 非只读：构建主体抽到 BuildTraditionalContent（方法内不得赋 readonly，CS0191）
+    private bool _ringMode;
+    private bool _numberMode;
 
     // —— 水族箱件（AQUA-001）——与 pool 件同纪律：无字段初始化器、构建主体 BuildTraditionalContent 赋值
     //（方法内赋 readonly 是 CS0191）；模式恒构建、可见性在 UpdateProgress 按模式与有无进度门。
@@ -328,7 +373,26 @@ internal sealed class PinTile
         var style = ResolveSurfaceStyle(widget);
         _barMode = string.Equals(style, ProgressStyles.Bar, StringComparison.Ordinal);
         _aquariumMode = string.Equals(style, ProgressStyles.Aquarium, StringComparison.Ordinal);
+        _ringMode = string.Equals(style, ProgressStyles.Ring, StringComparison.Ordinal);
+        _numberMode = string.Equals(style, ProgressStyles.Number, StringComparison.Ordinal);
         var labelBrush = new SolidColorBrush(ThemeColors.Label());
+        _ringTrack = new Ellipse
+        {
+            Width = PoolSize,
+            Height = PoolSize,
+            Stroke = new SolidColorBrush(ThemeColors.Halo(ThemeColors.Label(), 48)),
+            StrokeThickness = 2.5,
+            Visibility = _ringMode ? Visibility.Visible : Visibility.Collapsed,
+        };
+        _ringArc = new global::Microsoft.UI.Xaml.Shapes.Path
+        {
+            Width = PoolSize,
+            Height = PoolSize,
+            Stroke = labelBrush,
+            StrokeThickness = 2.5,
+            StrokeLineJoin = global::Microsoft.UI.Xaml.Media.PenLineJoin.Round,
+            Visibility = _ringMode ? Visibility.Visible : Visibility.Collapsed,
+        };
         _poolRing = new Ellipse { Width = PoolSize, Height = PoolSize, Stroke = labelBrush, StrokeThickness = 1.5 };
         // 池水填充：Path 圆弓形（水位线以下整块）。UIElement.Clip 在 WinUI/UWP 只接受 RectangleGeometry——
         // 赋 EllipseGeometry 编译失败（8b94469 实证），故走 Path.Data 圆弓形，无 Clip 依赖
@@ -343,12 +407,23 @@ internal sealed class PinTile
             Width = PoolSize,
             Height = PoolSize,
             VerticalAlignment = VerticalAlignment.Center,
-            Visibility = _barMode || _aquariumMode ? Visibility.Collapsed : Visibility.Visible,
+            Visibility = _barMode || _aquariumMode || _numberMode ? Visibility.Collapsed : Visibility.Visible,
         };
+        _waveHost.Children.Add(_ringTrack);
+        _waveHost.Children.Add(_ringArc);
         _waveHost.Children.Add(_poolFill);
         _waveHost.Children.Add(_poolRing);
+        if (_ringMode)
+        {
+            _poolFill.Visibility = Visibility.Collapsed;
+            _poolRing.Visibility = Visibility.Collapsed;
+        }
         _progressText.Text = UiStrings.TileLoading; // 首态静态可读量：首个状态事件到达即被 NN% 覆盖
         _progressText.Visibility = Visibility.Visible;
+        if (_numberMode)
+        {
+            _progressText.FontSize = ProgressFontDips * 1.35;
+        }
 
         // 注水桶层（AQUA-001 横向版）：全高桶身，叠层自底向上=桶壁（35% Value 冷色，空桶身内壁）
         // → 水体（档位色，左锚全高，Width=已灌宽）→ 后波（45% 深度感）→ 前波（实色）。
@@ -445,9 +520,19 @@ internal sealed class PinTile
     {
         _barMode = string.Equals(style, ProgressStyles.Bar, StringComparison.Ordinal);
         _aquariumMode = string.Equals(style, ProgressStyles.Aquarium, StringComparison.Ordinal);
+        _ringMode = string.Equals(style, ProgressStyles.Ring, StringComparison.Ordinal);
+        _numberMode = string.Equals(style, ProgressStyles.Number, StringComparison.Ordinal);
+        _progressText.FontSize = _numberMode ? ProgressFontDips * 1.35 : ProgressFontDips;
+        if (_ringTrack is not null)
+        {
+            _ringTrack.Visibility = _ringMode ? Visibility.Visible : Visibility.Collapsed;
+            _ringArc.Visibility = _ringMode ? Visibility.Visible : Visibility.Collapsed;
+            _poolFill.Visibility = _ringMode ? Visibility.Collapsed : Visibility.Visible;
+            _poolRing.Visibility = _ringMode ? Visibility.Collapsed : Visibility.Visible;
+        }
         if (_waveHost is not null)
         {
-            _waveHost.Visibility = _barMode || _aquariumMode
+            _waveHost.Visibility = _barMode || _aquariumMode || _numberMode
                 ? Microsoft.UI.Xaml.Visibility.Collapsed
                 : Microsoft.UI.Xaml.Visibility.Visible;
         }
@@ -696,6 +781,20 @@ internal sealed class PinTile
                 _root.ActualWidth - _root.Padding.Left - _root.Padding.Right,
                 _root.ActualHeight - _root.Padding.Top - _root.Padding.Bottom);
             StartWaves();
+        }
+        else if (_ringMode)
+        {
+            CollapseBar();
+            CollapseAquarium();
+            _waveHost.Visibility = Visibility.Visible;
+            _ringArc.Data = RingGeometry(fraction);
+            _ringArc.Stroke = new SolidColorBrush(color);
+        }
+        else if (_numberMode)
+        {
+            CollapseBar();
+            CollapseAquarium();
+            _waveHost.Visibility = Visibility.Collapsed;
         }
         else
         {

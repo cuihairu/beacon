@@ -398,6 +398,359 @@ internal sealed partial class SettingsWindow : Window
             : SeverityPalette.Rgb(255, 139, 148, 158));
     }
 
+    // —— V2 视觉原语：把 prototype-v2.html 的 page-head / section-head / card row / choice / chip /
+    //    panel / table / stepbar 收敛成同一套 WinUI 构件。各页只负责填真实内容，不再各写一套堆叠表单。 ——
+
+    private const double V2PageTitleSize = 20;
+
+    private enum V2ChipTone
+    {
+        Neutral,
+        Good,
+        Warn,
+        Bad,
+        Info,
+    }
+
+    /// <summary>页头：标题 + 副文案在左，页面级动作在右（原型 .page-head）。</summary>
+    private static UIElement V2PageHead(string title, string subtitle, FrameworkElement? action = null)
+    {
+        var head = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 4) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = V2PageTitleSize,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = subtitle,
+            FontSize = DesignTokens.FontBody,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        Grid.SetColumn(text, 0);
+        head.Children.Add(text);
+        if (action is not null)
+        {
+            action.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(action, 1);
+            head.Children.Add(action);
+        }
+        return head;
+    }
+
+    /// <summary>分区头：左侧标题、右侧说明（原型 .section-head）。</summary>
+    private static UIElement V2SectionHead(string title, string? note = null)
+    {
+        var head = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 10, 0, 8) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = DesignTokens.FontHeader,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        if (!string.IsNullOrWhiteSpace(note))
+        {
+            var noteText = new TextBlock
+            {
+                Text = note,
+                FontSize = DesignTokens.FontBody,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                TextAlignment = TextAlignment.Right,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(noteText, 1);
+            head.Children.Add(noteText);
+        }
+        return head;
+    }
+
+    /// <summary>原型 .card：主题感知卡片底 + 1px 描边，行之间一条发丝分隔线。</summary>
+    private static Border V2Card(params FrameworkElement[] rows)
+    {
+        var panel = new StackPanel();
+        for (var i = 0; i < rows.Length; i++)
+        {
+            if (i > 0)
+            {
+                panel.Children.Add(new Border
+                {
+                    Height = 1,
+                    Background = new SolidColorBrush(ThemeColors.TextTertiary()),
+                    Opacity = 0.35,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                });
+            }
+            panel.Children.Add(rows[i]);
+        }
+        return new Border
+        {
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(1),
+            CornerRadius = DesignTokens.RadiusCard,
+            Child = panel,
+        };
+    }
+
+    /// <summary>原型 .row：左标题+描述，右控件。控件自带 Header 时清掉，避免双重标签。</summary>
+    private static FrameworkElement V2Row(string title, string desc, FrameworkElement control, FrameworkElement? footnote = null)
+    {
+        ClearControlHeader(control);
+        control.HorizontalAlignment = HorizontalAlignment.Right;
+        control.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, title);
+
+        var left = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = DesignTokens.FontBody,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        left.Children.Add(new TextBlock
+        {
+            Text = desc,
+            FontSize = DesignTokens.FontCaption + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        if (footnote is not null)
+        {
+            left.Children.Add(footnote);
+        }
+
+        var row = new Grid { ColumnSpacing = 18, Padding = new Thickness(14, 10, 14, 10) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 0 });
+        Grid.SetColumn(left, 0);
+        row.Children.Add(left);
+        Grid.SetColumn(control, 1);
+        row.Children.Add(control);
+        return row;
+    }
+
+    /// <summary>清掉 WinUI 控件自带 Header（各控件未共享一个带 Header 的基类，走属性反射）。</summary>
+    private static void ClearControlHeader(FrameworkElement control)
+    {
+        var header = control.GetType().GetProperty("Header");
+        if (header is { CanWrite: true })
+        {
+            header.SetValue(control, null);
+        }
+    }
+
+    /// <summary>原型 .chip / .chip.good|warn|bad|blue。</summary>
+    private static Border V2Chip(string text, V2ChipTone tone = V2ChipTone.Neutral)
+    {
+        var color = tone switch
+        {
+            V2ChipTone.Good => ThemeColors.StatusOk(),
+            V2ChipTone.Warn => ThemeColors.StatusWarn(),
+            V2ChipTone.Bad => ThemeColors.StatusCrit(),
+            V2ChipTone.Info => ThemeColors.AccentFill(),
+            _ => ThemeColors.TextSecondary(),
+        };
+        return new Border
+        {
+            Background = new SolidColorBrush(ThemeColors.Halo(color, tone == V2ChipTone.Neutral ? (byte)28 : (byte)42)),
+            BorderBrush = new SolidColorBrush(ThemeColors.Halo(color, 100)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(999),
+            Padding = new Thickness(8, 2, 8, 3),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = DesignTokens.FontCaption,
+                Foreground = new SolidColorBrush(tone == V2ChipTone.Neutral ? ThemeColors.TextSecondary() : color),
+                TextWrapping = TextWrapping.NoWrap,
+            },
+        };
+    }
+
+    /// <summary>原型 .choice：上方示意图 + 粗体标题 + 小字说明；选中态品牌描边+淡底。</summary>
+    private static Button V2Choice(string automationId, string title, string desc, UIElement preview, bool selected, RoutedEventHandler onClick)
+    {
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(new Border
+        {
+            Height = 56,
+            CornerRadius = DesignTokens.RadiusInner,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(8),
+            Child = preview,
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = DesignTokens.FontBody,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = desc,
+            FontSize = DesignTokens.FontCaption + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var card = new Button
+        {
+            Content = content,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Padding = new Thickness(10),
+            CornerRadius = DesignTokens.RadiusCard,
+            BorderThickness = new Thickness(selected ? 2 : 1),
+            BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary()),
+            Background = SelectedCardBackground(selected),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(card, automationId);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, title);
+        card.Click += onClick;
+        return card;
+    }
+
+    /// <summary>原型 .panel：独立内容面板（详情/连接设置/刷新频率等）。</summary>
+    private static Border V2Panel(string title, string? desc, UIElement content)
+    {
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = DesignTokens.FontSubtitle,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        });
+        if (!string.IsNullOrWhiteSpace(desc))
+        {
+            body.Children.Add(new TextBlock
+            {
+                Text = desc,
+                FontSize = DesignTokens.FontCaption + 1,
+                Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        body.Children.Add(content);
+        return new Border
+        {
+            Padding = new Thickness(14),
+            CornerRadius = DesignTokens.RadiusCard,
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(1),
+            Child = body,
+        };
+    }
+
+    /// <summary>原型 .stepbar：三步流程，已完成=绿，当前=品牌色，未开始=灰。</summary>
+    private static UIElement V2StepBar(params (string Label, string State)[] steps)
+    {
+        var grid = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        for (var i = 0; i < steps.Length; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+            var color = steps[i].State switch
+            {
+                "done" => ThemeColors.StatusOk(),
+                "current" => ThemeColors.Brand(),
+                _ => ThemeColors.TextTertiary(),
+            };
+            var cell = new StackPanel { Spacing = 4 };
+            cell.Children.Add(new Border { Height = 2, Background = new SolidColorBrush(color), HorizontalAlignment = HorizontalAlignment.Stretch });
+            cell.Children.Add(new TextBlock
+            {
+                Text = steps[i].Label,
+                FontSize = DesignTokens.FontCaption + 1,
+                Foreground = new SolidColorBrush(steps[i].State == "" ? ThemeColors.TextTertiary() : color),
+                TextWrapping = TextWrapping.Wrap,
+            });
+            Grid.SetColumn(cell, i);
+            grid.Children.Add(cell);
+        }
+        return grid;
+    }
+
+    /// <summary>原型表格：表头 + 发丝分隔行；列宽由调用方按原型列语义给定。</summary>
+    private static Border V2Table(GridLength[] columns, string[] headers, IReadOnlyList<FrameworkElement[]> rows)
+    {
+        var panel = new StackPanel();
+
+        FrameworkElement BuildRow(FrameworkElement[] cells, bool header)
+        {
+            var grid = new Grid { ColumnSpacing = 8, Padding = new Thickness(12, header ? 8 : 10, 12, header ? 8 : 10) };
+            foreach (var column in columns)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = column, MinWidth = 0 });
+            }
+            for (var i = 0; i < cells.Length && i < columns.Length; i++)
+            {
+                Grid.SetColumn(cells[i], i);
+                grid.Children.Add(cells[i]);
+            }
+            if (header)
+            {
+                grid.Background = new SolidColorBrush(ThemeColors.Halo(ThemeColors.TextSecondary(), 20));
+            }
+            return grid;
+        }
+
+        var headerCells = headers.Select(text => (FrameworkElement)new TextBlock
+        {
+            Text = text,
+            FontSize = DesignTokens.FontCaption + 1,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        }).ToArray();
+        panel.Children.Add(BuildRow(headerCells, header: true));
+        foreach (var row in rows)
+        {
+            panel.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(ThemeColors.TextTertiary()), Opacity = 0.3 });
+            panel.Children.Add(BuildRow(row, header: false));
+        }
+        return new Border
+        {
+            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(1),
+            CornerRadius = DesignTokens.RadiusCard,
+            Child = panel,
+        };
+    }
+
+    /// <summary>原型 .between：左右两端对齐的一行（详情/刷新/面板头部）。</summary>
+    private static FrameworkElement V2Between(FrameworkElement left, FrameworkElement? right = null)
+    {
+        var grid = new Grid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(left, 0);
+        grid.Children.Add(left);
+        if (right is not null)
+        {
+            right.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetColumn(right, 1);
+            grid.Children.Add(right);
+        }
+        return grid;
+    }
+
     private static int IndexOfTag(ComboBox box, string? tag)
     {
         for (var index = 0; index < box.Items.Count; index++)
