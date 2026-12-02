@@ -52,7 +52,9 @@ internal sealed partial class SettingsWindow
     private const double LeftColumnMax = 420;
 
     /// <summary>SET-UX-08 字段搜索条目：设置词 →（模块, 控件锚）。空锚 = 模块级命中（整页跳转）。</summary>
-    private sealed record SettingSearchEntry(string ModuleKey, string AnchorId, string[] Keywords);
+    // V2-NAV-1：sources 条目的 conn-save-button 只在选中服务卡后的详情里——带 ServiceType 时
+    // JumpToSetting 先选卡再进页（否则锚 3s 重试落空，焦点留搜索框，46911819484 SG 红）。
+    private sealed record SettingSearchEntry(string ModuleKey, string AnchorId, string[] Keywords, string ServiceType = "");
 
     /// <summary>SET-UX-08 搜索索引：覆盖实际设置词与旧名（悬浮形态/悬浮框/检查频率/检测间隔…）。
     /// 匹配双向 Contains（词命中关键字或关键字命中词，忽略大小写）；回车按首个命中进页并聚焦控件。
@@ -84,23 +86,23 @@ internal sealed partial class SettingsWindow
         new("components", "", ["组件中心", "显隐", "上岛", "传统渲染", "组件树", "components"]),
         new("actions", "", ["自定义动作", "动作", "打包", "webhook", "actions"]),
         new("advanced", "", ["导入", "导出", "备份", "诊断", "日志", "通知规则", "import", "export", "backup", "diagnostics", "notification rules"]),
-        new("sources", "conn-save-button", ["GitHub", "仓库", "拉取请求", "repos", "pull request"]),
-        new("sources", "conn-save-button", ["Jenkins", "build status"]),
-        new("sources", "conn-save-button", ["本机", "CPU", "内存", "Git", "memory", "network"]),
-        new("sources", "conn-save-button", ["Herald", "事件台账", "event ledger"]),
-        new("sources", "conn-save-button", ["智谱", "GLM", "额度", "quota"]),
-        new("sources", "conn-save-button", ["火山方舟", "火山", "方舟", "Ark"]),
-        new("sources", "conn-save-button", ["Claude"]),
-        new("sources", "conn-save-button", ["Kimi"]),
-        new("sources", "conn-save-button", ["Moonshot"]),
-        new("sources", "conn-save-button", ["DeepSeek"]),
-        new("sources", "conn-save-button", ["小米", "MiMo", "Xiaomi"]),
-        new("sources", "conn-save-button", ["Codex", "OpenAI"]),
-        new("sources", "conn-save-button", ["Copilot"]),
-        new("sources", "conn-save-button", ["OpenCode"]),
-        new("sources", "conn-save-button", ["千问", "百炼", "通义", "Qwen"]),
-        new("sources", "conn-save-button", ["商汤", "SenseNova", "SenseTime"]),
-        new("sources", "conn-save-button", ["HTTP", "自定义接口", "状态接口", "custom endpoint"]),
+        new("sources", "conn-save-button", ["GitHub", "仓库", "拉取请求", "repos", "pull request"], "github"),
+        new("sources", "conn-save-button", ["Jenkins", "build status"], "jenkins"),
+        new("sources", "conn-save-button", ["本机", "CPU", "内存", "Git", "memory", "network"], "machine"),
+        new("sources", "conn-save-button", ["Herald", "事件台账", "event ledger"], "herald"),
+        new("sources", "conn-save-button", ["智谱", "GLM", "额度", "quota"], "bigmodel"),
+        new("sources", "conn-save-button", ["火山方舟", "火山", "方舟", "Ark"], "ark"),
+        new("sources", "conn-save-button", ["Claude"], "claude"),
+        new("sources", "conn-save-button", ["Kimi"], "kimi"),
+        new("sources", "conn-save-button", ["Moonshot"], "moonshot"),
+        new("sources", "conn-save-button", ["DeepSeek"], "deepseek"),
+        new("sources", "conn-save-button", ["小米", "MiMo", "Xiaomi"], "mimo"),
+        new("sources", "conn-save-button", ["Codex", "OpenAI"], "codex"),
+        new("sources", "conn-save-button", ["Copilot"], "copilot"),
+        new("sources", "conn-save-button", ["OpenCode"], "opencode"),
+        new("sources", "conn-save-button", ["千问", "百炼", "通义", "Qwen"], "qwen"),
+        new("sources", "conn-save-button", ["商汤", "SenseNova", "SenseTime"], "sensenova"),
+        new("sources", "conn-save-button", ["HTTP", "自定义接口", "状态接口", "custom endpoint"], "http"),
     ];
 
     /// <summary>左栏分组（SET-UX-08）：动作/高级归「备份与诊断」；其余一级入口不设头。
@@ -266,6 +268,10 @@ internal sealed partial class SettingsWindow
         if (module is null)
         {
             return;
+        }
+        if (entry.ServiceType.Length > 0)
+        {
+            _selectedServiceType = entry.ServiceType; // 先赋值：SelectModule 构 sources 页时详情即就位（OpenSourcesService 同序）
         }
         SelectModule(module);
         if (entry.AnchorId.Length == 0)
