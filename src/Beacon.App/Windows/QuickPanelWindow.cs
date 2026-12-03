@@ -65,6 +65,8 @@ public sealed partial class QuickPanelWindow : Window
     private readonly List<RecentEvent> _events = [];
     private string? _activeSource; // OVERVIEW 卡片点击过滤：null=全部（默认），点击同类再点取消（用户单①）
     private bool _sectionRebuildQueued; // 段重建合并闸：同拍多条状态事件只排一次全量重建（见 QueueSectionRebuild）
+    private WidgetState? _boardActionTarget; // v2 行内动作目标：优先失败 run，回落最近状态
+    private bool _boardActionRunning; // 动作执行中防重复（与 L3 同口径：一次未结算不接受新执行）
 
     private QuickPanelLayout? _boardLayout; // shell-state 记忆位（null=没拖过，回落默认右下 720x560）
     private DragSession? _drag; // 头部把手拖动会话（PinnedHostWindow 同款记录：光标物理像素锚定）
@@ -355,6 +357,10 @@ public sealed partial class QuickPanelWindow : Window
     /// <summary>静态文案统一入口（XAML 缺省英文 → 当前语言）；时间线主区头与 OVERVIEW 头随过滤态更新。</summary>
     private void ApplyStrings()
     {
+        BoardTitle.Text = UiStrings.BoardTitle; // v2 看板标题
+        BoardActionChipText.Text = UiStrings.BoardActionNone;
+        BoardRerunButton.Content = UiStrings.BoardActionRerun;
+        BoardDetailButton.Content = UiStrings.BoardActionDetail;
         NotificationsHeader.Text = UiStrings.BoardNotifications;
         MarkAllReadButton.Content = UiStrings.BoardMarkAllRead;
         RecentHeader.Text = TimelineHeaderText(); // PANEL-UPGRADE-1：主区头「事件动态」双语 + 过滤后缀
@@ -364,7 +370,8 @@ public sealed partial class QuickPanelWindow : Window
         NotificationsEmpty.Text = UiStrings.BoardNotificationsEmpty;
         FooterHintActions.Text = UiStrings.BoardFooterHintActions;
         FooterHintWindow.Text = UiStrings.BoardFooterHintWindow;
-        UpdateHeader(); // OverallSummary 文案（all clear / N warn · N error）
+        UpdateHeader(); // OverallSummary + v2 状态 chip / 额度读数
+        UpdateBoardActionRow(); // v2 行内动作（需确认 chip + 重跑 + 详情 + 结果位）
         UpdateOverview(); // OVERVIEW 头 + 卡片（含「全部」卡标签与高亮态）
         UpdateFooter(); // 脚条计数文案
         UpdateTimelineEmptyState(); // 空态文案随语言/过滤态

@@ -131,8 +131,8 @@ internal sealed partial class SettingsWindow
             Child = grip,
         };
         ToolTipService.SetToolTip(splitter, UiStrings.NavSplitterTooltip); // 附加属性不能进对象初始化器（C# 语法）
-        // 用户令：悬停变品牌色（#60A5FA 蓝），3px 抓握点一眼可辨
-        splitter.PointerEntered += (_, _) => grip.Fill = new SolidColorBrush(SeverityPalette.Rgb(255, 96, 165, 250));
+        // 悬停变 v2 品牌色（ThemeColors.Brand），3px 抓握点一眼可辨（配色与设计稿同源）
+        splitter.PointerEntered += (_, _) => grip.Fill = new SolidColorBrush(ThemeColors.Brand());
         splitter.PointerExited += (_, _) => grip.Fill = new SolidColorBrush(ThemeColors.TextSecondary());
         splitter.PointerPressed += (sender, e) =>
         {

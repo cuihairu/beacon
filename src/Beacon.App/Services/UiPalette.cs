@@ -1,3 +1,4 @@
+using Beacon.App.Windows;
 using Beacon.Core.Models;
 using Beacon.Core.Services;
 using Beacon.Storage;
@@ -21,13 +22,25 @@ internal sealed class UiPalette
     /// <summary>解析状态灯最终色；widgetOverride 为该 Widget 的 colorOverride（可空）。</summary>
     public global::Windows.UI.Color SeverityColor(Severity severity, bool offline = false, string? widgetOverride = null)
     {
-        var argb = PaletteResolver.Resolve(_config.App.Appearance.SeverityColors, widgetOverride, severity, offline);
-        return new global::Windows.UI.Color
+        // 显式覆盖（组件级 > 级别配置）优先；未覆盖时统一走 v2 设计稿的深浅主题色板。
+        if (PaletteResolver.TryParseHex(widgetOverride, out var widgetArgb))
         {
-            A = (byte)(argb >> 24),
-            R = (byte)(argb >> 16),
-            G = (byte)(argb >> 8),
-            B = (byte)argb,
-        };
+            return FromArgb(widgetArgb);
+        }
+        var key = offline ? PaletteResolver.OfflineKey : PaletteResolver.KeyOf(severity);
+        if (_config.App.Appearance.SeverityColors.TryGetValue(key, out var hex)
+            && PaletteResolver.TryParseHex(hex, out var configured))
+        {
+            return FromArgb(configured);
+        }
+        return ThemeColors.Severity(severity, offline);
     }
+
+    private static global::Windows.UI.Color FromArgb(uint argb) => new()
+    {
+        A = (byte)(argb >> 24),
+        R = (byte)(argb >> 16),
+        G = (byte)(argb >> 8),
+        B = (byte)argb,
+    };
 }

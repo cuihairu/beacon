@@ -33,6 +33,15 @@ public sealed class UiStringsAccessorsTests
         AssertNonEmpty(UiStrings.BoardFooterOk);
         AssertNonEmpty(UiStrings.BoardFooterHintActions);
         AssertNonEmpty(UiStrings.BoardFooterHintWindow);
+        AssertNonEmpty(UiStrings.BoardTitle);
+        AssertNonEmpty(UiStrings.BoardActionRerun);
+        AssertNonEmpty(UiStrings.BoardActionDetail);
+        AssertNonEmpty(UiStrings.BoardActionNeedsConfirm);
+        AssertNonEmpty(UiStrings.BoardActionNone);
+        AssertNonEmpty(UiStrings.BoardActionIdle);
+        AssertNonEmpty(UiStrings.BoardStatusNormal);
+        AssertNonEmpty(UiStrings.BoardStatusWarn);
+        AssertNonEmpty(UiStrings.BoardStatusError);
     }
 
     [Fact]

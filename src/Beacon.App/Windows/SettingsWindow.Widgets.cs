@@ -65,7 +65,7 @@ internal sealed partial class SettingsWindow
         _widgetIntervalBox.SelectedIndex = 0;
 
         _widgetFields = new StackPanel { Spacing = 8 };
-        _widgetColorBox = new TextBox { Header = UiStrings.WidgetColor, PlaceholderText = "#3fb950", Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
+        _widgetColorBox = new TextBox { Header = UiStrings.WidgetColor, PlaceholderText = PaletteResolver.V2SuccessDark, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
         // 验收反馈：向导保存即上板——默认勾选钉到桌面，避免「加了组件板面却空白」（同白板三连根因收口）
         _widgetPinBox = new ToggleSwitch { Header = UiStrings.WidgetPin, IsOn = true };
 

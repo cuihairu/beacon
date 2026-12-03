@@ -36,21 +36,32 @@ internal static class ThemeColors
     public static global::Windows.UI.Color Label() => Solid(HighContrastPalette.Label(IsDark));
     public static global::Windows.UI.Color Value() => Solid(HighContrastPalette.Value(IsDark));
 
-    /// <summary>语义四态（2026-10-29 UI 升级）：默认色板的静态镜像，取自 PaletteResolver.Defaults 同一真源
-    /// （success/warning=warn/error+critical=crit/offline=off）。可配置覆盖仍走 UiPalette.SeverityColor
-    /// （实时读 config）——凡窗口持有 UiPalette 实例处一律用实例口径，本组仅供无实例的静态构造面回退。</summary>
-    public static global::Windows.UI.Color StatusOk() => FromHex(PaletteResolver.Defaults[Severity.Success]);
-    public static global::Windows.UI.Color StatusWarn() => FromHex(PaletteResolver.Defaults[Severity.Warning]);
-    public static global::Windows.UI.Color StatusCrit() => FromHex(PaletteResolver.Defaults[Severity.Error]);
-    public static global::Windows.UI.Color StatusOff() => FromHex(PaletteResolver.DefaultOfflineHex);
+    /// <summary>语义四态（v2 设计稿色板）：success/warning/error/offline 与 prototype-v2.html
+    /// :root / data-theme="light" 同源。可配置覆盖仍走 UiPalette.SeverityColor（实时读 config）——
+    /// 凡窗口持有 UiPalette 实例处一律用实例口径，本组仅供无实例的静态构造面回退。</summary>
+    public static global::Windows.UI.Color StatusOk() => FromHex(IsDark ? PaletteResolver.V2SuccessDark : PaletteResolver.V2SuccessLight);
+    public static global::Windows.UI.Color StatusWarn() => FromHex(IsDark ? PaletteResolver.V2WarningDark : PaletteResolver.V2WarningLight);
+    public static global::Windows.UI.Color StatusCrit() => FromHex(IsDark ? PaletteResolver.V2ErrorDark : PaletteResolver.V2ErrorLight);
+    public static global::Windows.UI.Color StatusOff() => FromHex(PaletteResolver.V2Offline);
 
-    /// <summary>强调色：填充面恒 #2563EB（白字 4.5:1，chip 激活态沿用值）；文本面深色主题提亮一档。</summary>
-    public static global::Windows.UI.Color AccentFill() => SeverityPalette.Rgb(255, 37, 99, 235);
-    public static global::Windows.UI.Color AccentText() => IsDark ? SeverityPalette.Rgb(255, 147, 197, 253) : SeverityPalette.Rgb(255, 37, 99, 235);
+    /// <summary>v2 语义色单入口：UI 级别色按深浅主题取 v2 色板，配置覆盖仍由 UiPalette 优先。</summary>
+    public static global::Windows.UI.Color Severity(global::Beacon.Core.Models.Severity severity, bool offline = false) => offline
+        ? StatusOff()
+        : severity switch
+        {
+            global::Beacon.Core.Models.Severity.Success => StatusOk(),
+            global::Beacon.Core.Models.Severity.Warning => StatusWarn(),
+            global::Beacon.Core.Models.Severity.Error or global::Beacon.Core.Models.Severity.Critical => StatusCrit(),
+            global::Beacon.Core.Models.Severity.Info => AccentFill(),
+            _ => StatusOff(),
+        };
 
-    /// <summary>品牌色 #e0607f（docs/public/img/logo.svg 与 logo-v2.svg 同值；看板品牌标沿用——
-    /// 仅用于品牌标识别位，级别语义色仍以 PaletteResolver 为准，两系不混用）。</summary>
-    public static global::Windows.UI.Color Brand() => SeverityPalette.Rgb(255, 224, 96, 127);
+    /// <summary>强调色（v2 --blue）：深色主题 #7ea9e8、浅色主题 #435bae。</summary>
+    public static global::Windows.UI.Color AccentFill() => FromHex(IsDark ? PaletteResolver.V2InfoDark : PaletteResolver.V2InfoLight);
+    public static global::Windows.UI.Color AccentText() => AccentFill();
+
+    /// <summary>品牌色（v2 --accent）：深色 #e0607f、浅色 #af234a。</summary>
+    public static global::Windows.UI.Color Brand() => FromHex(IsDark ? PaletteResolver.V2BrandDark : PaletteResolver.V2BrandLight);
 
     /// <summary>品牌色低透明填充：选中卡片底（SOURCES-UX 统一选中态），深浅主题同色相、不脏灰。</summary>
     public static global::Windows.UI.Color BrandHalo() => Halo(Brand(), IsDark ? (byte)52 : (byte)34);

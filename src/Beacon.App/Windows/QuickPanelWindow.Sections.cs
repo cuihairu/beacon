@@ -50,6 +50,7 @@ public sealed partial class QuickPanelWindow
         {
             _sectionRebuildQueued = false;
             UpdateHeader();
+            UpdateBoardActionRow(); // v2 行内动作随状态刷新（失败 run 出现/消失即更新重跑可用性）
             UpdateOverview();
             RebuildStatus(); // 「现在」列随当前状态现场重建（现场重建口径保留——场景 S 实证）
             UpdateFooter(); // 脚条「运行中/正常」计数随状态现场刷新
@@ -72,6 +73,7 @@ public sealed partial class QuickPanelWindow
             return;
         }
         UpdateHeader();
+        UpdateBoardActionRow();
         UpdateOverview();
         RebuildStatus();
         UpdateFooter();
@@ -88,7 +90,39 @@ public sealed partial class QuickPanelWindow
         var overall = _states.Values.Count == 0
             ? Severity.Success
             : _states.Values.Max(s => s.Severity);
-        OverallLight.Fill = new SolidColorBrush(_palette.SeverityColor(overall));
+        var overallColor = _palette.SeverityColor(overall);
+        OverallLight.Fill = new SolidColorBrush(overallColor);
+
+        // v2 看板状态头：当前状态 chip（色随聚合级别）+ 额度读数（取最近有进度的组件，不造数）
+        BoardStatusText.Text = error > 0
+            ? UiStrings.BoardStatusError
+            : warn > 0 ? UiStrings.BoardStatusWarn : UiStrings.BoardStatusNormal;
+        BoardStatusChip.Background = new SolidColorBrush(ThemeColors.Halo(overallColor, IsDarkTheme ? (byte)56 : (byte)34));
+        BoardStatusText.Foreground = new SolidColorBrush(overallColor);
+        BoardQuotaText.Text = QuotaReadout();
+    }
+
+    /// <summary>v2 看板额度读数：取最近有进度的组件，用其真实标签+摘要；无进度组件不造数，留空。</summary>
+    private string QuotaReadout()
+    {
+        var quota = _states.Values
+            .Where(state => state.Progress is not null)
+            .OrderByDescending(state => state.FetchedAt)
+            .FirstOrDefault();
+        if (quota is null)
+        {
+            return string.Empty;
+        }
+        var label = _runtime.Config.FindWidget(quota.WidgetId) is { } widget
+            ? ComponentCenterCatalog.ItemLabel(widget)
+            : string.Empty;
+        // 摘要已含标签（如「GLM · 5h 窗口已用 64%」）时不重复前缀，避免「GLM · GLM · …」
+        if (string.IsNullOrEmpty(label)
+            || quota.Summary.StartsWith(label, StringComparison.OrdinalIgnoreCase))
+        {
+            return quota.Summary;
+        }
+        return $"{label} · {quota.Summary}";
     }
 
     /// <summary>OVERVIEW 区（用户单①；2026-10-29 UI 升级：chip 横排 → 卡片栅格）：
@@ -138,8 +172,8 @@ public sealed partial class QuickPanelWindow
     /// 空匹配给「无匹配，试试清除过滤」+ 清除入口（方案 A⑤）。</summary>
     private string TimelineHeaderText()
         => _activeSource is null
-            ? UiStrings.BoardTimeline
-            : $"{UiStrings.BoardTimeline} · {QuickPanelFilter.SourceLabelForKey(_activeSource)}";
+            ? UiStrings.BoardRecentEvents // v2：最近事件（不再用旧「事件动态」）
+            : $"{UiStrings.BoardRecentEvents} · {QuickPanelFilter.SourceLabelForKey(_activeSource)}";
 
     /// <summary>chip 点击过滤（用户单①）：点某类只看该类，再点同类取消回全部；「全部」chip 恒回全部。
     /// 告警条 chip 与概览卡共用此入口（方案 A①：点击告警 chip 过滤到对应项）。</summary>

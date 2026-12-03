@@ -143,6 +143,104 @@ public sealed partial class QuickPanelWindow
 
     private void OnRecentItemClick(object sender, ItemClickEventArgs e) => OpenDetailFromRow(e.ClickedItem as ListViewItem);
 
+    /// <summary>
+    /// v2 看板行内动作（原型 .action-inline）：目标优先「失败构建」（Error + run_id），
+    /// 回落最近一条状态；无失败 run 时「重跑」禁用（不造假动作）。状态事件重建时同步刷新。
+    /// </summary>
+    private void UpdateBoardActionRow()
+    {
+        var failedRun = _states.Values.FirstOrDefault(s =>
+            s.Severity >= Severity.Error && s.Payload.ContainsKey("run_id"));
+        _boardActionTarget = failedRun
+            ?? _states.Values.OrderByDescending(s => s.FetchedAt).FirstOrDefault();
+        var canRerun = failedRun is not null;
+        BoardRerunButton.IsEnabled = canRerun && !_boardActionRunning;
+        BoardDetailButton.IsEnabled = _boardActionTarget is not null && !_boardActionRunning;
+
+        var chipColor = _palette.SeverityColor(canRerun ? Severity.Warning : Severity.Success);
+        BoardActionChip.Background = new SolidColorBrush(ThemeColors.Halo(chipColor, IsDarkTheme ? (byte)56 : (byte)34));
+        BoardActionChipText.Foreground = new SolidColorBrush(chipColor);
+        BoardActionChipText.Text = canRerun ? UiStrings.BoardActionNeedsConfirm : UiStrings.BoardActionNone;
+        if (!_boardActionRunning)
+        {
+            BoardActionResult.Text = canRerun ? UiStrings.BoardActionIdle : string.Empty;
+        }
+    }
+
+    private async void OnBoardRerun(object sender, RoutedEventArgs e)
+    {
+        if (_boardActionRunning
+            || _boardActionTarget is not { } state
+            || !state.Payload.TryGetValue("run_id", out var runId)
+            || _runtime.Config.FindWidget(state.WidgetId) is not { } widget)
+        {
+            return;
+        }
+        var repo = widget.Config.GetValueOrDefault("repo") ?? "";
+        var dialog = new ContentDialog
+        {
+            XamlRoot = ((FrameworkElement)Content).XamlRoot,
+            Title = UiStrings.DetailDialogTitle,
+            Content = UiStrings.DetailConfirmRerun(runId, repo),
+            PrimaryButtonText = UiStrings.DetailDialogOk,
+            CloseButtonText = UiStrings.DetailDialogCancel,
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+        await RunBoardActionAsync(new ActionConfig
+        {
+            Id = $"{state.WidgetId}.rerun",
+            Type = "gh.workflow_rerun",
+            RequireConfirmation = false, // 窗内 ContentDialog 已确认，不重复走 Runner 确认通道
+            Parameters = new Dictionary<string, string>(widget.Config, StringComparer.OrdinalIgnoreCase),
+        }, state);
+    }
+
+    private void OnBoardOpenDetail(object sender, RoutedEventArgs e)
+    {
+        if (_boardActionTarget is { } state && !_boardActionRunning)
+        {
+            DetailRequested?.Invoke(state);
+        }
+    }
+
+    private async Task RunBoardActionAsync(ActionConfig action, WidgetState state)
+    {
+        if (_boardActionRunning)
+        {
+            return;
+        }
+        _boardActionRunning = true;
+        BoardRerunButton.IsEnabled = false;
+        BoardDetailButton.IsEnabled = false;
+        BoardActionResult.Text = UiStrings.DetailExecuting;
+        try
+        {
+            var result = await _runtime.Actions.ExecuteAsync(action, new ActionExecutionContext { SourceState = state });
+            var prefix = result.Outcome switch
+            {
+                ActionOutcome.Succeeded => "✓",
+                ActionOutcome.Cancelled => "⊘",
+                ActionOutcome.TimedOut => "⏱",
+                ActionOutcome.Unsupported => "？",
+                _ => "✗",
+            };
+            BoardActionResult.Text = $"{prefix} {result.Message}";
+        }
+        catch (Exception exception)
+        {
+            BoardActionResult.Text = $"✗ {exception.Message}";
+        }
+        finally
+        {
+            _boardActionRunning = false;
+            UpdateBoardActionRow();
+        }
+    }
+
     /// <summary>右键 Pin/Unpin：仅 PinSupported 类型可钉（B-702 两入口一致性），落 widgets.json。</summary>
     private void PinWidget(string widgetId)
     {

@@ -6,6 +6,24 @@ namespace Beacon.Core.Tests;
 /// <summary>B-706 验收：Widget &gt; 级别 &gt; 默认优先级、非法值回退、offline 键、六级默认色。</summary>
 public sealed class PaletteResolverTests
 {
+    /// <summary>v2 设计稿色板（prototype-v2.html :root / data-theme="light"）单源锁定，
+    /// UI 级语义色统一走这组常量，改动即视为设计稿漂移。</summary>
+    [Fact]
+    public void V2Palette_MatchesPrototypeDesignTokens()
+    {
+        Assert.Equal("#e0607f", PaletteResolver.V2BrandDark);
+        Assert.Equal("#af234a", PaletteResolver.V2BrandLight);
+        Assert.Equal("#57c99b", PaletteResolver.V2SuccessDark);
+        Assert.Equal("#227251", PaletteResolver.V2SuccessLight);
+        Assert.Equal("#e3a94d", PaletteResolver.V2WarningDark);
+        Assert.Equal("#8b591b", PaletteResolver.V2WarningLight);
+        Assert.Equal("#e46a72", PaletteResolver.V2ErrorDark);
+        Assert.Equal("#a8304b", PaletteResolver.V2ErrorLight);
+        Assert.Equal("#7ea9e8", PaletteResolver.V2InfoDark);
+        Assert.Equal("#435bae", PaletteResolver.V2InfoLight);
+        Assert.Equal("#8d92a1", PaletteResolver.V2Offline);
+    }
+
     [Fact]
     public void Resolve_NoOverrides_ReturnsDefaultForEverySeverity()
     {

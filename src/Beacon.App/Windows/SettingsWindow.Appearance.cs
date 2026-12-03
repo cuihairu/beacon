@@ -513,12 +513,13 @@ internal sealed partial class SettingsWindow
 
     private static string DefaultHex(string key)
     {
-        if (key == PaletteResolver.OfflineKey)
+        return key.ToLowerInvariant() switch
         {
-            return PaletteResolver.DefaultOfflineHex;
-        }
-        return Enum.TryParse<Severity>(key, ignoreCase: true, out var severity)
-            ? PaletteResolver.Defaults[severity]
-            : PaletteResolver.DefaultOfflineHex;
+            "success" => PaletteResolver.V2SuccessDark,
+            "info" => PaletteResolver.V2InfoDark,
+            "warning" => PaletteResolver.V2WarningDark,
+            "error" or "critical" => PaletteResolver.V2ErrorDark,
+            _ => PaletteResolver.V2Offline,
+        };
     }
 }
