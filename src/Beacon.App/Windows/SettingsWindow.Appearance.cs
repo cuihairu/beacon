@@ -136,7 +136,11 @@ internal sealed partial class SettingsWindow
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
             Content = grid,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            MinWidth = 0,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(card, $"theme-card-{tag}"); // UIA 取证：卡片点选驱动
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, label);

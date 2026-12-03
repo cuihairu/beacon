@@ -116,13 +116,29 @@ public sealed partial class QuickPanelWindow
         var label = _runtime.Config.FindWidget(quota.WidgetId) is { } widget
             ? ComponentCenterCatalog.ItemLabel(widget)
             : string.Empty;
-        // 摘要已含标签（如「GLM · 5h 窗口已用 64%」）时不重复前缀，避免「GLM · GLM · …」
-        if (string.IsNullOrEmpty(label)
-            || quota.Summary.StartsWith(label, StringComparison.OrdinalIgnoreCase))
+        // 看板头只读一眼：完整摘要（含重置时间/月额度）太长会被截成省略号，
+        // 这里只取第一个百分比，保留「组件 · 百分比」，明细仍在事件/详情里。
+        var percent = FirstPercent(quota.Summary);
+        if (percent is null)
         {
-            return quota.Summary;
+            return string.IsNullOrEmpty(label) ? quota.Summary : $"{label} · {quota.Summary}";
         }
-        return $"{label} · {quota.Summary}";
+        return string.IsNullOrEmpty(label) ? percent : $"{label} · {percent}";
+    }
+
+    private static string? FirstPercent(string text)
+    {
+        var end = text.IndexOf('%');
+        if (end <= 0)
+        {
+            return null;
+        }
+        var start = end - 1;
+        while (start >= 0 && char.IsDigit(text[start]))
+        {
+            start--;
+        }
+        return text[(start + 1)..(end + 1)];
     }
 
     /// <summary>OVERVIEW 区（用户单①；2026-10-29 UI 升级：chip 横排 → 卡片栅格）：
@@ -512,10 +528,20 @@ public sealed partial class QuickPanelWindow
             Text = state.Summary,
             Foreground = new SolidColorBrush(ThemeColors.TextPrimary()),
             FontSize = BoardRowFontSize,
-            TextWrapping = TextWrapping.Wrap, // BUG-2（2026-11-05 用户截图）：换行优先不省略
+            TextWrapping = TextWrapping.Wrap,               // 可换行，但不让长摘要撑成四行
+            MaxLines = 2,                                    // 看板左栏窄，最多两行
+            TextTrimming = TextTrimming.CharacterEllipsis,   // 超出两行用省略号，不硬切在中间
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var row = ComponentLayout.Row(DesignTokens.Spacing(7, _runtime.Config.App.Appearance.Density));
+        // StackPanel 横排下 TextBlock 拿到无限宽度，Wrap 不生效——长摘要被裁成「12-03 2…」。
+        // 改 Grid：级别点/时刻 Auto，摘要占剩余宽度并可换行，进度徽标末尾 Auto。
+        var row = new Grid { ColumnSpacing = DesignTokens.Spacing(7, _runtime.Config.App.Appearance.Density) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        Grid.SetColumn(dot, 0);
+        Grid.SetColumn(time, 1);
+        Grid.SetColumn(label, 2);
         row.Children.Add(dot);
         row.Children.Add(time);
         row.Children.Add(label);
@@ -529,16 +555,15 @@ public sealed partial class QuickPanelWindow
             var color = _palette.SeverityColor(state.Severity, widgetOverride: widget.ColorOverride);
             var track = ThemeColors.Halo(color, 64);
             var progress = Math.Clamp(fraction, 0.0, 1.0);
-            if (string.Equals(style, ProgressStyles.Pool, StringComparison.Ordinal))
-            {
-                row.Children.Add(Components.RingProgressBadge.Build(18, 2.5, progress, color, track,
-                    $"{progress:P0}", ThemeColors.TextPrimary()));
-            }
-            else
-            {
-                var width = string.Equals(style, ProgressStyles.Aquarium, StringComparison.Ordinal) ? 108 : 64;
-                row.Children.Add(Components.BarProgressBadge.Build(width, 5, progress, color, track));
-            }
+            var badge = (FrameworkElement)(string.Equals(style, ProgressStyles.Pool, StringComparison.Ordinal)
+                ? Components.RingProgressBadge.Build(18, 2.5, progress, color, track,
+                    $"{progress:P0}", ThemeColors.TextPrimary())
+                : Components.BarProgressBadge.Build(
+                    string.Equals(style, ProgressStyles.Aquarium, StringComparison.Ordinal) ? 108 : 64,
+                    5, progress, color, track));
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(badge, 3);
+            row.Children.Add(badge);
         }
         return row;
     }

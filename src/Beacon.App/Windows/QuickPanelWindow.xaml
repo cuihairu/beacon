@@ -45,9 +45,6 @@
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,8,16,2">
                     <Ellipse x:Name="BrandMark" Width="14" Height="14" VerticalAlignment="Center" />
                     <TextBlock Text="Beacon" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <Border x:Name="BoardStatusChip" CornerRadius="{StaticResource RadiusPill}" Padding="8,1,8,2" VerticalAlignment="Center">
-                        <TextBlock x:Name="BoardStatusText" FontSize="11" />
-                    </Border>
                     <Border
                         x:Name="UnreadBadge"
                         Visibility="Collapsed"
@@ -73,7 +70,7 @@
                      「需要关注」告警项列表为主体（AttentionList，AutomationId 保持不变——场景 S/U 的 CI 锚零迁移），
                      空列表给「一切正常」空态；概览来源卡（B-602 点击过滤）收底部。列表压进剩余高度内部滚动 -->
                 <Border Grid.Column="0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
-                    <Grid RowSpacing="6" Margin="14,10,12,6">
+                    <Grid RowSpacing="6" Margin="14,12,12,6">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
@@ -117,7 +114,7 @@
                      方案 B 反转为右位但主体地位保留），下=通知（B-601）。3*/2* 分行：两段各自内部滚动、
                      无 MaxHeight 硬顶（硬顶互相挤压、右栏溢出被裁的结构病消除）。
                      时间线空态（方案 A/B 保留项）：无事件「暂无事件」；过滤无匹配「无匹配，试试清除过滤」+ 清除入口 -->
-                <Grid Grid.Column="1" RowSpacing="8" Margin="16,10,16,6">
+                <Grid Grid.Column="1" RowSpacing="8" Margin="14,12,14,6">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="3*" />
@@ -126,13 +123,20 @@
                         <RowDefinition Height="2*" />
                     </Grid.RowDefinitions>
                     <!-- v2 看板状态头：当前状态 + 额度读数 -->
-                    <Grid Grid.Row="0" ColumnSpacing="8" Margin="0,0,0,8">
+                    <Grid Grid.Row="0" ColumnSpacing="10" Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="BoardTitle" Text="看板" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" x:Name="BoardQuotaText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" x:Name="BoardStatusChip" CornerRadius="{StaticResource RadiusPill}"
+                                Padding="8,1,8,2" VerticalAlignment="Center">
+                            <TextBlock x:Name="BoardStatusText" FontSize="11" />
+                        </Border>
+                        <TextBlock Grid.Column="2" x:Name="BoardQuotaText" FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </Grid>
                     <Grid Grid.Row="1" RowSpacing="6">
                         <Grid.RowDefinitions>
@@ -164,7 +168,7 @@
                     </Grid>
                     <!-- v2 看板行内动作：需确认 chip + 重跑 + 打开详情 + 结果位（原型 stage board .action-inline）。
                          动作走 DetailWindow 同一 ActionRunner 真链，不造假绿灯；无失败任务时「重跑」禁用。 -->
-                    <Border Grid.Row="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    <Border x:Name="BoardActionRow" Grid.Row="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                             CornerRadius="{StaticResource RadiusInner}" Padding="10,8,10,8">
                         <Grid ColumnSpacing="8">
@@ -179,12 +183,13 @@
                                 <TextBlock x:Name="BoardActionChipText" Text="需确认" FontSize="11" />
                             </Border>
                             <Button Grid.Column="1" x:Name="BoardRerunButton" Content="重跑" FontSize="12"
-                                    Padding="10,4,10,5" IsEnabled="False" Click="OnBoardRerun" />
+                                    Padding="10,4,10,5" IsEnabled="False" Visibility="Collapsed" Click="OnBoardRerun" />
                             <Button Grid.Column="2" x:Name="BoardDetailButton" Content="打开详情" FontSize="12"
-                                    Padding="10,4,10,5" IsEnabled="False" Click="OnBoardOpenDetail" />
+                                    Padding="10,4,10,5" IsEnabled="False" Visibility="Collapsed" Click="OnBoardOpenDetail" />
                             <TextBlock Grid.Column="3" x:Name="BoardActionResult" FontSize="11"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap" />
+                                       VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"
+                                       Visibility="Collapsed" />
                         </Grid>
                     </Border>
                     <Border Grid.Row="3" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" />

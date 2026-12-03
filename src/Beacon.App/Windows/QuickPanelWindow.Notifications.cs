@@ -154,8 +154,15 @@ public sealed partial class QuickPanelWindow
         _boardActionTarget = failedRun
             ?? _states.Values.OrderByDescending(s => s.FetchedAt).FirstOrDefault();
         var canRerun = failedRun is not null;
+        var hasTarget = _boardActionTarget is not null;
+        // 只有真的存在可重跑的失败任务时才出动作条；「打开详情」是列表行本来就有的下钻能力，
+        // 不该在无事可做时占一整条白卡（旧版看板没有这排按钮，v2 动作只在有动作时出现）。
+        BoardActionRow.Visibility = ComponentLayout.When(canRerun || _boardActionRunning);
+        BoardRerunButton.Visibility = ComponentLayout.When(canRerun || _boardActionRunning);
+        BoardDetailButton.Visibility = ComponentLayout.When(canRerun || _boardActionRunning);
+        BoardActionResult.Visibility = ComponentLayout.When(canRerun || _boardActionRunning);
         BoardRerunButton.IsEnabled = canRerun && !_boardActionRunning;
-        BoardDetailButton.IsEnabled = _boardActionTarget is not null && !_boardActionRunning;
+        BoardDetailButton.IsEnabled = hasTarget && !_boardActionRunning;
 
         var chipColor = _palette.SeverityColor(canRerun ? Severity.Warning : Severity.Success);
         BoardActionChip.Background = new SolidColorBrush(ThemeColors.Halo(chipColor, IsDarkTheme ? (byte)56 : (byte)34));
@@ -214,6 +221,8 @@ public sealed partial class QuickPanelWindow
             return;
         }
         _boardActionRunning = true;
+        BoardActionRow.Visibility = Visibility.Visible;
+        BoardActionResult.Visibility = Visibility.Visible;
         BoardRerunButton.IsEnabled = false;
         BoardDetailButton.IsEnabled = false;
         BoardActionResult.Text = UiStrings.DetailExecuting;

@@ -479,6 +479,9 @@ internal sealed partial class SettingsWindow
                     {
                         Width = height,
                         Height = height,
+                        // RingGeometry 的坐标系是 L0 圆池的 16×16 DIP（PoolRadius=8）；不给 Stretch，
+                        // Path 只按自然尺寸画在 24×24 框左上角，看起来就是一小段红色逗号。
+                        Stretch = Stretch.Fill,
                         Data = PinTile.RingGeometry(0.65),
                         Stroke = new SolidColorBrush(accent),
                         StrokeThickness = 3,

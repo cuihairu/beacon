@@ -1,3 +1,4 @@
+using System.Text;
 using Beacon.App.Infrastructure;
 using Beacon.App.Services;
 using Beacon.Core.Abstractions;
@@ -45,6 +46,16 @@ public partial class App : Application
     public App()
     {
         Instance = this;
+        // 控制台日志走 UTF-8：Windows 默认 OEM/GBK 代码页会让终端把中文日志显示成乱码。
+        // GUI 启动无控制台时可能抛 IOException，静默忽略即可（文件日志本来就是 UTF-8）。
+        try
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+        }
+        catch (IOException)
+        {
+            // no console attached
+        }
         // B-105 崩溃兜底必须在一切之前挂上：托盘常驻无主窗，异常被吞=用户眼里「点了没反应」。
         // 这三个处理器原先在 OnLaunched 中段才注册，此前（构造器读配置等）的异常零痕迹静默死亡。
         UnhandledException += (_, e) =>
@@ -525,9 +536,15 @@ public partial class App : Application
         }
 
         // --settings 启动参数：装配完成即开设置页（CI 视觉取证/装机排查入口，与托盘入口同一 OpenSettings 路径）
-        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--settings", StringComparison.OrdinalIgnoreCase)))
+        var args = Environment.GetCommandLineArgs();
+        if (args.Any(a => a.Equals("--settings", StringComparison.OrdinalIgnoreCase)))
         {
             Dispatcher.EnqueueGuarded(() => OpenSettings());
+        }
+        // --board：装机/界面排查直达看板，省去每次点托盘或胶囊（与 ToggleBoard 同一入口，载体开关照常生效）。
+        if (args.Any(a => a.Equals("--board", StringComparison.OrdinalIgnoreCase)))
+        {
+            Dispatcher.EnqueueGuarded(ToggleBoard);
         }
 
         _logger.LogInformation("Beacon started (tray resident, no main window).");

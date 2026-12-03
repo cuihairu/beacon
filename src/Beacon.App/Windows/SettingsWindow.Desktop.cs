@@ -319,45 +319,56 @@ internal sealed partial class SettingsWindow
         return radio;
     }
 
-    /// <summary>位置示意：显示器小框（64×44），off=空框、capsule=右下角胶囊点、island=顶部居中岛块
-    /// （原型 .monitor/.capsule/.island 等价物——用户不看文字也能认出位置）。</summary>
+    /// <summary>位置示意：浅色显示器轮廓 + 底部支架线，off=空屏、capsule=右下角品牌胶囊、island=顶部居中岛块。
+    /// 与原型 .monitor / .monitor::after / .capsule / .island 同构——之前把整块屏幕画成深色、岛块也是深色，
+    /// 三个预览都像黑方块，用户反馈「很怪」；这里回到原型的可辨显示器语言。</summary>
     private UIElement StatusBarMonitorDemo(string mode)
     {
-        var monitor = new Grid { Width = 64, Height = 44 };
-        var frame = new Border
+        var monitor = new Grid { Width = 92, Height = 40 };
+        monitor.Children.Add(new Border
         {
-            Background = new SolidColorBrush(SeverityPalette.Rgb(255, 24, 28, 36)),
-            BorderBrush = new SolidColorBrush(ThemeColors.TextSecondary()),
+            Background = new SolidColorBrush(ThemeColors.Surface()),
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
             BorderThickness = new Thickness(1),
-            CornerRadius = DesignTokens.RadiusControl,
-        };
-        monitor.Children.Add(frame);
+            CornerRadius = new CornerRadius(6),
+        });
+        // 显示器支架：原型 .monitor:after，三档共有，一眼认出这是屏幕而不是手机/黑块。
+        monitor.Children.Add(new Border
+        {
+            Width = 30,
+            Height = 2,
+            CornerRadius = new CornerRadius(1),
+            Background = new SolidColorBrush(ThemeColors.TextTertiary()),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 4),
+        });
         if (mode == StatusBarMode.Capsule)
         {
-            // 右下角：小胶囊点（右下 margin 贴角）
+            // 右下角胶囊点：品牌色，贴右下但避开支架线。
             monitor.Children.Add(new Border
             {
                 Width = 22,
-                Height = 8,
-                CornerRadius = new CornerRadius(4),
-                Background = new SolidColorBrush(SeverityPalette.Rgb(255, 96, 165, 250)),
+                Height = 6,
+                CornerRadius = new CornerRadius(3),
+                Background = new SolidColorBrush(ThemeColors.Brand()),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 4, 4),
+                Margin = new Thickness(0, 0, 8, 7),
             });
         }
         else if (mode == StatusBarMode.Island)
         {
-            // 顶部居中：岛块（Dynamic Island 位）
+            // 顶部居中岛块：深色墨色，浅色屏上清晰可辨。
             monitor.Children.Add(new Border
             {
-                Width = 26,
-                Height = 9,
-                CornerRadius = new CornerRadius(4.5),
-                Background = new SolidColorBrush(SeverityPalette.Rgb(255, 5, 8, 12)),
+                Width = 29,
+                Height = 7,
+                CornerRadius = new CornerRadius(3.5),
+                Background = new SolidColorBrush(ThemeColors.Label()),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 2, 0, 0),
+                Margin = new Thickness(0, 3, 0, 0),
             });
         }
         return monitor;
