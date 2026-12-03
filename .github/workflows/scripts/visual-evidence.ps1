@@ -1368,6 +1368,9 @@ function Find-UiaByNameAny([System.Windows.Automation.AutomationElement] $root, 
 
 function Invoke-Uia([System.Windows.Automation.AutomationElement] $element)
 {
+    # 46971867373：Find 落空传 null 进来时报「You cannot call a method on a null-valued expression」，
+    # 病灶（哪个锚没找到）全被吞——先显式抛带上下文的错，别让空引用盖真因
+    if (!$element) { throw "Invoke-Uia：元素为 null——上游 Find 落空（锚不在 UIA 树或超时），查上游截图与页面导航" }
     ($element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke();
 }
 
@@ -8642,6 +8645,9 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $shEmpty = Find-SettingsWindow 30
     if (!$shEmpty) { Save-FullScreenshot "SH-FAIL-empty-no-settings.png"; throw "断言失败（场景 SH 空态档）：连接清空重启 30s 内未见设置窗" }
+    # 46971867373：重启后设置窗默认页=general（V2-NAV-1），sources-service-http 直寻 10s 落空 →
+    # Invoke-Uia 空引用——先走左栏导航到数据来源页再驱卡（Enter-SourcesPage 全脚本成例）
+    Enter-SourcesPage $shEmpty
     Invoke-Uia (Find-UiaById $shEmpty "sources-service-http" 10)
     Start-Sleep -Seconds 2
     $shEmptyTexts = @(Get-WindowUiaTexts ([IntPtr]$shEmpty.Current.NativeWindowHandle))
@@ -8664,6 +8670,7 @@ try
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $shDf = Find-SettingsWindow 30
     if (!$shDf) { Save-FullScreenshot "SH-FAIL-df-no-settings.png"; throw "断言失败（场景 SH 取数档）：重启 30s 内未见设置窗" }
+    Enter-SourcesPage $shDf # 同空态档：重启默认页=general，先导航再驱卡（46971867373）
     Invoke-Uia (Find-UiaById $shDf "sources-service-http" 10)
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $shDf "test-datafail" 10)
