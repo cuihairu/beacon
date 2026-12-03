@@ -422,13 +422,16 @@ internal sealed partial class SettingsWindow : Window
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock
+        var titleBlock = new TextBlock
         {
             Text = title,
             FontSize = V2PageTitleSize,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-        });
+        };
+        // P2-5：窄窗标题几何断言锚（BoundingRectangle 不越窗框=未截断）。
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(titleBlock, "page-head-title");
+        text.Children.Add(titleBlock);
         text.Children.Add(new TextBlock
         {
             Text = subtitle,
@@ -506,7 +509,7 @@ internal sealed partial class SettingsWindow : Window
     }
 
     /// <summary>原型 .row：左标题+描述，右控件。控件自带 Header 时清掉，避免双重标签。</summary>
-    private static FrameworkElement V2Row(string title, string desc, FrameworkElement control, FrameworkElement? footnote = null)
+    private static FrameworkElement V2Row(string title, string desc, FrameworkElement control, FrameworkElement? footnote = null, string? semanticId = null)
     {
         ClearControlHeader(control);
         control.HorizontalAlignment = HorizontalAlignment.Right;
@@ -521,13 +524,20 @@ internal sealed partial class SettingsWindow : Window
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         });
-        left.Children.Add(new TextBlock
+        var descBlock = new TextBlock
         {
             Text = desc,
             FontSize = DesignTokens.FontCaption + 1,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextWrapping = TextWrapping.Wrap,
-        });
+        };
+        // P0-2：语义锚与可见文案解耦——CI 按语义键读锚存在性，文案改版不牵连断言。
+        if (semanticId is not null)
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(descBlock, semanticId);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(descBlock, semanticId);
+        }
+        left.Children.Add(descBlock);
         if (footnote is not null)
         {
             left.Children.Add(footnote);

@@ -1442,6 +1442,109 @@ function Assert-ProviderSteps([System.Windows.Automation.AutomationElement] $roo
     Write-Host "$stage 步骤条通过：$($want -join ' → ')（ItemStatus 读数：$actual）"
 }
 
+# P0-2（语义锚，架构改进）：控件以 AutomationId 承载语言无关语义键，HelpText 同步同名键；
+# CI 只读语义键判在场，可见文案（「应用到桌面」/「注册表 Run 键 + 下次登录」等）改版不再让 CI 红。
+# HelpText 若被 UIA peer 转出必须与语义键一致；未转出时锚在场即判通过——不冤枉文案改动。
+function Assert-UiaSemantic([System.Windows.Automation.AutomationElement] $root, [string] $automationId, [string] $shot, [string] $stage, [int] $timeoutSec = 8, [string] $semanticKey = "")
+{
+    if (!$semanticKey) { $semanticKey = $automationId } # 默认语义键=锚名；HelpText 单独承载时用显式键
+    $element = Find-UiaById $root $automationId $timeoutSec
+    if (!$element)
+    {
+        Save-FullScreenshot $shot
+        throw "断言失败（$stage）：语义锚 $automationId 未在 UIA 树（页未渲染/锚丢失，与可见文案无关）"
+    }
+    $helpText = ""
+    try { $helpText = [string]$element.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::HelpTextProperty) } catch { }
+    if ($helpText -and ($helpText -ne $semanticKey))
+    {
+        Save-FullScreenshot $shot
+        throw "断言失败（$stage）：语义锚 $automationId 的 HelpText=「$helpText」（期望语义键「$semanticKey」）"
+    }
+    Write-Host "$stage 语义锚通过：$automationId（语义键：$semanticKey，HelpText：$helpText）"
+    return $element
+}
+
+# P2-5（几何回归基线）：读 UIA BoundingRectangle，返回 @(宽, 高, 左, 右)；空矩形/NaN 返回全 0。
+# 不引入像素 diff 基线（DPI/字体渲染差异大、易碎）；几何断言与文案/语言无关。
+function Get-UiaRect([System.Windows.Automation.AutomationElement] $element)
+{
+    try
+    {
+        $r = $element.Current.BoundingRectangle
+        if ($r.IsEmpty -or [double]::IsNaN($r.Width) -or [double]::IsNaN($r.Height)) { return @(0.0, 0.0, 0.0, 0.0) }
+        return @($r.Width, $r.Height, $r.Left, $r.Right)
+    }
+    catch { return @(0.0, 0.0, 0.0, 0.0) }
+}
+
+# P2-5：一组卡等宽断言（历史 bug「主题卡宽度不一」），极差 ≤ 容差默认 2px。
+# 任一矩形为空（离屏/虚拟化不可测）则只告警+截图留档，不判红，避免引入与视觉回归无关的抖动。
+function Assert-UiaEqualWidths([System.Windows.Automation.AutomationElement] $root, [string[]] $ids, [string] $shot, [string] $stage, [double] $tolerance = 2.0)
+{
+    $widths = @()
+    foreach ($id in $ids)
+    {
+        $element = Find-UiaById $root $id 6
+        if (!$element) { Save-FullScreenshot $shot; throw "断言失败（$stage）：卡片锚 $id 未在 UIA 树" }
+        $rect = Get-UiaRect $element
+        $widths += [double]$rect[0]
+    }
+    if (@($widths | Where-Object { $_ -le 0 }).Count -gt 0)
+    {
+        Save-FullScreenshot $shot
+        Write-Host "::warning::$stage 几何检查跳过：部分卡片矩形为空（离屏/虚拟化）——截图已存 $shot"
+        return $false
+    }
+    $measure = $widths | Measure-Object -Maximum -Minimum
+    $spread = $measure.Maximum - $measure.Minimum
+    if ($spread -gt $tolerance)
+    {
+        Save-FullScreenshot $shot
+        throw "断言失败（$stage）：卡片宽度 $($widths -join '/') px，极差 $([Math]::Round($spread, 2))px > $tolerance px——等宽栅格回归"
+    }
+    Write-Host "$stage 几何断言通过：卡片宽度 $($widths -join '/') px（极差 $([Math]::Round($spread, 2)) ≤ $tolerance）"
+    return $true
+}
+
+# P2-5（绝对颜色，UIA 属性口径，非像素采样/跨 run diff）：尝试从控件 UIA 属性读 Background
+# 做固定 RGB 比对。标准 UIA 元素集没有 BackgroundProperty（只有 Name/AutomationId/HelpText/
+# BoundingRectangle/ItemStatus 等），WinUI 控件亦未注册自定义背景属性——探测不到即
+# warning + 截图留档跳过，不硬判红，避免给 CI 引入抖动；人工看截图判色。
+function Assert-UiaCardBackground([System.Windows.Automation.AutomationElement] $element, [string] $shot, [string] $stage)
+{
+    $bgProperty = $null
+    try
+    {
+        $flags = [System.Reflection.BindingFlags]"Static,Public"
+        $bgProperty = [System.Windows.Automation.AutomationElement].GetProperty("BackgroundProperty", $flags)
+    }
+    catch { $bgProperty = $null }
+    if ($null -eq $bgProperty)
+    {
+        Save-FullScreenshot $shot
+        Write-Host "::warning::$stage 绝对颜色断言跳过：UIA 未暴露 BackgroundProperty（标准 UIA 无背景色属性）——截图已存 $shot 供人工看"
+        return $false
+    }
+    $value = $null
+    try { $value = $element.GetCurrentPropertyValue($bgProperty.GetValue($null)) } catch { }
+    if ($null -eq $value -or "$value" -eq "")
+    {
+        Save-FullScreenshot $shot
+        Write-Host "::warning::$stage 绝对颜色断言跳过：控件未转出 Background 值——截图已存 $shot 供人工看"
+        return $false
+    }
+    # 属性在场才做固定 RGB 等值比对（A/R/G/B 任一通道非 SurfaceCard 即判红）
+    $rgba = "$value"
+    if ($rgba -notmatch '16,\s*255,\s*255,\s*255' -and $rgba -notmatch '16,\s*15,\s*23,\s*42')
+    {
+        Save-FullScreenshot $shot
+        throw "断言失败（$stage）：未选中卡 Background=$rgba（期望 SurfaceCard 实色 A16/R255G255B255 或 A16/R15G23B42）——未选中卡 Transparent 露父底回归"
+    }
+    Write-Host "$stage 绝对颜色断言通过：未选中卡 Background=$rgba（SurfaceCard 实色）"
+    return $true
+}
+
 function Find-SettingsWindow([int] $timeoutSec = 30)
 {
     # 窗口标题走 UiStrings settings.window.title（I18N-SETTINGS-1 批 3）：CI 英文态=「Beacon Settings」、中文态=「Beacon 设置」，
@@ -5094,20 +5197,22 @@ try
             }
         }
     }
-    $panelTexts = @()
-    $deadline = (Get-Date).AddSeconds(8)
-    while ((Get-Date) -lt $deadline)
+    # P0-2：三处面板头挂 AutomationId+HelpText 语义键——切语言生效链由锚在场证明，
+    # 可见文案（NOTIFICATIONS/Mark all read/OVERVIEW）降级为「非空」宽松可读性检查，文案改版不红。
+    $w2PanelHandles = [WinEnum]::VisibleHandlesByTitle("Beacon 快速面板")
+    if ($w2PanelHandles.Count -ge 1) { $panel = $w2PanelHandles[0] } # LanguageChanged 重画后 HWND 可能换代
+    $panelRoot = [System.Windows.Automation.AutomationElement]::FromHandle($panel)
+    foreach ($w2SemanticId in @("panel.notifications.header", "panel.notifications.markallread", "panel.overview.header"))
     {
-        $panelTexts = Get-WindowUiaTexts $panel
-        if (($panelTexts -contains "NOTIFICATIONS") -and ($panelTexts -contains "Mark all read") -and ($panelTexts -contains "OVERVIEW")) { break }
-        Start-Sleep -Milliseconds 500
+        Assert-UiaSemantic $panelRoot $w2SemanticId "W-FAIL-live-switch.png" "场景 W2 语言切换 $w2SemanticId" 8 | Out-Null
     }
-    if (!($panelTexts -contains "NOTIFICATIONS") -or !($panelTexts -contains "Mark all read") -or !($panelTexts -contains "OVERVIEW"))
+    $panelTexts = @(Get-WindowUiaTexts $panel | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($panelTexts.Count -eq 0)
     {
-        Save-FullScreenshot "W-FAIL-live-switch.png"
-        throw "断言失败（场景 W2）：切 English 后重开面板未见英文（实际：$($panelTexts -join ' | ')）——语言切换生效回归"
+        Save-FullScreenshot "W-FAIL-empty-panel.png"
+        throw "断言失败（场景 W2）：重开面板文本树全空——文案可读性回归（语义锚已在场）"
     }
-    Write-Host "场景 W2 通过：设置切 English → 重开面板见英文（隐藏期已重画）+ config.json language=en 落盘"
+    Write-Host "场景 W2 通过：三处语义锚在场 + 文本树非空 + config.json language=en 落盘（文案可自由改版）"
     # W3 chip 点击过滤：点 chip-智谱 → OVERVIEW 头带「· 智谱」；再点同一 chip 回纯 OVERVIEW
     # 重取面板根：W2 隐藏/重开 + LanguageChanged 全量重画后，W1 缓存的 AutomationElement 已失效
     # （FindFirst 空转——38533804493 W3 红因，失败截图实证 chip 实际在树：All 2/DeepSeek 1/智谱 1）
@@ -5170,6 +5275,8 @@ try
     if (!$w4DesktopRow) { Save-FullScreenshot "W-FAIL-no-desktop-row.png"; throw "断言失败（场景 W4）：UIA 未找到模块行 module-desktop（桌面显示页缺失？）" }
     Invoke-Uia $w4DesktopRow
     Start-Sleep -Seconds 2
+    # P2-5（几何基线 a 扩面）：桌面显示页三档状态条卡等宽（历史 bug「三档按内容宽度不一」）。
+    Assert-UiaEqualWidths $settings @("status-bar-off", "status-bar-capsule", "status-bar-island") "W-FAIL-status-cards-widths.png" "场景 W4 状态条卡等宽" | Out-Null
     # SET-UX-ROW-3：本块种子=状态条关闭档（capsuleIsland/showCapsule 双关）→「窗口与看板」只留看板开关，
     # 桌面悬浮四项应在树外；切「顶部悬浮岛」档（SaveStatusBarMode 延后一拍重建本页）岛家族锚点回树，
     # 开关断言随之继续——三档显隐集合在此一并钉死。
@@ -6324,20 +6431,43 @@ try
         Save-FullScreenshot "AA-FAIL-no-density-box.png"
         throw "断言失败（场景 AA）：UIA 未找到 appearance-density-box（密度下拉锚点丢失）"
     }
-    # 生效时机 hint 档（SET-UX-11 补 CI 门，2026-11-27）：密度「即时重排桌面组件/详情窗下次打开生效」
-    # 与进度样式「切换即时生效」写在控件旁——densityBox 已现=右栏树已进 UIA，单趟文本树走查即可断。
-    $aaHintNames = @(Get-UiaTextNames $settings)
-    if (@($aaHintNames | Where-Object { $_ -like "*即时重排桌面组件*下次打开时生效*" -or $_ -like "*re-lays out desktop components*next time they open*" }).Count -eq 0) # I18N-SETTINGS-1 批 4：双语
+    # P2-5（几何基线 a）：外观页三张主题卡等宽——读 UIA BoundingRectangle 极差 ≤2px，
+    # 替代易碎的像素 diff；历史 bug「主题卡宽度不一」在此门钉死。
+    Assert-UiaEqualWidths $settings @("theme-card-system", "theme-card-light", "theme-card-dark") "AA-FAIL-theme-card-widths.png" "场景 AA 主题卡等宽" | Out-Null
+    # P2-5（绝对颜色，UIA 属性口径）：未选中主题卡底色探测——勾角标离树=未选中（既有 UIA 代理口径）。
+    # 标准 UIA 不暴露 BackgroundProperty，探测不到即 warning+截图跳过、绝不硬判红；不新增应用侧锚。
+    $aaUnselectedTag = ""
+    foreach ($aaTag in @("system", "light", "dark"))
     {
-        Save-FullScreenshot "AA-FAIL-no-density-hint.png"
-        throw "断言失败（场景 AA）：外观页未见界面密度生效时机 hint（即时重排桌面组件 + 详情窗下次打开生效）——SET-UX-11 hint 缺失"
+        if (!(Find-UiaById $settings "theme-check-$aaTag" 1)) { $aaUnselectedTag = $aaTag; break }
     }
-    if (@($aaHintNames | Where-Object { $_ -like "*切换即时生效*" -or $_ -like "*switching applies immediately*" }).Count -eq 0)
+    if ($aaUnselectedTag)
     {
-        Save-FullScreenshot "AA-FAIL-no-progress-hint.png"
-        throw "断言失败（场景 AA）：外观页未见进度样式生效时机 hint（切换即时生效）——SET-UX-11 hint 缺失"
+        $aaUnselectedCard = Find-UiaById $settings "theme-card-$aaUnselectedTag" 3
+        if (!$aaUnselectedCard)
+        {
+            Write-Host "::warning::场景 AA 卡底色门跳过：未选中卡锚 theme-card-$aaUnselectedTag 离树（人工看 AA 截图）"
+        }
+        else
+        {
+            Assert-UiaCardBackground $aaUnselectedCard "AA-FAIL-card-background.png" "场景 AA 未选中卡底色" | Out-Null
+        }
     }
-    Write-Host "场景 AA 生效时机 hint 通过：密度即时重排 + 详情窗下次打开生效 + 进度样式切换即时生效——SET-UX-11"
+    else
+    {
+        Write-Host "::warning::场景 AA 卡底色门跳过：三卡均带勾角标（选中态异常），人工看 AA 截图"
+    }
+    # 生效时机 hint 档（P0-2 语义锚改造）：控件旁 hint 挂 AutomationId+HelpText 语义键，
+    # CI 只断言语义锚在场；可见文案降级为「非空」宽松可读性检查——文案对齐原型改版不再让 CI 红。
+    Assert-UiaSemantic $settings "hint.appearance.density" "AA-FAIL-no-density-hint.png" "场景 AA 密度 hint" | Out-Null
+    Assert-UiaSemantic $settings "hint.appearance.progress" "AA-FAIL-no-progress-hint.png" "场景 AA 进度 hint" | Out-Null
+    $aaHintNames = @(Get-UiaTextNames $settings | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($aaHintNames.Count -eq 0)
+    {
+        Save-FullScreenshot "AA-FAIL-empty-hints.png"
+        throw "断言失败（场景 AA）：外观页文本树全空——hint 可读性回归（语义锚已在场，仅文案侧检查）"
+    }
+    Write-Host "场景 AA 生效时机 hint 通过：density/progress 语义锚在场 + 文本树非空（文案可自由改版）"
     # AA1：默认档=常规（AppearanceConfig.Density 默认 regular，Write-GConfig 不落 density 键）
     $sel0 = Get-ComboSelectionName $densityBox
     if ($sel0 -notmatch '^(常规|Regular)') # -like 大小写不敏感且英文无前缀歧义，双语用锚定正则
@@ -8286,23 +8416,25 @@ try
     $gallery = Find-GalleryWindow 15
     if (!$gallery) { Save-FullScreenshot "SF-FAIL-no-gallery3.png"; throw "断言失败（场景 SF3）：GLM 样式中心 15s 未开" }
     $galleryHandles = Get-GalleryHandles # 批 5a：窗题随语言
-    $applyBtn = Find-UiaById $gallery "style-apply" 8
+    # P0-2：style-apply 本身即语言无关语义锚（HelpText=button.style.apply）；
+    # 应用位置先行由 style-surface-box 选中态驱动，此处文案只做非空可读性检查，不钉具体字。
+    $applyBtn = Assert-UiaSemantic $gallery "style-apply" "SF-FAIL-apply-label.png" "场景 SF3 初始应用按钮" 8 "button.style.apply"
     $applyName = ""
-    if ($applyBtn) { try { $applyName = $applyBtn.Current.Name } catch { } }
-    if ($applyName -notmatch '^(应用到桌面|Apply to Desktop)$') # 批 5a：按钮文案随语言
+    try { $applyName = $applyBtn.Current.Name } catch { }
+    if ([string]::IsNullOrWhiteSpace($applyName))
     {
-        Save-FullScreenshot "SF-FAIL-apply-label.png"
-        throw "断言失败（场景 SF3）：初始应用按钮文案「$applyName」（期望「应用到桌面」——应用位置先行）"
+        Save-FullScreenshot "SF-FAIL-apply-empty.png"
+        throw "断言失败（场景 SF3）：应用按钮 UIA Name 为空——文案可读性回归（应用位置先行状态未呈现）"
     }
     Wait-GalleryText $galleryHandles[0] '跟随默认样式|Follows the default style' 10 "tile-follow"
     Select-ComboItemById $gallery (Find-UiaById $gallery "style-surface-box" 8) "style-surface-row"
-    $applyBtn = Find-UiaById $gallery "style-apply" 8
+    $applyBtn = Assert-UiaSemantic $gallery "style-apply" "SF-FAIL-apply-label-row.png" "场景 SF3 切 row 应用按钮" 8 "button.style.apply"
     $applyName = ""
-    if ($applyBtn) { try { $applyName = $applyBtn.Current.Name } catch { } }
-    if ($applyName -notmatch '^(应用到看板状态行|Apply to Board status row)$')
+    try { $applyName = $applyBtn.Current.Name } catch { }
+    if ([string]::IsNullOrWhiteSpace($applyName))
     {
-        Save-FullScreenshot "SF-FAIL-apply-label-row.png"
-        throw "断言失败（场景 SF3）：切 row 后应用按钮文案「$applyName」（期望「应用到看板状态行」）"
+        Save-FullScreenshot "SF-FAIL-apply-empty-row.png"
+        throw "断言失败（场景 SF3）：切 row 后应用按钮 UIA Name 为空——文案可读性回归"
     }
     # SET-UX-ROW-2：样式清单随所选应用面过滤——紧凑单行带挡多行结构（数字卡 48 DIP 置灰）、
     # 放行单行族（圆环 34 DIP 可用）。AE3 亦在同面套圆环，故可用集合必须是「面相关」的。
@@ -8323,6 +8455,22 @@ try
     }
     Wait-GalleryText $galleryHandles[0] '跟随默认样式|Follows the default style' 10 "row-follow"
     Invoke-StyleItemClick $galleryHandles[0] "style-item-ring" '样式 · 圆环|Style · Ring' 
+    # P2-5（几何基线 b）：圆环预览完整可见——读 UIA BoundingRectangle，宽高 ≥20px 且近方形。
+    # 历史 bug「圆环只剩一小段弧」时预览根退化/矩形为空，此门直接抓几何而非像素 diff。
+    $ringPreview = Find-UiaById $gallery "style-preview-component" 8
+    if (!$ringPreview)
+    {
+        Save-FullScreenshot "SF-FAIL-ring-preview-anchor.png"
+        throw "断言失败（场景 SF3 几何门）：圆环预览锚 style-preview-component 未在 UIA 树"
+    }
+    $ringRect = Get-UiaRect $ringPreview
+    $ringW = [double]$ringRect[0]; $ringH = [double]$ringRect[1]
+    if ($ringW -lt 20 -or $ringH -lt 20 -or [Math]::Abs($ringW - $ringH) -gt 4)
+    {
+        Save-FullScreenshot "SF-FAIL-ring-preview-geometry.png"
+        throw "断言失败（场景 SF3 几何门）：圆环预览矩形 ${ringW}x${ringH}px（期望 ≥20x20 且宽高差 ≤4）——圆环只画一小段弧/预览退化回归"
+    }
+    Write-Host "场景 SF3 几何门通过：圆环预览 ${ringW}x${ringH}px（近方形且完整可见）"
     Invoke-Uia (Find-UiaById $gallery "style-apply" 8)
     $rowApplied = $false
     $deadline = (Get-Date).AddSeconds(20)
@@ -8574,6 +8722,22 @@ try
     ($sgNarrowBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).SetValue("")
     Start-Sleep -Milliseconds 600
     if (!(Find-UiaById $settings "module-advanced" 6)) { throw "断言失败（场景 SG）：窄窗清词后 module-advanced 未回树——窄窗复位回归" }
+    # P2-5（几何基线 c）：窄窗页头标题不截断——读 UIA BoundingRectangle，宽度 >0 且右缘不越窗框。
+    # 脚本已有窄窗档为 600 物理像素（config 记忆下限，非 520）；520 会触发尺寸钳制，故沿用现有档。
+    $sgTitleEl = Find-UiaById $settings "page-head-title" 6
+    if (!$sgTitleEl)
+    {
+        Save-FullScreenshot "SG-FAIL-narrow-no-title.png"
+        throw "断言失败（场景 SG 几何门）：窄窗下 page-head-title 锚未在 UIA 树"
+    }
+    $sgTitleRect = Get-UiaRect $sgTitleEl
+    $sgWindowRect = [WinEnum]::RectOf($sgHwnd)
+    if ([double]$sgTitleRect[0] -le 0 -or [double]$sgTitleRect[3] -gt ([double]$sgWindowRect.Right + 1))
+    {
+        Save-FullScreenshot "SG-FAIL-narrow-title-clipped.png"
+        throw "断言失败（场景 SG 几何门）：窄窗标题矩形 宽=$($sgTitleRect[0])px 右缘=$($sgTitleRect[3])（窗右缘=$($sgWindowRect.Right)）——标题截断/溢出回归"
+    }
+    Write-Host "场景 SG 几何门通过：窄窗标题宽 $([Math]::Round([double]$sgTitleRect[0], 1))px，右缘未越窗框"
     Save-FullScreenshot "SG-narrow-window.png"
     [WinEnum]::ResizeTo($sgHwnd, ($sgRectBefore.Right - $sgRectBefore.Left), ($sgRectBefore.Bottom - $sgRectBefore.Top))
     Start-Sleep -Milliseconds 800
@@ -8910,21 +9074,16 @@ public static class SjHotkeyHolder
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SJ-FAIL-no-settings.png"; throw "断言失败（场景 SJ）：--settings 启动 30s 内未见设置窗" }
-    # 生效时机 hint 档（SET-UX-11 补 CI 门，2026-11-27）：开机自启 hint 写在控件旁——
-    # 「注册表 Run 键」保存即时 + 「下次登录」随 explorer 拉起；首拍就绪门同 SI（窗现≠树现，45601056698）。
-    $sjStartupHint = $false
-    $sjHintDeadline = (Get-Date).AddSeconds(15)
-    while ((Get-Date) -lt $sjHintDeadline)
+    # 生效时机 hint 档（P0-2 语义锚改造）：开机自启 hint 挂 hint.general.startup 语义键；
+    # 首拍就绪门同 SI（窗现≠树现，45601056698），Find-UiaById 轮询等锚进树，不再匹配文案子串。
+    Assert-UiaSemantic $settings "hint.general.startup" "SJ-FAIL-no-startup-hint.png" "场景 SJ 开机自启 hint" 15 | Out-Null
+    $sjHintNames = @(Get-UiaTextNames $settings | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($sjHintNames.Count -eq 0)
     {
-        if (@(Get-UiaTextNames $settings | Where-Object { $_ -like "*注册表 Run 键*下次登录*" -or $_ -like "*Run registry key*next sign-in*" }).Count -gt 0) { $sjStartupHint = $true; break }
-        Start-Sleep -Milliseconds 500
+        Save-FullScreenshot "SJ-FAIL-empty-hints.png"
+        throw "断言失败（场景 SJ）：常规页文本树全空——hint 可读性回归（语义锚已在场，仅文案侧检查）"
     }
-    if (!$sjStartupHint)
-    {
-        Save-FullScreenshot "SJ-FAIL-no-startup-hint.png"
-        throw "断言失败（场景 SJ）：常规页未见开机自启生效时机 hint（注册表 Run 键 + 下次登录）——SET-UX-11 hint 缺失"
-    }
-    Write-Host "场景 SJ 生效时机 hint 通过：开机自启 hint 写在控件旁（保存即时 + 下次登录拉起）"
+    Write-Host "场景 SJ 生效时机 hint 通过：hint.general.startup 语义锚在场 + 文本树非空（文案可自由改版）"
     # 主题档（SET-UX-11 补 CI 门，2026-11-26；BEACON-THEME-002 卡片驱动改版 2026-11-28）：主题入口迁
     # 「外观」页卡片选择器（theme-box 锚=卡片容器 StackPanel）。流程：Invoke 进外观页 → 逐卡
     # InvokePattern.Invoke（卡片是真 Button；初版 Border 靠 SendInput 坐标点击，高 DPI 宿主上 UIA

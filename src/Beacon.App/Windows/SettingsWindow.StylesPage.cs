@@ -197,6 +197,7 @@ internal sealed partial class SettingsWindow
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(apply, "style-apply");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(apply, "button.style.apply"); // P0-2：语义键，文案随语言/位置变
         apply.Click += (_, _) => ApplySurfaceStyleChoice(_stylePending);
         var foot = new Grid { ColumnSpacing = 10 };
         foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });

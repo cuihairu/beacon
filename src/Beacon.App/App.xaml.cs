@@ -250,19 +250,19 @@ public partial class App : Application
             // 岛/胶囊消费面接组件中心（ISLAND-RING-1 扩围①）：勾掉的组件不进岛的灯/徽标/环/条/横幅
             //（Core CapsuleAggregateFilter 单源；托盘灯不受影响——聚合链恒走全量）
             capsule?.UpdateStatus(status); // 隐藏组件已在聚合源头过滤（StatusAggregator 隐藏集，ISLAND-RING-1）
-            tray.SetSeverity(status.Overall); // 托盘灯/提示不随胶囊窗存废——聚合链恒走
+            // 托盘灯口径统一：Info 归 Ok，纯 Info 不再上蓝灯（与看板 chip/岛灯同口径）。
+            tray.SetSeverity(StatusFacts.Normalize(status.Overall)); // 托盘灯/提示不随胶囊窗存废——聚合链恒走
             tray.SetTip(BuildTrayTip(status));
             // ISLAND-D3 岛上下文采样（同 BuildTrayTip 计数口径）：环/条份额=ok 占比、徽标=warn+err
-            var ok = status.Counts.GetValueOrDefault(Severity.Success) + status.Counts.GetValueOrDefault(Severity.Info);
-            var warn = status.Counts.GetValueOrDefault(Severity.Warning);
-            var error = status.Counts.GetValueOrDefault(Severity.Error) + status.Counts.GetValueOrDefault(Severity.Critical);
+            var (ok, warn, error) = StatusFacts.Counts(
+                status.Counts.SelectMany(kv => Enumerable.Repeat(kv.Key, kv.Value)));
             var total = ok + warn + error;
             // BEACON-ISLAND-AA-1 B2：无数据（total==0）份额归 0 + NoData 标记——空轨道才是真值，
             // 旧 1.0 兜底把零数据画成整圆/满条=假健康（Core IslandAggregateFacts 单源）。
             _islandOkShare = IslandAggregateFacts.OkShare(ok, warn, error);
             _islandNoData = IslandAggregateFacts.NoData(ok, warn, error);
             _islandAbnormal = warn + error;
-            _islandOverall = status.Overall;
+            _islandOverall = StatusFacts.Normalize(status.Overall);
             RecomputeIsland();
         }));
         // 悬浮岛未读徽标喂数（§7 Phase 2）：通知引擎出新记录即刷新（UnreadCount 现读，标记已读回放同链生效）
@@ -301,7 +301,7 @@ public partial class App : Application
         {
             _logger.LogInformation("showCapsule=false：胶囊窗不实例化（置顶窗零残留，UIA 友好）。");
         }
-        tray.SetSeverity(snapshot.Overall);
+        tray.SetSeverity(StatusFacts.Normalize(snapshot.Overall)); // Info 归 Ok，与聚合订阅链同口径
         tray.SetTip(BuildTrayTip(snapshot));
         runtime.Host.Start();
         _activePollInterval = runtime.Config.App.PollIntervalSeconds; // 与调度器在用值对齐（设置改动检测基线）
@@ -444,7 +444,7 @@ public partial class App : Application
             // B-805：调色即时生效——托盘/胶囊/L0 用最新快照按新色表重渲染（UiPalette 实时读 config）
             var snapshot = runtime.Aggregator.Snapshot();
             capsule?.UpdateStatus(snapshot); // 隐藏组件已在聚合源头过滤（ISLAND-RING-1）
-            tray.SetSeverity(snapshot.Overall);
+            tray.SetSeverity(StatusFacts.Normalize(snapshot.Overall)); // Info 归 Ok，与聚合订阅链同口径
             tray.SetTip(BuildTrayTip(snapshot));
             // L0 重建两宿主各自兜异常：面板重建失败若拖着悬浮窗不重建（或反之），
             // 单点异常即造成残留窗——各救各的（2026-10-09 白板残留批教训）。
@@ -620,9 +620,8 @@ public partial class App : Application
     /// <summary>托盘提示文本（B-503）：分级计数 + 离线连接数。</summary>
     private static string BuildTrayTip(Beacon.Core.Events.AggregateStatusChanged status)
     {
-        var ok = status.Counts.GetValueOrDefault(Beacon.Core.Models.Severity.Success) + status.Counts.GetValueOrDefault(Beacon.Core.Models.Severity.Info);
-        var warn = status.Counts.GetValueOrDefault(Beacon.Core.Models.Severity.Warning);
-        var error = status.Counts.GetValueOrDefault(Beacon.Core.Models.Severity.Error) + status.Counts.GetValueOrDefault(Beacon.Core.Models.Severity.Critical);
+        var (ok, warn, error) = StatusFacts.Counts(
+            status.Counts.SelectMany(kv => Enumerable.Repeat(kv.Key, kv.Value)));
         var tip = $"Beacon · {ok} ok / {warn} warn / {error} error";
         return status.OfflineConnections > 0 ? $"{tip} · {status.OfflineConnections} offline" : tip;
     }

@@ -102,9 +102,9 @@ public sealed partial class CapsuleWindow
     /// + 离线行内联标注（§6.2.6，BEACON-PROTO-001）。计数文案格式是 Q 场景 UIA 断言锚（「2 ok」「1 ok · 1 err」），不动。</summary>
     public void UpdateStatus(AggregateStatusChanged status)
     {
-        var ok = status.Counts.GetValueOrDefault(Severity.Success) + status.Counts.GetValueOrDefault(Severity.Info);
-        var warn = status.Counts.GetValueOrDefault(Severity.Warning);
-        var error = status.Counts.GetValueOrDefault(Severity.Error) + status.Counts.GetValueOrDefault(Severity.Critical);
+        // 分级计数统一走 Core StatusFacts（Success+Info=ok；岛/托盘/看板同口径）。
+        var (ok, warn, error) = StatusFacts.Counts(
+            status.Counts.SelectMany(kv => Enumerable.Repeat(kv.Key, kv.Value)));
         var parts = new List<string>();
         if (ok > 0)
         {
@@ -122,7 +122,9 @@ public sealed partial class CapsuleWindow
 
         // 灯/晕/环三面同色（UiPalette 实时读 config——G4/G5 改色即变色链不动）；换色走 MotionEngine
         // 过渡（off 档瞬时直设），级别抬升再叠一次 Flash（full 档）
-        var lightColor = _palette.SeverityColor(status.Overall);
+        // 整体灯色按归一化级别：纯 Info 归 Success 上绿灯，与「N ok」计数口径一致。
+        var lightColor = _palette.SeverityColor(
+            StatusFacts.ToSeverity(StatusFacts.Classify(warn, error)));
         _motion.TransitionFill(OverallLight, lightColor);
         OverallHalo.Fill = new SolidColorBrush(ThemeColors.Halo(lightColor, 64));
         var total = ok + warn + error;
@@ -133,11 +135,12 @@ public sealed partial class CapsuleWindow
             // 经典形态健康环照旧（岛收起态由进度环/条组件扛状态，ISLAND-RING-1）
             HealthRing.Content = StatusRing.Build(16, 2.5, _ringRatio, lightColor);
         }
-        if (status.Overall > _lastOverall)
+        var normalizedOverall = StatusFacts.Normalize(status.Overall); // Info 归 Ok，Success↔Info 间切换不触发抬升动画
+        if (normalizedOverall > _lastOverall)
         {
             _motion.Flash(OverallLight);
         }
-        _lastOverall = status.Overall;
+        _lastOverall = normalizedOverall;
         _abnormalCount = warn + error; // 岛徽标异常计数（未读优先级更高，RefreshBadge 裁决）
         RefreshBadge(); // 岛进度面重建（环色随级别、份额随 ok 占比、计数=未读/异常）
         IslandTrace($"status ok={ok} warn={warn} err={error} ratio={_ringRatio:F2} unread={_unreadCount} " +

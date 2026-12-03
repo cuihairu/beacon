@@ -82,23 +82,19 @@ public sealed partial class QuickPanelWindow
 
     private void UpdateHeader()
     {
-        var warn = _states.Values.Count(s => s.Severity == Severity.Warning);
-        var error = _states.Values.Count(s => s.Severity >= Severity.Error);
+        // 聚合状态口径统一走 Core StatusFacts（Success+Info=ok，Info 归一化为 Success）；
+        // 原先此处 Max=Info 上蓝灯而文案说「正常」，与岛/托盘口径漂移。
+        var (_, warn, error) = StatusFacts.Counts(_states.Values.Select(s => s.Severity));
         OverallSummary.Text = warn == 0 && error == 0
             ? UiStrings.BoardAllClear
             : string.Format(UiStrings.BoardWarnError, warn, error);
-        // B3：Info 归 ok（与 App.xaml.cs:256 / CapsuleWindow.StatusFaces.cs 的 Success+Info 同口径）。
-        // 原先纯 Info 时 Max=Info→SeverityColor(Info)=AccentFill 蓝，与「正常」文案 + 原型 chip.good 绿冲突。
-        var overall = _states.Values.Count == 0
-            ? Severity.Success
-            : _states.Values.Max(s => s.Severity == Severity.Info ? Severity.Success : s.Severity);
+        var overall = StatusFacts.ToSeverity(StatusFacts.Classify(warn, error));
         var overallColor = _palette.SeverityColor(overall);
         OverallLight.Fill = new SolidColorBrush(overallColor);
 
         // v2 看板状态头：当前状态 chip（色随聚合级别）+ 额度读数（取最近有进度的组件，不造数）
-        BoardStatusText.Text = error > 0
-            ? UiStrings.BoardStatusError
-            : warn > 0 ? UiStrings.BoardStatusWarn : UiStrings.BoardStatusNormal;
+        // 三态文案由 Core StatusFacts 单点裁决，与灯色同源（Info 归 Ok）。
+        BoardStatusText.Text = StatusFacts.Text(StatusFacts.Classify(warn, error));
         BoardStatusChip.Background = new SolidColorBrush(ThemeColors.Halo(overallColor, IsDarkTheme ? (byte)56 : (byte)34));
         BoardStatusText.Foreground = new SolidColorBrush(overallColor);
         BoardQuotaText.Text = QuotaReadout();

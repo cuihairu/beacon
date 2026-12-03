@@ -433,9 +433,9 @@ internal sealed partial class SettingsWindow
         _appearanceLegacyContent = legacy;
 
         return V2Card(
-            V2Row(UiStrings.PageV2DensityHeader, UiStrings.PageV2DensityHint, _densityBox),
+            V2Row(UiStrings.PageV2DensityHeader, UiStrings.PageV2DensityHint, _densityBox, semanticId: "hint.appearance.density"),
             V2Row(UiStrings.PageV2MotionHeader, UiStrings.PageAnimationDesc, _motionModeBox),
-            V2Row(UiStrings.PageV2ProgressHeader, UiStrings.PageV2ProgressHint, _progressStyleBox));
+            V2Row(UiStrings.PageV2ProgressHeader, UiStrings.PageV2ProgressHint, _progressStyleBox, semanticId: "hint.appearance.progress"));
     }
 
     private void SaveSeverityColor(string key, string text)

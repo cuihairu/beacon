@@ -424,6 +424,7 @@ internal sealed class SampleGalleryWindow : Window
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         AutomationProperties.SetAutomationId(apply, "style-apply"); // CI：应用动作
+        AutomationProperties.SetHelpText(apply, "button.style.apply"); // P0-2：语言无关语义键，文案改版不影响断言
         _applyButton = apply;
         apply.Click += OnApplyToSettings;
         editor.Children.Add(apply);
@@ -886,7 +887,11 @@ internal sealed class SampleGalleryWindow : Window
         // 定向预览传真实状态（可空——空状态即「等待数据」占位，不给样例假值）；通用预览用中性样例
         var previewState = targeted ? _targetState : PreviewState();
         _previewHost.Children.Clear();
-        _previewHost.Children.Add(ComponentSurfaceRenderer.Render(instance, previewState, _palette));
+        var rendered = ComponentSurfaceRenderer.Render(instance, previewState, _palette);
+        // P2-5：预览根挂稳定锚——几何断言读 BoundingRectangle，圆环模板即此根（30×30 方形）。
+        // 不设 Name：读数类模板的 UIA Name 就是可见百分比，覆盖会破坏既有文本断言。
+        AutomationProperties.SetAutomationId(rendered, "style-preview-component");
+        _previewHost.Children.Add(rendered);
 
         _jsonHeader.Text = UiStrings.GalleryJsonHeader(surface);
         _jsonBox.Text = BeaconJson.Serialize(

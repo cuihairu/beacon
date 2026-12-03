@@ -36,8 +36,36 @@ public sealed class UiStringsProviderTextTests
     [Fact]
     public void ProviderCapabilities_MatchImplementation()
     {
-        Assert.Contains("no build progress percentage", UiStrings.ProviderReadsText("jenkins"));
+        // (a) 能力 token 与真实实现对齐：断言稳定 token，不再逐 provider 硬编码长句。
+        var jenkins = ProviderCapabilities.Of("jenkins");
+        Assert.Contains("build-status", jenkins.ReadsTokens);
+        Assert.DoesNotContain("progress", jenkins.ReadsTokens); // 无构建进度百分比
+        Assert.Contains("exhaustion-only", ProviderCapabilities.Of("qwen").ReadsTokens);
+        Assert.Contains("private-feed-token", ProviderCapabilities.Of("herald").ReadsTokens);
+        Assert.Equal("console-cookie", ProviderCapabilities.Of("mimo").CredentialKind);
+        Assert.Equal(4, ProviderCapabilities.Of("mimo").FallbackTiers.Count);
+        Assert.Contains("litellm-gateway", ProviderCapabilities.Of("mimo").FallbackTiers);
+        Assert.Equal(4, ProviderCapabilities.Of("qwen").FallbackTiers.Count);
         Assert.DoesNotContain("Jenkins build dispatch", UiStrings.PageActionsOriginActiveDesc);
+
+        // (b) 派生文案由 token 片段拼出，片段双语齐全且已登记 provider 的文案确实包含它们。
+        foreach (var key in new[]
+        {
+            "capability.reads.build-status", "capability.reads.exhaustion-only",
+            "capability.reads.plan-windows", "capability.reads.key-or-cookie",
+            "capability.reads.private-feed-token", "capability.credential.console-cookie",
+            "capability.fallback.litellm-gateway",
+        })
+        {
+            Assert.False(string.IsNullOrWhiteSpace(UiStrings.Get(key)), key);
+        }
+        Assert.Contains(UiStrings.Get("capability.reads.build-status"), UiStrings.ProviderReadsText("jenkins"));
+        Assert.Contains(UiStrings.Get("capability.reads.exhaustion-only"), UiStrings.ProviderReadsText("qwen"));
+        Assert.Contains(UiStrings.Get("capability.reads.plan-windows"), UiStrings.ProviderReadsText("kimi"));
+        Assert.Contains(UiStrings.Get("capability.fallback.litellm-gateway"), UiStrings.ProviderReadsText("mimo"));
+        Assert.Contains(UiStrings.Get("capability.credential.console-cookie"), UiStrings.ProviderReadsText("mimo"));
+        // 派生短句仍覆盖原测试钉过的所有关键词（能力关键词随 token 片段走，不再逐 provider 复制长句）
+        Assert.Contains("no build progress percentage", UiStrings.ProviderReadsText("jenkins"));
         Assert.Contains("exhaustion-only", UiStrings.ProviderReadsText("qwen"));
         Assert.Contains("plan", UiStrings.ProviderReadsText("kimi"));
         Assert.Contains("Cookie", UiStrings.ProviderReadsText("kimi"));
@@ -45,12 +73,17 @@ public sealed class UiStringsProviderTextTests
         Assert.Contains("Cookie", UiStrings.ProviderReadsText("mimo"));
 
         UiStrings.SetLanguage("zh");
+        Assert.Contains(UiStrings.Get("capability.reads.build-status"), UiStrings.ProviderReadsText("jenkins"));
+        Assert.Contains(UiStrings.Get("capability.reads.exhaustion-only"), UiStrings.ProviderReadsText("qwen"));
+        Assert.Contains(UiStrings.Get("capability.reads.plan-windows"), UiStrings.ProviderReadsText("kimi"));
+        Assert.Contains(UiStrings.Get("capability.reads.private-feed-token"), UiStrings.ProviderReadsText("herald"));
+        Assert.Contains(UiStrings.Get("capability.fallback.litellm-gateway"), UiStrings.ProviderReadsText("mimo"));
         Assert.Contains("无构建进度百分比", UiStrings.ProviderReadsText("jenkins"));
-        Assert.DoesNotContain("Jenkins 触发打包", UiStrings.PageActionsOriginActiveDesc);
         Assert.Contains("仅判耗尽", UiStrings.ProviderReadsText("qwen"));
         Assert.Contains("套餐窗", UiStrings.ProviderReadsText("kimi"));
         Assert.Contains("LiteLLM", UiStrings.ProviderReadsText("mimo"));
         Assert.Contains("私密 feed 令牌", UiStrings.ProviderReadsText("herald"));
+        Assert.DoesNotContain("Jenkins 触发打包", UiStrings.PageActionsOriginActiveDesc);
         UiStrings.SetLanguage("en"); // 收尾复位
     }
 

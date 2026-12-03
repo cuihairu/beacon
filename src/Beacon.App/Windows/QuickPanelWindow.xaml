@@ -97,7 +97,8 @@
                         <ScrollViewer Grid.Row="3" VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
                             <StackPanel Spacing="6">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <TextBlock x:Name="OverviewHeader" Text="OVERVIEW" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" />
+                                    <TextBlock x:Name="OverviewHeader" Text="OVERVIEW" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80"
+                                               AutomationProperties.AutomationId="panel.overview.header" AutomationProperties.HelpText="panel.overview.header" />
                                     <TextBlock x:Name="OverviewCount" Foreground="{ThemeResource TextFillColorTertiaryBrush}" FontSize="11" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <ItemsRepeater x:Name="SourceCounts">
@@ -129,7 +130,8 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="BoardTitle" Text="看板" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock x:Name="BoardTitle" Text="看板" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="panel.board.title" AutomationProperties.HelpText="panel.board.title" />
                         <Border Grid.Column="1" x:Name="BoardStatusChip" CornerRadius="{StaticResource RadiusPill}"
                                 Padding="8,1,8,2" VerticalAlignment="Center">
                             <TextBlock x:Name="BoardStatusText" FontSize="11" />
@@ -208,7 +210,8 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" x:Name="NotificationsHeader" Text="通知" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" />
+                            <TextBlock Grid.Column="0" x:Name="NotificationsHeader" Text="通知" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80"
+                                       AutomationProperties.AutomationId="panel.notifications.header" AutomationProperties.HelpText="panel.notifications.header" />
                             <HyperlinkButton
                                 Grid.Column="1"
                                 x:Name="NotificationsToggleButton"
@@ -222,6 +225,8 @@
                                 Content="Mark all read"
                                 FontSize="11"
                                 Padding="4,0,4,0"
+                                AutomationProperties.AutomationId="panel.notifications.markallread"
+                                AutomationProperties.HelpText="panel.notifications.markallread"
                                 Click="OnMarkAllRead" />
                         </Grid>
                         <!-- B1：有记录且全部已读时列表仍保留历史记录可读，另起一行 banner 给「通知已全部已读」

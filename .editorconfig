@@ -19,3 +19,11 @@ csharp_style_namespace_declarations = file_scoped:suggestion
 csharp_style_prefer_collection_expressions = true:suggestion
 csharp_style_var_when_type_is_apparent = true:suggestion
 dotnet_sort_system_directives_first = true
+
+# --- 死代码门禁（P2-6）---
+# IDE0051: private 成员从未被使用；IDE0052: private 字段赋值后从未被读取。
+# 二者由 Roslyn 语义模型判定，能正确识别反射/partial/generated code，误报率低。
+# 需要 Directory.Build.props 中 EnforceCodeStyleInBuild=true 才会在 build 时 emit。
+# 存量结果由 tools/quality/deadcode-baseline.txt 吸收，check_deadcode.py 只拦截新增。
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning

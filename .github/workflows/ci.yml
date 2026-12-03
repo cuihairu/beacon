@@ -9,7 +9,8 @@ on:
       - 'LICENSE'
       - '.gitignore'
       - '*.svg'
-      - '.editorconfig'
+      # 注意：不要忽略 .editorconfig——死代码门禁依赖其中的 IDE0051/IDE0052 设置，
+      # 单独改配置也必须触发 CI 重跑门禁。
   pull_request:
     paths-ignore:
       - '**.md'
@@ -17,7 +18,7 @@ on:
       - 'LICENSE'
       - '.gitignore'
       - '*.svg'
-      - '.editorconfig'
+      # 同上：.editorconfig 改动需触发死代码门禁，不列入忽略。
 permissions:
   contents: read
 jobs:
@@ -31,8 +32,25 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Setup Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.x'
+
+      # P1-3：UiStrings 单一词表漂移门——生成文件与反向提取都必须与 ui-strings.json 一致。
+      # 任何手改 UiStrings.Generated.cs 或漏跑生成器都会在这里被拦住。
+      - name: UiStrings drift gate
+        run: |
+          python tools/i18n/gen-ui-strings.py --check
+          python tools/i18n/extract-ui-strings.py --check
+
       - name: Build
         run: dotnet build Beacon.sln -c Release
+
+      # P2-6：死代码门禁——全量重建收集 Roslyn IDE0051/IDE0052，仅拦 baseline 之外的新增项。
+      # 必须放在 Build 之后：让真实编译错误由 Build 直接报告，而不是在此处被包装成「结果不可信」。
+      - name: Dead code gate
+        run: python tools/quality/check_deadcode.py
 
       - name: Test
         run: dotnet test Beacon.sln -c Release --no-build --collect "XPlat Code Coverage" --results-directory TestResults

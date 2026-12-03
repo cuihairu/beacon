@@ -84,10 +84,14 @@ internal sealed partial class SettingsWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_lowPowerToggle, "low-power-poll-toggle");
         _lowPowerToggle.Toggled += (_, _) => SaveLowPowerPolling();
 
+        // P0-2：生效时机 hint 挂语言无关语义锚，CI 只读语义键、不再依赖「注册表 Run 键/下次登录」文案。
+        var startupHint = FieldHint(UiStrings.PageGeneralStartupHint);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(startupHint, "hint.general.startup");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(startupHint, "hint.general.startup");
         page.Children.Add(V2SectionHead(UiStrings.PageGeneralSectionStart, UiStrings.PageGeneralSectionStartNote));
         page.Children.Add(V2Card(
             V2Row(UiStrings.PageGeneralStartupHeader, UiStrings.PageGeneralStartupDesc, _startupToggle,
-                FieldHint(UiStrings.PageGeneralStartupHint)),
+                startupHint),
             V2Row(UiStrings.PageGeneralHotkeyHeader, UiStrings.PageGeneralHotkeyDesc, _hotkeyBox, _hotkeyFeedback),
             V2Row(UiStrings.SettingsLanguage, UiStrings.PageGeneralLanguageDesc, _languageBox)));
 

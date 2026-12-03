@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <!-- 死代码门禁 P2-6：让 .editorconfig 中的 IDE0051/IDE0052 随 build emit；
+         存量由 tools/quality/deadcode-baseline.txt 吸收，见 tools/quality/README.md -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 </Project>
