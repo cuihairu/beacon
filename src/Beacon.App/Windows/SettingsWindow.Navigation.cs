@@ -81,7 +81,7 @@ internal sealed partial class SettingsWindow
         new("appearance", "appearance-motion-mode-box", ["动效", "动画", "motion", "animation"]),
         new("appearance", "appearance-motion-intensity", ["动效强度", "动画强度", "motion intensity"]),
         new("appearance", "appearance-color-info", ["级别色", "状态颜色", "颜色覆盖", "level colors", "color override"]),
-        new("appearance", "appearance-density-box", ["密度", "density"]),
+        new("appearance", "appearance-density-box", ["密度", "间距", "组件间距", "density", "spacing"]),
         new("appearance", "appearance-progress-style-box", ["额度显示方式", "进度条", "圆池", "注水桶", "水桶", "progress style", "progress bar"]),
         new("components", "", ["组件中心", "显隐", "上岛", "传统渲染", "组件树", "components"]),
         new("actions", "", ["自定义动作", "动作", "打包", "webhook", "actions"]),

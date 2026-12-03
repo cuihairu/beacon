@@ -343,7 +343,11 @@ public static class UiStrings
         ["actions.name"] = "Button label",
         ["actions.namePlaceholder"] = "e.g. Trigger build",
         ["actions.confirm"] = "Confirm before running",
-        ["actions.scope"] = "Limit to widget types (empty = all widgets)",
+        ["actions.scope"] = "Scope decides where the button appears: all widgets, a widget type, or a connection.",
+        ["actions.scope.mode"] = "Apply to",
+        ["actions.scope.all"] = "All widgets",
+        ["actions.scope.type"] = "Widget type",
+        ["actions.scope.connection"] = "Connection",
         ["actions.url"] = "URL",
         ["actions.method"] = "Method (default GET)",
         ["actions.body"] = "Body (optional)",
@@ -357,6 +361,7 @@ public static class UiStrings
         ["actions.needUrl"] = "✗ Enter a URL.",
         ["actions.needCommand"] = "✗ Enter a command.",
         ["actions.saved"] = "✓ Action \"{0}\" saved — open a tile's detail window to see the button.",
+        ["actions.unnamed"] = "Unnamed action",
         ["actions.needsConfirm"] = "confirm",
         ["actions.listEmpty"] = "No custom actions yet. Saved actions appear in the ACTIONS section of a widget's detail window.",
         ["actions.noSignals"] = "No widget type currently declares available actions.",
@@ -383,6 +388,7 @@ public static class UiStrings
         ["widget.interval.3600"] = "1 hour",
         ["widget.color"] = "Color override (optional #RRGGBB, applies to the status light)",
         ["widget.pin"] = "Pin to desktop",
+        ["widget.unpin"] = "Unpin from desktop",
         ["widget.add"] = "Add widget",
         ["widget.inheritHint"] = "Refresh inheritance: this widget's refresh rate > global default refresh interval (General page) > refresh tier; the \"manual refresh\" tier only fetches when you click refresh. When fetches fail repeatedly the runtime retries with exponential backoff and returns to the configured cadence once it recovers — backoff is not the configured rate.",
         ["widget.fieldDefault"] = "Default",
@@ -515,7 +521,7 @@ public static class UiStrings
         ["page.sources.serviceWidgets"] = "{0} widget(s)",
         ["page.sources.serviceNoWidget"] = "No widgets yet",
         ["page.sources.addService"] = "Add service",
-        ["page.sources.addServicePick"] = "Pick an unconnected service in the list to start.",
+        ["page.sources.addServicePick"] = "Every provider already has a connection — select a service card below to edit one.",
         ["page.sources.detailEmpty"] = "Select a service above to configure its connection.",
         // SOURCES-UX：详情区分节标题（原型 §sources 的「连接设置 / 刷新频率」面板语言）
         ["page.sources.connectionsTitle"] = "Connections",
@@ -546,7 +552,7 @@ public static class UiStrings
         ["page.style.poolDesc"] = "Ratio shown as water level",
         ["page.style.aquariumDesc"] = "Whole-tile bucket, water fills left to right",
         ["page.style.previewTitle"] = "Preview",
-        ["page.style.reset"] = "Reset to default",
+        ["page.style.reset"] = "Restore default here",
         ["page.animation.desc"] = "Falls back automatically when Windows reduces motion.",
         ["page.style.applyHint"] = "Choose a style, then apply it to this location.",
         ["page.style.qualityEmptyDesc"] = "Waiting for usable data before showing a ratio.",
@@ -577,6 +583,11 @@ public static class UiStrings
         ["page.components.openStyle"] = "Open widget styles",
         ["page.components.timeline"] = "Board timeline",
         ["page.components.placements"] = "Desktop · Island · Detail",
+        ["page.components.placement.desktop"] = "Desktop",
+        ["page.components.placement.island"] = "Island",
+        ["page.components.placement.board"] = "Board",
+        ["page.components.placement.detail"] = "Detail",
+        ["page.components.style.byCapability"] = "By data capability",
         ["page.components.colWidget"] = "Widget",
         ["page.components.colSource"] = "Source",
         ["page.components.colCapability"] = "Data capability",
@@ -673,6 +684,8 @@ public static class UiStrings
         ["page.advanced.log"] = "Diagnostic log",
         ["page.advanced.logDesc"] = "Inspect connection, fetch and display errors.",
         ["page.advanced.rulesOpen"] = "Open rules",
+        ["page.advanced.logOpen"] = "Open log",
+        ["page.advanced.logOpened"] = "Log folder opened",
         ["page.advanced.resetLayout"] = "Reset layout",
         ["page.advanced.resetLayoutDesc"] = "Only resets desktop positions; connections and widgets are kept.",
         // V2-STAGE-1：桌面实况（浮游岛/桌面/看板/详情/主动触发）
@@ -694,6 +707,11 @@ public static class UiStrings
         ["page.style.surface.board"] = "Board",
         ["page.style.surface.boardHint"] = "Current state & events",
         ["page.style.surface.detail"] = "Widget detail",
+        // 位置短名（原型 tabs/Apply/预览标题）：四位置对照卡仍用上面的长名。
+        ["page.style.surface.desktop.short"] = "Desktop",
+        ["page.style.surface.island.short"] = "Island",
+        ["page.style.surface.board.short"] = "Board status row",
+        ["page.style.surface.detail.short"] = "Detail",
         ["page.style.surface.detailHint"] = "Details & actions",
         ["page.style.surface.desktopFoot"] = "Clicking drills down; it never runs an action.",
         ["page.style.surface.islandFoot"] = "Expands into rows; no confirmation actions here.",
@@ -853,18 +871,23 @@ public static class UiStrings
         ["page.desktop.status.capsule.title"] = "Bottom-right capsule",
         ["page.desktop.status.capsule.subtitle"] = "Shows overall status",
         ["page.desktop.status.island.title"] = "Top floating island",
-        ["page.desktop.status.island.subtitle"] = "Optional displayed components",
+        ["page.desktop.status.island.subtitle"] = "Shows selected components",
+        // 分区头 modeText（原型 JS:602）——与卡片副题各自独立，避免与选中档副题重复。
+        ["page.desktop.status.modeText.off"] = "Tray entry only",
+        ["page.desktop.status.modeText.capsule"] = "Overall status at bottom right",
+        ["page.desktop.status.modeText.island"] = "Scannable components at the top",
         ["page.desktop.windowsTitle"] = "Windows & board",
-        ["page.desktop.layoutHeader"] = "Desktop component layout (applies after restart)",
+        ["page.desktop.layoutHeader"] = "Desktop component layout",
         ["page.desktop.layout.panel"] = "Grouped in one window",
         ["page.desktop.layout.floating"] = "Supported components in their own windows",
-        ["page.desktop.layoutHint"] = "After switching to separate windows, the remaining components can stay in the shared panel.",
+        ["page.desktop.layoutHint"] = "Applies after restart.",
         ["page.desktop.numericHeader"] = "Show numbers & quotas on desktop",
         ["page.desktop.numericHint"] = "Applies to both the shared panel and separate windows.",
         ["page.desktop.boardHeader"] = "Allow opening the board",
         ["page.desktop.boardHint"] = "Open with {0}, the tray menu or the floating island.",
         ["page.desktop.opacityHeader"] = "Window opacity",
-        ["page.desktop.edgeHint"] = "Dragging the desktop panel to a screen edge collapses it to a strip (shared panel only; separate floating windows do not collapse).",
+        ["page.desktop.edge.title"] = "Collapse panel at screen edge",
+        ["page.desktop.edgeHint"] = "Collapses to a strip when dragged to a screen edge.",
         ["page.desktop.hiddenCapsule"] = "The current \"Bottom-right capsule\" mode has no desktop floating components; desktop component layout / numbers toggle / edge collapse are hidden; switch back to \"Top floating island\" to restore them.",
         ["page.desktop.hiddenOff"] = "The current \"Off\" mode has no floating windows; desktop floating settings are hidden; switch back to \"Top floating island\" or \"Bottom-right capsule\" to restore them.",
         ["page.theme.title"] = "Theme",
@@ -874,6 +897,10 @@ public static class UiStrings
         ["page.theme.card.system"] = "Follow system",
         ["page.theme.card.light"] = "Light",
         ["page.theme.card.dark"] = "Dark",
+        // 主题卡副标题（原型 §336-338）。
+        ["page.theme.card.system.sub"] = "Follows the Windows theme",
+        ["page.theme.card.light.sub"] = "Light background, dark text",
+        ["page.theme.card.dark.sub"] = "Dark background, light text",
         ["page.theme.checkName"] = "{0} selected badge",
         ["page.theme.swatch.brand"] = "Brand",
         ["page.theme.swatch.accent"] = "Accent",
@@ -892,6 +919,15 @@ public static class UiStrings
         ["page.theme.colorSaved"] = "✓ {0} saved.",
         ["page.theme.reset"] = "Reset to defaults",
         ["page.theme.resetDone"] = "✓ Reset to the default palette.",
+        // V2「整体节奏」三行（原型 §343-345）：旧词条保留给折叠区/搜索，主面改用以下专用词。
+        ["page.v2.density.header"] = "Component spacing",
+        ["page.v2.density.hint"] = "Affects the spacing between desktop components. Changing this re-lays out desktop components immediately; detail windows already open pick it up next time they open.",
+        ["page.v2.motion.header"] = "Animation",
+        ["page.v2.motion.mode.full"] = "Full animations",
+        ["page.v2.motion.mode.reduced"] = "Reduce continuous animations",
+        ["page.v2.motion.mode.off"] = "Turn off animations",
+        ["page.v2.progress.header"] = "Default quota style",
+        ["page.v2.progress.hint"] = "Affects quota components without their own setting. Switching applies immediately.",
         ["page.motion.modeHeader"] = "Motion level",
         ["page.motion.mode.full"] = "Full",
         ["page.motion.mode.reduced"] = "Reduced (default)",
@@ -1657,7 +1693,11 @@ public static class UiStrings
         ["actions.name"] = "按钮名",
         ["actions.namePlaceholder"] = "如：触发打包",
         ["actions.confirm"] = "执行前确认",
-        ["actions.scope"] = "限定组件类型（可空 = 全部组件可见）",
+        ["actions.scope"] = "作用范围决定按钮出现在哪里：全部组件、指定组件类型或指定连接。",
+        ["actions.scope.mode"] = "作用范围",
+        ["actions.scope.all"] = "所有组件",
+        ["actions.scope.type"] = "指定组件类型",
+        ["actions.scope.connection"] = "指定连接",
         ["actions.url"] = "URL",
         ["actions.method"] = "Method（默认 GET）",
         ["actions.body"] = "Body（可空）",
@@ -1671,6 +1711,7 @@ public static class UiStrings
         ["actions.needUrl"] = "✗ 请填写 URL。",
         ["actions.needCommand"] = "✗ 请填写命令。",
         ["actions.saved"] = "✓ 动作「{0}」已保存——点悬浮 tile 打开详情窗即可看到按钮。",
+        ["actions.unnamed"] = "未命名动作",
         ["actions.needsConfirm"] = "需确认",
         ["actions.listEmpty"] = "尚无自定义动作。保存后出现在组件详情窗（点悬浮 tile）的 ACTIONS 区。",
         ["actions.noSignals"] = "当前没有组件声明可用动作。",
@@ -1697,6 +1738,7 @@ public static class UiStrings
         ["widget.interval.3600"] = "1 小时",
         ["widget.color"] = "颜色覆盖（可选 #RRGGBB，作用于状态灯）",
         ["widget.pin"] = "添加到桌面（钉选）",
+        ["widget.unpin"] = "从桌面取消钉选",
         ["widget.add"] = "添加组件",
         ["widget.inheritHint"] = "刷新继承：此组件刷新频率 > 全局默认刷新间隔（常规页） > 刷新档；「手动刷新」档只在你点刷新时拉取。拉取连续失败时运行期会指数退避重试，恢复后回到配置节拍——退避不是配置频率。",
         ["widget.fieldDefault"] = "默认",
@@ -1829,7 +1871,7 @@ public static class UiStrings
         ["page.sources.serviceWidgets"] = "{0} 个组件",
         ["page.sources.serviceNoWidget"] = "未添加",
         ["page.sources.addService"] = "添加服务",
-        ["page.sources.addServicePick"] = "在上方选中一个未连接的服务开始添加。",
+        ["page.sources.addServicePick"] = "所有服务都已有连接——在下方选择服务卡即可编辑。",
         ["page.sources.detailEmpty"] = "在上方选中一个服务，配置它的连接。",
         // SOURCES-UX：详情区分节标题（原型 §sources 的「连接设置 / 刷新频率」面板语言）
         ["page.sources.connectionsTitle"] = "连接设置",
@@ -1860,7 +1902,7 @@ public static class UiStrings
         ["page.style.poolDesc"] = "用水位表示比例",
         ["page.style.aquariumDesc"] = "整桶横灌，水从左往右推进",
         ["page.style.previewTitle"] = "预览",
-        ["page.style.reset"] = "恢复默认",
+        ["page.style.reset"] = "恢复此处默认",
         ["page.animation.desc"] = "系统开启「减少动画」时自动降级。",
         ["page.style.applyHint"] = "选择样式后点右下角应用。",
         ["page.style.qualityEmptyDesc"] = "等待可用数据后显示比例。",
@@ -1891,6 +1933,11 @@ public static class UiStrings
         ["page.components.openStyle"] = "打开组件样式",
         ["page.components.timeline"] = "看板时间线",
         ["page.components.placements"] = "桌面 · 悬浮岛 · 详情",
+        ["page.components.placement.desktop"] = "桌面",
+        ["page.components.placement.island"] = "岛",
+        ["page.components.placement.board"] = "看板",
+        ["page.components.placement.detail"] = "详情",
+        ["page.components.style.byCapability"] = "按数据能力",
         ["page.components.colWidget"] = "组件",
         ["page.components.colSource"] = "来源",
         ["page.components.colCapability"] = "数据能力",
@@ -1987,6 +2034,8 @@ public static class UiStrings
         ["page.advanced.log"] = "诊断日志",
         ["page.advanced.logDesc"] = "查看连接、取数和显示异常。",
         ["page.advanced.rulesOpen"] = "打开规则",
+        ["page.advanced.logOpen"] = "打开日志",
+        ["page.advanced.logOpened"] = "已打开日志文件夹",
         ["page.advanced.resetLayout"] = "恢复默认布局",
         ["page.advanced.resetLayoutDesc"] = "只重置桌面位置，不删除连接和组件。",
         // V2-STAGE-1：桌面实况（浮游岛/桌面/看板/详情/主动触发）
@@ -2008,6 +2057,11 @@ public static class UiStrings
         ["page.style.surface.board"] = "看板",
         ["page.style.surface.boardHint"] = "当前状态与事件",
         ["page.style.surface.detail"] = "组件详情",
+        // 位置短名（原型 tabs/Apply/预览标题）：四位置对照卡仍用上面的长名。
+        ["page.style.surface.desktop.short"] = "桌面",
+        ["page.style.surface.island.short"] = "悬浮岛",
+        ["page.style.surface.board.short"] = "看板状态行",
+        ["page.style.surface.detail.short"] = "详情",
         ["page.style.surface.detailHint"] = "明细与操作",
         ["page.style.surface.desktopFoot"] = "点击只下钻，不直接执行动作。",
         ["page.style.surface.islandFoot"] = "展开后各项独立成行；不承载动作。",
@@ -2167,18 +2221,23 @@ public static class UiStrings
         ["page.desktop.status.capsule.title"] = "右下角胶囊",
         ["page.desktop.status.capsule.subtitle"] = "显示整体状态",
         ["page.desktop.status.island.title"] = "顶部悬浮岛",
-        ["page.desktop.status.island.subtitle"] = "可选显示的组件",
+        ["page.desktop.status.island.subtitle"] = "显示选中的组件",
+        // 分区头 modeText（原型 JS:602）——与卡片副题各自独立，避免与选中档副题重复。
+        ["page.desktop.status.modeText.off"] = "只保留托盘入口",
+        ["page.desktop.status.modeText.capsule"] = "右下角显示整体状态",
+        ["page.desktop.status.modeText.island"] = "顶部显示可扫读的组件",
         ["page.desktop.windowsTitle"] = "窗口与看板",
-        ["page.desktop.layoutHeader"] = "桌面组件布局（重启后生效）",
+        ["page.desktop.layoutHeader"] = "桌面组件布局",
         ["page.desktop.layout.panel"] = "集中在一个窗口",
         ["page.desktop.layout.floating"] = "支持的组件独立显示",
-        ["page.desktop.layoutHint"] = "切换到独立显示后，其余组件仍可留在集中面板。",
+        ["page.desktop.layoutHint"] = "切换后重启生效。",
         ["page.desktop.numericHeader"] = "在桌面显示数值和额度",
         ["page.desktop.numericHint"] = "同时应用于集中面板和独立窗口。",
         ["page.desktop.boardHeader"] = "允许打开看板",
         ["page.desktop.boardHint"] = "可用 {0}、托盘菜单或悬浮岛打开。",
         ["page.desktop.opacityHeader"] = "窗口不透明度",
-        ["page.desktop.edgeHint"] = "把桌面集中面板拖到屏幕边缘时收成细条（只作用于集中面板；独立悬浮窗不收起）。",
+        ["page.desktop.edge.title"] = "面板贴边时收起",
+        ["page.desktop.edgeHint"] = "拖到屏幕边缘时收成细条。",
         ["page.desktop.hiddenCapsule"] = "当前「右下角胶囊」档没有桌面悬浮组件，桌面组件布局/数值开关/贴边收起已隐藏；切回「顶部悬浮岛」即恢复。",
         ["page.desktop.hiddenOff"] = "当前「关闭」档没有任何悬浮窗，桌面悬浮相关设置已隐藏；切回「顶部悬浮岛」或「右下角胶囊」即恢复。",
         ["page.theme.title"] = "主题",
@@ -2188,6 +2247,10 @@ public static class UiStrings
         ["page.theme.card.system"] = "跟随系统",
         ["page.theme.card.light"] = "浅色",
         ["page.theme.card.dark"] = "深色",
+        // 主题卡副标题（原型 §336-338）。
+        ["page.theme.card.system.sub"] = "随 Windows 主题变化",
+        ["page.theme.card.light.sub"] = "明亮背景，深色文字",
+        ["page.theme.card.dark.sub"] = "暗色背景，浅色文字",
         ["page.theme.checkName"] = "{0} 选中角标",
         ["page.theme.swatch.brand"] = "主色",
         ["page.theme.swatch.accent"] = "强调",
@@ -2206,6 +2269,15 @@ public static class UiStrings
         ["page.theme.colorSaved"] = "✓ {0}已保存。",
         ["page.theme.reset"] = "重置默认",
         ["page.theme.resetDone"] = "✓ 已重置为默认色表。",
+        // V2「整体节奏」三行（原型 §343-345）：旧词条保留给折叠区/搜索，主面改用以下专用词。
+        ["page.v2.density.header"] = "组件间距",
+        ["page.v2.density.hint"] = "影响桌面组件之间的留白。改档即时重排桌面组件；已打开的详情窗下次打开时生效。",
+        ["page.v2.motion.header"] = "动画",
+        ["page.v2.motion.mode.full"] = "完整动画",
+        ["page.v2.motion.mode.reduced"] = "减少持续动画",
+        ["page.v2.motion.mode.off"] = "关闭动画",
+        ["page.v2.progress.header"] = "默认额度样式",
+        ["page.v2.progress.hint"] = "对没有单独设置的额度组件生效。切换即时生效。",
         ["page.motion.modeHeader"] = "动效档位",
         ["page.motion.mode.full"] = "完全",
         ["page.motion.mode.reduced"] = "适度（默认）",
@@ -2852,6 +2924,11 @@ public static class UiStrings
     public static string ActionsNamePlaceholder => Get("actions.namePlaceholder");
     public static string ActionsConfirm => Get("actions.confirm");
     public static string ActionsScope => Get("actions.scope");
+    public static string ActionsScopeMode => Get("actions.scope.mode");
+    public static string ActionsScopeAll => Get("actions.scope.all");
+    public static string ActionsScopeType => Get("actions.scope.type");
+    public static string ActionsScopeConnection => Get("actions.scope.connection");
+    public static string ActionsUnnamed => Get("actions.unnamed");
     public static string ActionsUrl => Get("actions.url");
     public static string ActionsMethod => Get("actions.method");
     public static string ActionsBody => Get("actions.body");
@@ -2881,6 +2958,7 @@ public static class UiStrings
     public static string WidgetIntervalLabel(string seconds) => Get($"widget.interval.{seconds}");
     public static string WidgetColor => Get("widget.color");
     public static string WidgetPin => Get("widget.pin");
+    public static string WidgetUnpin => Get("widget.unpin");
     public static string WidgetAdd => Get("widget.add");
     public static string WidgetInheritHint => Get("widget.inheritHint");
     public static string WidgetFieldDefault => Get("widget.fieldDefault");
@@ -3022,6 +3100,11 @@ public static class UiStrings
     public static string PageComponentsOpenStyle => Get("page.components.openStyle");
     public static string PageComponentsTimeline => Get("page.components.timeline");
     public static string PageComponentsPlacements => Get("page.components.placements");
+    public static string PageComponentPlacementDesktop => Get("page.components.placement.desktop");
+    public static string PageComponentPlacementIsland => Get("page.components.placement.island");
+    public static string PageComponentPlacementBoard => Get("page.components.placement.board");
+    public static string PageComponentPlacementDetail => Get("page.components.placement.detail");
+    public static string PageComponentsStyleByCapability => Get("page.components.style.byCapability");
     public static string PageComponentsColWidget => Get("page.components.colWidget");
     public static string PageComponentsColSource => Get("page.components.colSource");
     public static string PageComponentsColCapability => Get("page.components.colCapability");
@@ -3117,6 +3200,8 @@ public static class UiStrings
     public static string PageAdvancedLog => Get("page.advanced.log");
     public static string PageAdvancedLogDesc => Get("page.advanced.logDesc");
     public static string PageAdvancedRulesOpen => Get("page.advanced.rulesOpen");
+    public static string PageAdvancedLogOpen => Get("page.advanced.logOpen");
+    public static string PageAdvancedLogOpened => Get("page.advanced.logOpened");
     public static string PageAdvancedResetLayout => Get("page.advanced.resetLayout");
     public static string PageAdvancedResetConfirmTitle => Get("page.advanced.resetConfirmTitle");
     public static string PageAdvancedResetConfirmContent => Get("page.advanced.resetConfirmContent");
@@ -3140,6 +3225,10 @@ public static class UiStrings
     public static string PageStyleSurfaceBoard => Get("page.style.surface.board");
     public static string PageStyleSurfaceBoardHint => Get("page.style.surface.boardHint");
     public static string PageStyleSurfaceDetail => Get("page.style.surface.detail");
+    public static string PageStyleSurfaceDesktopShort => Get("page.style.surface.desktop.short");
+    public static string PageStyleSurfaceIslandShort => Get("page.style.surface.island.short");
+    public static string PageStyleSurfaceBoardShort => Get("page.style.surface.board.short");
+    public static string PageStyleSurfaceDetailShort => Get("page.style.surface.detail.short");
     public static string PageStyleSurfaceDetailHint => Get("page.style.surface.detailHint");
     public static string PageStyleSurfaceDesktopFoot => Get("page.style.surface.desktopFoot");
     public static string PageStyleSurfaceIslandFoot => Get("page.style.surface.islandFoot");
@@ -3285,6 +3374,9 @@ public static class UiStrings
     public static string PageDesktopStatusCapsuleSubtitle => Get("page.desktop.status.capsule.subtitle");
     public static string PageDesktopStatusIslandTitle => Get("page.desktop.status.island.title");
     public static string PageDesktopStatusIslandSubtitle => Get("page.desktop.status.island.subtitle");
+    public static string PageDesktopStatusModeOffText => Get("page.desktop.status.modeText.off");
+    public static string PageDesktopStatusModeCapsuleText => Get("page.desktop.status.modeText.capsule");
+    public static string PageDesktopStatusModeIslandText => Get("page.desktop.status.modeText.island");
     public static string PageDesktopWindowsTitle => Get("page.desktop.windowsTitle");
     public static string PageDesktopLayoutHeader => Get("page.desktop.layoutHeader");
     public static string PageDesktopLayoutPanel => Get("page.desktop.layout.panel");
@@ -3295,6 +3387,7 @@ public static class UiStrings
     public static string PageDesktopBoardHeader => Get("page.desktop.boardHeader");
     public static string PageDesktopBoardHint(string hotkey) => Format("page.desktop.boardHint", hotkey);
     public static string PageDesktopOpacityHeader => Get("page.desktop.opacityHeader");
+    public static string PageDesktopEdgeCollapseTitle => Get("page.desktop.edge.title");
     public static string PageDesktopEdgeHint => Get("page.desktop.edgeHint");
     public static string PageDesktopHiddenCapsule => Get("page.desktop.hiddenCapsule");
     public static string PageDesktopHiddenOff => Get("page.desktop.hiddenOff");
@@ -3306,6 +3399,9 @@ public static class UiStrings
     public static string PageThemeCardSystem => Get("page.theme.card.system");
     public static string PageThemeCardLight => Get("page.theme.card.light");
     public static string PageThemeCardDark => Get("page.theme.card.dark");
+    public static string PageThemeCardSystemSub => Get("page.theme.card.system.sub");
+    public static string PageThemeCardLightSub => Get("page.theme.card.light.sub");
+    public static string PageThemeCardDarkSub => Get("page.theme.card.dark.sub");
     public static string PageThemeCheckName(string label) => Format("page.theme.checkName", label);
     public static string PageThemeSwatchBrand => Get("page.theme.swatch.brand");
     public static string PageThemeSwatchAccent => Get("page.theme.swatch.accent");
@@ -3324,6 +3420,15 @@ public static class UiStrings
     public static string PageThemeColorSaved(string label) => Format("page.theme.colorSaved", label);
     public static string PageThemeReset => Get("page.theme.reset");
     public static string PageThemeResetDone => Get("page.theme.resetDone");
+    // V2「整体节奏」三行专用词（原型 §343-345）
+    public static string PageV2DensityHeader => Get("page.v2.density.header");
+    public static string PageV2DensityHint => Get("page.v2.density.hint");
+    public static string PageV2MotionHeader => Get("page.v2.motion.header");
+    public static string PageV2MotionModeFull => Get("page.v2.motion.mode.full");
+    public static string PageV2MotionModeReduced => Get("page.v2.motion.mode.reduced");
+    public static string PageV2MotionModeOff => Get("page.v2.motion.mode.off");
+    public static string PageV2ProgressHeader => Get("page.v2.progress.header");
+    public static string PageV2ProgressHint => Get("page.v2.progress.hint");
     public static string PageMotionModeHeader => Get("page.motion.modeHeader");
     public static string PageMotionModeFull => Get("page.motion.mode.full");
     public static string PageMotionModeReduced => Get("page.motion.mode.reduced");

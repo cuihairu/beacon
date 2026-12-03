@@ -314,7 +314,9 @@ internal sealed class DetailWindow : Window
                 continue;
             }
             var custom = candidate;
-            actions.Children.Add(ComponentAction.Button(custom.Name ?? custom.Id, () => RunCustomAsync(custom)));
+            actions.Children.Add(ComponentAction.Button(
+                string.IsNullOrWhiteSpace(custom.Name) ? UiStrings.ActionsUnnamed : custom.Name,
+                () => RunCustomAsync(custom)));
         }
         if (actions.Children.Count > 0)
         {
@@ -378,7 +380,8 @@ internal sealed class DetailWindow : Window
     private async Task RunCustomAsync(ActionConfig action)
     {
         if (action.RequireConfirmation
-            && !await ConfirmAsync(UiStrings.DetailConfirmAction(action.Name ?? action.Id, action.Type)))
+            && !await ConfirmAsync(UiStrings.DetailConfirmAction(
+                string.IsNullOrWhiteSpace(action.Name) ? UiStrings.ActionsUnnamed : action.Name, action.Type)))
         {
             return;
         }

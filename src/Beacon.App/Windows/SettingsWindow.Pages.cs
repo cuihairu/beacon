@@ -50,7 +50,7 @@ internal sealed partial class SettingsWindow
 
         _languageBox = new ComboBox { MaxWidth = 220 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_languageBox, "language-box");
-        foreach (var item in new[] { ("", UiStrings.SettingsLanguageAuto), ("zh", "中文"), ("en", "English") })
+        foreach (var item in new[] { ("", UiStrings.SettingsLanguageAuto), ("zh", "简体中文"), ("en", "English") })
         {
             var languageTag = item.Item1.Length == 0 ? "auto" : item.Item1;
             var languageItem = new ComboBoxItem { Content = item.Item2, Tag = item.Item1 };
@@ -197,6 +197,19 @@ internal sealed partial class SettingsWindow
                 ? string.Join(" · ", descriptor.DataKinds.Select(DisplayTemplateKinds.Describe))
                 : UiStrings.PageComponentsCapStatus;
             var state = _runtime.Host.GetState(widget.Id);
+            // 显示位置按类型能力/宿主渲染面派生：桌面看 PinSupported（L0 准入），岛看悬浮能力标记，
+            // 看板/详情是宿主通用载体（QuickPanelWindow 收全部组件状态、详情窗对全部组件开放）。
+            var placements = new List<string>();
+            if (descriptor?.PinSupported == true)
+            {
+                placements.Add(UiStrings.PageComponentPlacementDesktop);
+            }
+            if (descriptor is { FloatingSupported: true } or { FloatingOptIn: true })
+            {
+                placements.Add(UiStrings.PageComponentPlacementIsland);
+            }
+            placements.Add(UiStrings.PageComponentPlacementBoard);
+            placements.Add(UiStrings.PageComponentPlacementDetail);
             var cell = new StackPanel { Spacing = 2 };
             cell.Children.Add(new TextBlock { Text = ComponentCenterCatalog.ItemLabel(widget), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             cell.Children.Add(new TextBlock
@@ -209,9 +222,9 @@ internal sealed partial class SettingsWindow
                 cell,
                 new TextBlock { Text = connection is null ? UiStrings.PageCenterNoSource : UiStrings.NavModuleName(connection.Type), TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = kinds, TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = UiStrings.PageComponentsPlacements, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = string.Join(" · ", placements), TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = string.Join(" · ", actionLabels), TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = UiStrings.GalleryInheritFollow, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = ComponentCatalogStyle(widget, descriptor, state), TextWrapping = TextWrapping.Wrap },
             ]);
         }
         if (rows.Count == 0)
@@ -228,6 +241,36 @@ internal sealed partial class SettingsWindow
             UiStrings.PageComponentsColPlacement, UiStrings.PageComponentsColAction, UiStrings.PageComponentsColStyle,
         ],
         rows);
+    }
+
+    /// <summary>清单表「样式」列：优先真实落盘的声明式模板身份（Identify），其次组件级传统档覆盖
+    /// （ProgressStyles 单源），再按类型数据能力取推荐模板；能力未声明时给中性文案，不造统一占位。</summary>
+    private string ComponentCatalogStyle(WidgetConfig widget, WidgetTypeDescriptor? descriptor, WidgetState? state)
+    {
+        if (widget.Components is { } components
+            && components.TryGetValue("tile", out var tile)
+            && DisplayTemplates.Identify(tile) is { } templateId)
+        {
+            return UiStrings.DisplayTemplateName(templateId);
+        }
+        if (widget.Config.Keys.Any(key =>
+                key.Equals("progressStyle", StringComparison.OrdinalIgnoreCase)
+                || key.StartsWith(ProgressStyles.SurfaceKeyPrefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            var style = ProgressStyles.ResolveFor(widget.Config, ProgressStyles.SurfaceDesktop,
+                _runtime.Config.App.Appearance.ProgressStyle);
+            return style switch
+            {
+                ProgressStyles.Pool => UiStrings.PageComponentsStylePool,
+                ProgressStyles.Aquarium => UiStrings.PageComponentsStyleAquarium,
+                ProgressStyles.Ring => UiStrings.PageStyleRing,
+                ProgressStyles.Number => UiStrings.PageStyleNumber,
+                _ => UiStrings.PageComponentsStyleBar,
+            };
+        }
+        var kinds = descriptor is { DataKinds.Count: > 0 } ? descriptor.DataKinds : null;
+        return WidgetStyleAdvice.List(kinds, state).FirstOrDefault(advice => advice.Recommended)?.Name
+            ?? UiStrings.PageComponentsStyleByCapability;
     }
 
     /// <summary>数据能力对照单行（V2-COMPONENTS-1）：左侧能力名+依据描述，右侧样式 chip 组；
@@ -353,7 +396,7 @@ internal sealed partial class SettingsWindow
         };
         var subtitle = new TextBlock
         {
-            Text = $"{item.TypeName} · {connection?.Id ?? UiStrings.PageCenterNoSource}",
+            Text = $"{WidgetTypeNames.Of(item.TypeName)} · {(connection is null ? UiStrings.PageCenterNoSource : UiStrings.NavModuleName(connection.Type))}",
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -481,7 +524,7 @@ internal sealed partial class SettingsWindow
         };
         var subtitle = new TextBlock
         {
-            Text = $"{item.TypeName}{(hidden ? UiStrings.PageCenterHiddenSuffix : "")}",
+            Text = $"{WidgetTypeNames.Of(item.TypeName)}{(hidden ? UiStrings.PageCenterHiddenSuffix : "")}",
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -599,7 +642,7 @@ internal sealed partial class SettingsWindow
         };
         var subtitle = new TextBlock
         {
-            Text = $"{item.TypeName} · {(onboarded ? UiStrings.PlacementLabelOnboarded : UiStrings.PlacementLabelNotonboarded)}",
+            Text = $"{WidgetTypeNames.Of(item.TypeName)} · {(onboarded ? UiStrings.PlacementLabelOnboarded : UiStrings.PlacementLabelNotonboarded)}",
             FontSize = DesignTokens.FontCaption,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             TextTrimming = TextTrimming.CharacterEllipsis,

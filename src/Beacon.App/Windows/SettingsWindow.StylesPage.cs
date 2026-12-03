@@ -33,6 +33,15 @@ internal sealed partial class SettingsWindow
         _ => UiStrings.PageStyleSurfaceDesktop,
     };
 
+    /// <summary>位置短名（原型 tabs/Apply/预览标题）：四位置对照卡沿用 SurfaceLabel 长名。</summary>
+    private static string SurfaceShortLabel(string surface) => surface switch
+    {
+        ProgressStyles.SurfaceIsland => UiStrings.PageStyleSurfaceIslandShort,
+        ProgressStyles.SurfaceBoard => UiStrings.PageStyleSurfaceBoardShort,
+        ProgressStyles.SurfaceDetail => UiStrings.PageStyleSurfaceDetailShort,
+        _ => UiStrings.PageStyleSurfaceDesktopShort,
+    };
+
     private static string StyleLabel(string tag)
         => StyleChoices().FirstOrDefault(c => c.Tag == tag).Label ?? tag;
 
@@ -75,7 +84,7 @@ internal sealed partial class SettingsWindow
             var selected = surface == _styleSurface;
             var tab = new Button
             {
-                Content = SurfaceLabel(surface),
+                Content = SurfaceShortLabel(surface),
                 Background = SelectedCardBackground(selected),
                 BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary()),
                 BorderThickness = new Thickness(0, 0, 0, selected ? 2 : 0),
@@ -156,7 +165,7 @@ internal sealed partial class SettingsWindow
             }
         };
         right.Children.Add(V2Between(
-            new TextBlock { Text = UiStrings.PageStylePreview(SurfaceLabel(_styleSurface)), FontSize = DesignTokens.FontSubtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+            new TextBlock { Text = UiStrings.PageStylePreview(SurfaceShortLabel(_styleSurface)), FontSize = DesignTokens.FontSubtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
             _styleQualityBox));
         _stylePreviewHost = BuildStylePreview(chosen, _styleQuality);
         right.Children.Add(_stylePreviewHost);
@@ -173,6 +182,7 @@ internal sealed partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_styleFeedback, "style-feedback");
         if (_styleFeedbackText is { } saved)
         {
             Feedback(_styleFeedback, saved, _styleFeedbackError);
@@ -182,7 +192,7 @@ internal sealed partial class SettingsWindow
         reset.Click += (_, _) => ResetSurfaceStyle();
         var apply = new Button
         {
-            Content = UiStrings.PageStyleApply(SurfaceLabel(_styleSurface)),
+            Content = UiStrings.PageStyleApply(SurfaceShortLabel(_styleSurface)),
             Background = new SolidColorBrush(ThemeColors.Brand()),
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
         };
@@ -363,12 +373,13 @@ internal sealed partial class SettingsWindow
     {
         var items = AllWidgetDescriptors()
             .Where(d => _runtime.Config.Widgets.Any(w => w.Type == d.Type))
-            .Take(7)
             .Select(d =>
             {
                 var widget = _runtime.Config.Widgets.First(w => w.Type == d.Type);
                 var state = _runtime.Host.GetState(widget.Id);
-                var kinds = d.DataKinds.Count == 0 ? UiStrings.PageComponentsCapStatus : string.Join(" · ", d.DataKinds);
+                var kinds = d.DataKinds.Count == 0
+                    ? UiStrings.PageComponentsCapStatus
+                    : string.Join(" · ", d.DataKinds.Select(DisplayTemplateKinds.Describe));
                 return (d.DisplayName, state?.Summary ?? "—", kinds);
             })
             .ToList();
@@ -706,6 +717,9 @@ internal sealed partial class SettingsWindow
         SettingsApplied?.Invoke();
         _styleFeedbackText = UiStrings.PageStyleResetDone;
         _styleFeedbackError = false;
+        // 位置/组件焦点没变 → pendingKey 不变 → BuildStylePage 不会重同步 pending；这里显式按
+        // 真实回落档重算，避免界面仍显示重置前的样式、再点 Apply 把刚恢复的样式写回去。
+        _stylePending = CurrentSurfaceStyle();
         _rightHost.Content = BuildStylePage();
     }
 }

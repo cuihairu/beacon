@@ -199,6 +199,7 @@
                     <Grid Grid.Row="4" RowSpacing="6">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <Grid Grid.Row="0">
@@ -223,7 +224,19 @@
                                 Padding="4,0,4,0"
                                 Click="OnMarkAllRead" />
                         </Grid>
-                        <Grid Grid.Row="1" x:Name="NotificationContent" Visibility="Collapsed">
+                        <!-- B1：有记录且全部已读时列表仍保留历史记录可读，另起一行 banner 给「通知已全部已读」
+                             反馈（不可复用 NotificationsEmpty，后者盖住列表=无记录/过滤无匹配态）；
+                             放外层通知区而非 NotificationContent 内——收起态点「全部已读」也能即时看到反馈 -->
+                        <TextBlock
+                            Grid.Row="1"
+                            x:Name="NotificationsAllRead"
+                            Text="通知已全部已读"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                            FontSize="12"
+                            HorizontalAlignment="Center"
+                            TextAlignment="Center"
+                            Visibility="Collapsed" />
+                        <Grid Grid.Row="2" x:Name="NotificationContent" Visibility="Collapsed">
                             <ListView
                                 x:Name="NotificationList"
                                 SelectionMode="Single"

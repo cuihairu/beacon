@@ -77,14 +77,16 @@ public sealed partial class QuickPanelWindow
         {
             NotificationList.Items.Add(MakeNotificationRow(record));
         }
-        // 空态：无记录=「暂无通知」；有记录但无未读=「通知已全部已读」；过滤无匹配=清除过滤提示。
-        NotificationsEmpty.Visibility = ComponentLayout.When(NotificationList.Items.Count == 0);
+        // B1：列表装入所有记录（含已读）——通知中心保留历史可读；「全部已读」不改列表，改由独立 banner 反馈。
+        // 四态：无记录=NotificationsEmpty「暂无通知」；有记录有未读=列表且 banner 隐藏；
+        // 有记录全已读=列表仍显示 + banner「通知已全部已读」；过滤无匹配=NotificationsEmpty 清除过滤提示。
+        var emptyList = NotificationList.Items.Count == 0;
+        NotificationsEmpty.Visibility = ComponentLayout.When(emptyList);
         NotificationsEmpty.Text = _activeSource is not null
             ? UiStrings.BoardFilterEmpty
-            : records.Count == 0
-                ? UiStrings.BoardNotificationsNone
-                : UiStrings.BoardNotificationsEmpty;
+            : UiStrings.BoardNotificationsNone;
         var unread = _runtime.Notifications.UnreadCount;
+        NotificationsAllRead.Visibility = ComponentLayout.When(records.Count > 0 && unread == 0 && !emptyList);
         UnreadBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
         UnreadCount.Text = unread.ToString();
     }

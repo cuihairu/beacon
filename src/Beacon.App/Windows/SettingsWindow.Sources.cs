@@ -98,7 +98,7 @@ internal sealed partial class SettingsWindow
         return page;
     }
 
-    /// <summary>服务卡网格（原型 .service-grid）：列数由调用方给定， featured 4 列 / 全部服务 3 列。</summary>
+    /// <summary>服务卡网格（原型 .service-grid）：列数由调用方给定，首屏与「全部服务」均为 4 列。</summary>
     private Grid BuildServiceCardGrid(IReadOnlyList<string> types, int columns)
     {
         var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };

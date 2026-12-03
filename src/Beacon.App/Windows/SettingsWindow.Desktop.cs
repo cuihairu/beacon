@@ -33,9 +33,10 @@ internal sealed partial class SettingsWindow
 
         var mode = StatusBarMode.Read(_runtime.Config.App);
         // —— 桌面状态条：三选一 + 位置示意（读投影岛优先/胶囊其次，选档成组保存）——
+        // 分区头按档说明取原型 JS:602 的 modeText，与卡片副题各司其职，避免与选中卡副题重复。
         page.Children.Add(V2SectionHead(UiStrings.PageDesktopStatusBarTitle, mode == StatusBarMode.Off
-            ? UiStrings.PageDesktopStatusOffSubtitle
-            : mode == StatusBarMode.Capsule ? UiStrings.PageDesktopStatusCapsuleSubtitle : UiStrings.PageDesktopStatusIslandSubtitle));
+            ? UiStrings.PageDesktopStatusModeOffText
+            : mode == StatusBarMode.Capsule ? UiStrings.PageDesktopStatusModeCapsuleText : UiStrings.PageDesktopStatusModeIslandText));
         _statusBarOff = BuildStatusBarChoice("status-bar-off", UiStrings.PageDesktopStatusOffTitle, UiStrings.PageDesktopStatusOffSubtitle, StatusBarMonitorDemo(StatusBarMode.Off), mode == StatusBarMode.Off);
         _statusBarCapsule = BuildStatusBarChoice("status-bar-capsule", UiStrings.PageDesktopStatusCapsuleTitle, UiStrings.PageDesktopStatusCapsuleSubtitle, StatusBarMonitorDemo(StatusBarMode.Capsule), mode == StatusBarMode.Capsule);
         _statusBarIsland = BuildStatusBarChoice("status-bar-island", UiStrings.PageDesktopStatusIslandTitle, UiStrings.PageDesktopStatusIslandSubtitle, StatusBarMonitorDemo(StatusBarMode.Island), mode == StatusBarMode.Island);
@@ -142,7 +143,7 @@ internal sealed partial class SettingsWindow
             _edgeCollapseToggle = new ToggleSwitch { IsOn = _runtime.Config.App.EdgeCollapseEnabled };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_edgeCollapseToggle, "edge-collapse-toggle");
             _edgeCollapseToggle.Toggled += (_, _) => SaveEdgeCollapse();
-            windowRows.Add(V2Row(UiStrings.SettingsEdgeCollapse, UiStrings.PageDesktopEdgeHint, _edgeCollapseToggle));
+            windowRows.Add(V2Row(UiStrings.PageDesktopEdgeCollapseTitle, UiStrings.PageDesktopEdgeHint, _edgeCollapseToggle));
         }
         else
         {

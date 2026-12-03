@@ -85,7 +85,9 @@ internal sealed partial class SettingsWindow : Window
     private ComboBox? _actionTypeBox;
     private TextBox? _actionNameBox;
     private ToggleSwitch? _actionConfirmBox;
-    private TextBox? _actionScopeBox;
+    private ComboBox? _actionScopeModeBox; // 作用范围三选一：all / type / connection
+    private TextBox? _actionScopeTypeBox; // 指定组件类型（逗号分隔多值）
+    private ComboBox? _actionScopeConnectionBox; // 指定连接（Tag=connection.Id）
     private TextBox? _actionUrlBox;
     private TextBox? _actionMethodBox;
     private TextBox? _actionBodyBox;
@@ -370,9 +372,10 @@ internal sealed partial class SettingsWindow : Window
         Child = child,
     };
 
-    /// <summary>选中态卡片底色：低透明品牌色，深浅主题都可读（替换旧的 Rgb(60,127,127,127) 脏灰）。</summary>
+    /// <summary>选择卡底色：选中=低透明品牌色；未选中=卡片底（原型 CSS .choice{background:var(--card)}），
+    /// 不用 Transparent——后者在深色/浅色主题下都露出父容器底色，卡片失去可辨边界。</summary>
     private static Brush SelectedCardBackground(bool selected)
-        => new SolidColorBrush(selected ? ThemeColors.BrandHalo() : Microsoft.UI.Colors.Transparent);
+        => new SolidColorBrush(selected ? ThemeColors.BrandHalo() : ThemeColors.SurfaceCard());
 
     private static StackPanel PageShell() => new() { Spacing = 14, Padding = new Thickness(4, 2, 4, 16) };
     private static void SetVisible(FrameworkElement? element, bool visible)

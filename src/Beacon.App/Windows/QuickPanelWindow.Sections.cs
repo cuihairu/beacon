@@ -87,9 +87,11 @@ public sealed partial class QuickPanelWindow
         OverallSummary.Text = warn == 0 && error == 0
             ? UiStrings.BoardAllClear
             : string.Format(UiStrings.BoardWarnError, warn, error);
+        // B3：Info 归 ok（与 App.xaml.cs:256 / CapsuleWindow.StatusFaces.cs 的 Success+Info 同口径）。
+        // 原先纯 Info 时 Max=Info→SeverityColor(Info)=AccentFill 蓝，与「正常」文案 + 原型 chip.good 绿冲突。
         var overall = _states.Values.Count == 0
             ? Severity.Success
-            : _states.Values.Max(s => s.Severity);
+            : _states.Values.Max(s => s.Severity == Severity.Info ? Severity.Success : s.Severity);
         var overallColor = _palette.SeverityColor(overall);
         OverallLight.Fill = new SolidColorBrush(overallColor);
 
@@ -427,7 +429,7 @@ public sealed partial class QuickPanelWindow
         item.InvokeRequested += () => OpenDetailFromRow(item); // UIA Invoke 与 ItemClick 同链（行 46 解锁面）
         var pinned = _runtime.Config.FindWidget(entry.WidgetId)?.Pinned == true;
         item.ContextFlyout = ComponentAction.Menu(ComponentAction.Item(
-            pinned ? "Unpin from desktop" : "Pin to desktop", () => PinWidget(entry.WidgetId)));
+            pinned ? UiStrings.WidgetUnpin : UiStrings.WidgetPin, () => PinWidget(entry.WidgetId)));
         return item;
     }
 
@@ -493,7 +495,7 @@ public sealed partial class QuickPanelWindow
         item.InvokeRequested += () => OpenDetailFromRow(item); // UIA Invoke 与 ItemClick 同链（行 46 解锁面）
         var pinned = _runtime.Config.FindWidget(state.WidgetId)?.Pinned == true;
         item.ContextFlyout = ComponentAction.Menu(ComponentAction.Item(
-            pinned ? "Unpin from desktop" : "Pin to desktop", () => PinWidget(state.WidgetId)));
+            pinned ? UiStrings.WidgetUnpin : UiStrings.WidgetPin, () => PinWidget(state.WidgetId)));
         return item;
     }
 

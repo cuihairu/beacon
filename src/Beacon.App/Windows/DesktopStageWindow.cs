@@ -382,7 +382,7 @@ internal sealed partial class DesktopStageWindow : Window
         {
             panel.Children.Add(new TextBlock
             {
-                Text = $"• {action.Name ?? action.Id}  ·  {action.Type}{(action.RequireConfirmation ? "  ·  需确认" : "")}",
+                Text = $"• {(string.IsNullOrWhiteSpace(action.Name) ? UiStrings.ActionsUnnamed : action.Name)}  ·  {action.Type}{(action.RequireConfirmation ? "  ·  需确认" : "")}",
                 FontSize = DesignTokens.FontBody,
             });
         }

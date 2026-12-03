@@ -43,19 +43,11 @@ internal sealed partial class SettingsWindow
         page.Children.Add(BuildThemeCardsSection());
         page.Children.Add(V2SectionHead(UiStrings.PageAppearanceRhythm));
         page.Children.Add(BuildAppearanceSection());
-        var legacy = new StackPanel { Spacing = 8 };
-        legacy.Children.Add(BuildPaletteSection());
-        legacy.Children.Add(new TextBlock
-        {
-            Text = UiStrings.PageThemeHint,
-            FontSize = DesignTokens.FontCaption,
-            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            TextWrapping = TextWrapping.Wrap,
-        });
+        // 折叠内容由 BuildAppearanceSection 统一构造（色卡 + 主题提示已并入，不再有恒不被选中的局部副本）。
         page.Children.Add(new Expander
         {
             Header = UiStrings.PageAppearanceAdvanced,
-            Content = _appearanceLegacyContent ?? legacy,
+            Content = _appearanceLegacyContent,
             IsExpanded = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         });
@@ -110,6 +102,7 @@ internal sealed partial class SettingsWindow
         var grid = new Grid { RowSpacing = DesignTokens.Space6 };
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ThemeCardPreviewHeight) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(preview, 0);
         grid.Children.Add(preview);
         var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
@@ -123,6 +116,21 @@ internal sealed partial class SettingsWindow
         nameRow.Children.Add(check);
         Grid.SetRow(nameRow, 1);
         grid.Children.Add(nameRow);
+        // 原型 §336-338：每卡标签下带一行小字说明（随系统/浅色/深色）。
+        var subRow = new TextBlock
+        {
+            Text = tag switch
+            {
+                "system" => UiStrings.PageThemeCardSystemSub,
+                "light" => UiStrings.PageThemeCardLightSub,
+                _ => UiStrings.PageThemeCardDarkSub,
+            },
+            FontSize = DesignTokens.FontCaption,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        Grid.SetRow(subRow, 2);
+        grid.Children.Add(subRow);
 
         // Real Button (not a Border): exposes InvokePattern for UIA/CI driving and keyboard
         // reachability. Coordinate clicks on a Border peer proved unreliable (UIA rect offset
@@ -293,7 +301,8 @@ internal sealed partial class SettingsWindow
 
         _motionModeBox = new ComboBox { MaxWidth = 200 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_motionModeBox, "appearance-motion-mode-box");
-        foreach (var (value, label) in new[] { ("full", UiStrings.PageMotionModeFull), ("reduced", UiStrings.PageMotionModeReduced), ("off", UiStrings.PageMotionModeOff) })
+        // 档位 tag 不变，只换 V2 显示标签（原型 §344：减少持续动画/完整动画/关闭动画）。
+        foreach (var (value, label) in new[] { ("full", UiStrings.PageV2MotionModeFull), ("reduced", UiStrings.PageV2MotionModeReduced), ("off", UiStrings.PageV2MotionModeOff) })
         {
             var item = new ComboBoxItem { Content = label, Tag = value };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(item, $"motion-{value}");
@@ -411,12 +420,22 @@ internal sealed partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
         });
         legacy.Children.Add(Hint(UiStrings.PageDensityHint));
+        // 六色卡与主题提示并入真实渲染的折叠内容：原 BuildAppearancePage 里的同名局部 legacy
+        // 永远不被选中（Content 恒取 _appearanceLegacyContent），色卡 UIA 名锚从未真正渲染。
+        legacy.Children.Add(BuildPaletteSection());
+        legacy.Children.Add(new TextBlock
+        {
+            Text = UiStrings.PageThemeHint,
+            FontSize = DesignTokens.FontCaption,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+        });
         _appearanceLegacyContent = legacy;
 
         return V2Card(
-            V2Row(UiStrings.PageDensityHeader, UiStrings.PageDensityHint, _densityBox),
-            V2Row(UiStrings.PageMotionModeHeader, UiStrings.PageAnimationDesc, _motionModeBox),
-            V2Row(UiStrings.PageProgressHeader, UiStrings.PageProgressNote, _progressStyleBox));
+            V2Row(UiStrings.PageV2DensityHeader, UiStrings.PageV2DensityHint, _densityBox),
+            V2Row(UiStrings.PageV2MotionHeader, UiStrings.PageAnimationDesc, _motionModeBox),
+            V2Row(UiStrings.PageV2ProgressHeader, UiStrings.PageV2ProgressHint, _progressStyleBox));
     }
 
     private void SaveSeverityColor(string key, string text)

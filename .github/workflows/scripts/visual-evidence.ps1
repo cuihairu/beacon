@@ -4992,7 +4992,7 @@ Stop-MockServer
 # W2 设置页切 English：面板重开后翻英文（NOTIFICATIONS/Mark all read/OVERVIEW）+ config.json language=en 落盘
 #    （面板失焦即隐藏=设计行为：设置窗激活 → 面板 Deactivated → Hide；切换在隐藏期间经 LanguageChanged
 #    广播完成重画，重开面板应见新语言、无需重启进程——首跑 38525961627 在隐藏态读 UIA 得空文本红）
-# W3 chip 点击过滤：点 chip-智谱 → OVERVIEW 头带「· 智谱」（当前类目界面可见）；点 chip-all 回全部
+# W3 chip 点击过滤：点 chip-智谱 → OVERVIEW 头带「· 智谱」（当前类目界面可见）；再点同一 chip 回全部
 # W4 贴边收起开关：Toggle off→on，config.json edgeCollapseEnabled false→true（开关可切换可落盘；
 #    收起细条宽度断言见场景 P；「点击细条粘性展开」手势半转装机——SendInput 对 12 DIP 细条点击
 #    精度不稳，粘性展开的可靠入口语义在 OnTileTapped 代码路径与 W4 开关断言共同覆盖）
@@ -5108,7 +5108,7 @@ try
         throw "断言失败（场景 W2）：切 English 后重开面板未见英文（实际：$($panelTexts -join ' | ')）——语言切换生效回归"
     }
     Write-Host "场景 W2 通过：设置切 English → 重开面板见英文（隐藏期已重画）+ config.json language=en 落盘"
-    # W3 chip 点击过滤：点 chip-智谱 → OVERVIEW 头带「· 智谱」；点 chip-all 回纯 OVERVIEW
+    # W3 chip 点击过滤：点 chip-智谱 → OVERVIEW 头带「· 智谱」；再点同一 chip 回纯 OVERVIEW
     # 重取面板根：W2 隐藏/重开 + LanguageChanged 全量重画后，W1 缓存的 AutomationElement 已失效
     # （FindFirst 空转——38533804493 W3 红因，失败截图实证 chip 实际在树：All 2/DeepSeek 1/智谱 1）
     # 遮挡防护（38633490811 W3 红实证）：浮 tile 窗 z 序在面板之上，恰好压住 chip 行时 UIA 找得到
@@ -5142,13 +5142,14 @@ try
         throw "断言失败（场景 W3）：点 chip-bigmodel 后 OVERVIEW 头未带「· 智谱 / · Zhipu」（实际：$($panelTexts -join ' | ')）——点击过滤/可见态回归"
     }
     Write-Host "场景 W3 通过：点 chip-bigmodel → OVERVIEW 头「OVERVIEW · Zhipu」（当前类目界面可见）"
-    # 点 chip-bigmodel 触发 ApplySourceFilter 全量重画 → 缓存根再失效一次，找 chip-all 前重取
+    # 点 chip-bigmodel 触发 ApplySourceFilter 全量重画 → 缓存根再失效一次，重取同一 chip。
+    # B4：已无 null 键「全部」卡（chip-all 不再生成），取消过滤走同一 chip 再点（ApplySourceFilter 同类再点取消）。
     $panelRoot = [System.Windows.Automation.AutomationElement]::FromHandle($panel)
-    $chipAll = Find-UiaById $panelRoot "chip-all" 5
-    if (!$chipAll) { Save-FullScreenshot "W-FAIL-no-chip-all.png"; throw "断言失败（场景 W3）：面板未找到 chip-all（「全部」chip 缺失）" }
-    $chipAllPt = Get-ClickPoint $chipAll
-    if (!$chipAllPt) { Save-FullScreenshot "W-FAIL-no-chipall-point.png"; throw "断言失败（场景 W3）：chip-all 落点不可解析（UIA 矩形 NaN/空）——「全部」chip 未渲染或面板布局未稳" }
-    [WinEnum]::ClickAt($chipAllPt[0], $chipAllPt[1])
+    $chipAgain = Find-UiaById $panelRoot "chip-bigmodel" 8
+    if (!$chipAgain) { Save-FullScreenshot "W-FAIL-no-chip.png"; throw "断言失败（场景 W3）：重取面板未找到 chip-bigmodel（取消过滤入口缺失）" }
+    $chipAgainPt = Get-ClickPoint $chipAgain
+    if (!$chipAgainPt) { Save-FullScreenshot "W-FAIL-no-chip-point.png"; throw "断言失败（场景 W3）：chip-bigmodel 重取落点不可解析（UIA 矩形 NaN/空）——面板布局未稳" }
+    [WinEnum]::ClickAt($chipAgainPt[0], $chipAgainPt[1])
     $backToAll = $false
     $deadline = (Get-Date).AddSeconds(6)
     while ((Get-Date) -lt $deadline)
@@ -5160,9 +5161,9 @@ try
     if (!$backToAll)
     {
         Save-FullScreenshot "W-FAIL-no-unfilter.png"
-        throw "断言失败（场景 W3）：点「全部」chip 后 OVERVIEW 头未回纯 OVERVIEW（实际：$($panelTexts -join ' | ')）——取消过滤回归"
+        throw "断言失败（场景 W3）：再点 chip-bigmodel 后 OVERVIEW 头未回纯 OVERVIEW（实际：$($panelTexts -join ' | ')）——取消过滤回归"
     }
-    Write-Host "场景 W3 通过：点「全部」chip → 回全部（OVERVIEW 纯头）——再点取消链实证"
+    Write-Host "场景 W3 通过：再点 chip-bigmodel → 回全部（OVERVIEW 纯头）——同一 chip 再点取消链实证"
     # W4 贴边收起开关：off→config false，on→config true（开关可切换可落盘）
     # SET-UX-03（2026-11-23 批1）：贴边收起移入「桌面显示」页——先导航 module-desktop 再找锚点
     $w4DesktopRow = Find-UiaById $settings "module-desktop" 8

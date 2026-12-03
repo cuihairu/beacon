@@ -213,7 +213,7 @@ internal sealed partial class SettingsWindow
                 }
             }
         };
-        var logButton = new Button { Content = UiStrings.PageAdvancedLog };
+        var logButton = new Button { Content = UiStrings.PageAdvancedLogOpen };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(logButton, "advanced-open-log");
         var logHint = new TextBlock
         {
@@ -238,6 +238,7 @@ internal sealed partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 0),
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_advancedFeedback, "advanced-feedback");
         page.Children.Add(_advancedFeedback);
         return page;
     }
@@ -278,6 +279,11 @@ internal sealed partial class SettingsWindow
                 FileName = dir,
                 UseShellExecute = true,
             });
+            // 原型 JS:721 toast('已打开日志文件夹')：成功路径也给反馈，不能只有 catch 才说话。
+            if (_advancedFeedback is { } feedback)
+            {
+                Feedback(feedback, UiStrings.PageAdvancedLogOpened, error: false);
+            }
         }
         catch (System.Exception ex)
         {
@@ -306,13 +312,48 @@ internal sealed partial class SettingsWindow
 
         _actionNameBox = new TextBox { Header = UiStrings.ActionsName, PlaceholderText = UiStrings.ActionsNamePlaceholder };
         _actionConfirmBox = new ToggleSwitch { Header = UiStrings.ActionsConfirm, IsOn = true, OnContent = "", OffContent = "", Margin = new Thickness(0, 0, 8, 0) };
-        // SOURCES-UX：长说明从 Header 下沉，短 Header 防窄列换行
-        _actionScopeBox = new TextBox
+        // 作用范围三选一（原型 §actions）：所有组件 / 指定组件类型 / 指定连接；值控件随模式切换。
+        _actionScopeModeBox = new ComboBox { Header = UiStrings.ActionsScopeMode, HorizontalAlignment = HorizontalAlignment.Stretch };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_actionScopeModeBox, "action-scope-mode-box");
+        foreach (var (tag, label) in new[]
+                 {
+                     ("all", UiStrings.ActionsScopeAll),
+                     ("type", UiStrings.ActionsScopeType),
+                     ("connection", UiStrings.ActionsScopeConnection),
+                 })
         {
-            Header = UiStrings.ActionsScopeShort,
+            _actionScopeModeBox.Items.Add(new ComboBoxItem { Content = label, Tag = tag });
+        }
+        _actionScopeModeBox.SelectionChanged += (_, _) => SyncActionScopeFields();
+
+        var scopeTypeBox = new TextBox
+        {
+            Header = UiStrings.ActionsScopeType,
             PlaceholderText = "http.status / github.actions.runs …",
             Text = presetScope ?? "",
         };
+        _actionScopeTypeBox = scopeTypeBox;
+        var scopeConnectionBox = new ComboBox
+        {
+            Header = UiStrings.ActionsScopeConnection,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(scopeConnectionBox, "action-scope-connection-box");
+        foreach (var connection in _runtime.Config.Connections)
+        {
+            scopeConnectionBox.Items.Add(new ComboBoxItem
+            {
+                Content = $"{UiStrings.NavModuleName(connection.Type)} · {connection.Id}",
+                Tag = connection.Id,
+            });
+        }
+        if (scopeConnectionBox.Items.Count > 0)
+        {
+            scopeConnectionBox.SelectedIndex = 0;
+        }
+        _actionScopeConnectionBox = scopeConnectionBox;
+        _actionScopeModeBox.SelectedIndex = presetScope is { Length: > 0 } ? 1 : 0;
+        SyncActionScopeFields();
 
         _actionUrlBox = new TextBox { Header = UiStrings.ActionsUrl, PlaceholderText = "http://192.168.5.9:8080/build" };
         _actionMethodBox = new TextBox { Header = UiStrings.ActionsMethod, PlaceholderText = "POST" };
@@ -353,7 +394,12 @@ internal sealed partial class SettingsWindow
         form.Children.Add(FieldRow(_actionCommandBox, _actionArgsBox));
         form.Children.Add(_actionWorkDirBox);
         form.Children.Add(FieldRow(_actionWorkflowBox, _actionBranchBox));
-        form.Children.Add(FieldRow(_actionScopeBox, _actionConfirmBox));
+        // 值控件叠在同一格：切模式只显隐其一，不留空列；确认开关独立一行
+        var scopeValue = new Grid();
+        scopeValue.Children.Add(scopeTypeBox);
+        scopeValue.Children.Add(scopeConnectionBox);
+        form.Children.Add(FieldRow(_actionScopeModeBox, scopeValue));
+        form.Children.Add(_actionConfirmBox);
         form.Children.Add(FieldHint(UiStrings.ActionsScope));
         // 主操作居右（WinUI 惯例），与连接表单同语言
         form.Children.Add(new StackPanel
@@ -390,6 +436,15 @@ internal sealed partial class SettingsWindow
         SetVisible(_actionWorkflowBox, dispatch);
         SetVisible(_actionBranchBox, dispatch);
     }
+
+    /// <summary>作用域值控件随模式显隐：all 不写任何作用域键，type/connection 各写对应参数。</summary>
+    private void SyncActionScopeFields()
+    {
+        var mode = TagOf(_actionScopeModeBox) ?? "all";
+        SetVisible(_actionScopeTypeBox, mode == "type");
+        SetVisible(_actionScopeConnectionBox, mode == "connection");
+    }
+
     private void SaveAction()
     {
         var type = TagOf(_actionTypeBox) ?? "http";
@@ -453,9 +508,14 @@ internal sealed partial class SettingsWindow
                 }
                 break;
         }
-        if (_actionScopeBox?.Text.Trim() is { Length: > 0 } scope)
+        switch (TagOf(_actionScopeModeBox))
         {
-            parameters["widgetType"] = scope; // 详情窗按组件类型过滤（空=全部组件可见）
+            case "type" when _actionScopeTypeBox?.Text.Trim() is { Length: > 0 } scope:
+                parameters["widgetType"] = scope; // 逗号分隔多值，ActionVisibility 按类型过滤
+                break;
+            case "connection" when TagOf(_actionScopeConnectionBox) is { Length: > 0 } connectionId:
+                parameters["connection_id"] = connectionId; // ActionVisibility 按连接过滤
+                break;
         }
 
         // 同名覆盖（再保存一次 = 编辑），Id 稳定可复现
@@ -498,17 +558,30 @@ internal sealed partial class SettingsWindow
                 continue;
             }
             shown++;
-            var scoped = action.Parameters.TryGetValue("widgetType", out var widgetType) && widgetType.Length > 0;
-            var scope = scopeType is null
-                ? (scoped ? $" · {widgetType}" : "")
-                : (scoped ? $" · {UiStrings.ProviderStepScopeType}" : $" · {UiStrings.ProviderStepScopeAll}");
+            var byType = action.Parameters.TryGetValue("widgetType", out var widgetType) && widgetType.Length > 0;
+            var byConnection = action.Parameters.TryGetValue("connection_id", out var connectionId) && connectionId.Length > 0;
+            string scope;
+            if (scopeType is null)
+            {
+                // 全局库明确区分三种模式，不只标「限定/不限定」
+                scope = byType ? $" · {UiStrings.ActionsScopeType}: {widgetType}"
+                    : byConnection ? $" · {UiStrings.ActionsScopeConnection}: {ConnectionDisplayLabel(connectionId!)}"
+                    : $" · {UiStrings.ActionsScopeAll}";
+            }
+            else
+            {
+                // 向导步骤③：本类型可见/本连接可见/全部可见
+                scope = byType ? $" · {UiStrings.ProviderStepScopeType}"
+                    : byConnection ? $" · {UiStrings.ActionsScopeConnection}"
+                    : $" · {UiStrings.ProviderStepScopeAll}";
+            }
             // SOURCES-UX：Grid 星号列放动作名（省略）+ Auto 列放删除，避免长名字把删除挤出
             var row = new Grid { ColumnSpacing = 8 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(new TextBlock
             {
-                Text = $"{action.Name ?? action.Id} · {UiStrings.ActionTypeLabel(action.Type)}{(action.RequireConfirmation ? $" · {UiStrings.ActionsNeedsConfirm}" : "")}{scope}",
+                Text = $"{(string.IsNullOrWhiteSpace(action.Name) ? UiStrings.ActionsUnnamed : action.Name)} · {UiStrings.ActionTypeLabel(action.Type)}{(action.RequireConfirmation ? $" · {UiStrings.ActionsNeedsConfirm}" : "")}{scope}",
                 FontSize = DesignTokens.FontBody,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -534,6 +607,13 @@ internal sealed partial class SettingsWindow
         {
             _actionList.Children.Add(Hint(scopeType is null ? UiStrings.ActionsListEmpty : UiStrings.ProviderStepExistingNone));
         }
+    }
+
+    /// <summary>动作行的连接短句：人话模块名 + 连接 Id（同类型多连接可辨）；已删连接退 Id 本身。</summary>
+    private string ConnectionDisplayLabel(string id)
+    {
+        var connection = _runtime.Config.Connections.FirstOrDefault(c => c.Id == id);
+        return connection is null ? id : $"{UiStrings.NavModuleName(connection.Type)} · {connection.Id}";
     }
 
     // —— 页面：Provider 模块（GitHub / 智谱 GLM / 自定义 HTTP） ——

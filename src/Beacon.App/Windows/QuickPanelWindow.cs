@@ -310,6 +310,10 @@ public sealed partial class QuickPanelWindow : Window
     {
         Show();
         Activate(); // Show 对已可见面板是空操作不再 Activate——补一次取焦点，聚焦通知区才有可见焦点框
+        // B2：通知区默认收起（_notificationsExpanded=false），对 Collapsed 的 ListView 调 Focus/ScrollIntoView
+        // 静默失败、焦点打空——先真实展开通知区，再滚动/取焦点才落在可见列表上。
+        _notificationsExpanded = true;
+        UpdateNotificationsVisibility();
         if (NotificationList.Items.Count > 0)
         {
             NotificationList.ScrollIntoView(NotificationList.Items[0]);
@@ -369,6 +373,7 @@ public sealed partial class QuickPanelWindow : Window
         TimelineFilterEmptyHint.Text = UiStrings.BoardFilterEmpty;
         ClearFilterButton.Content = UiStrings.BoardClearFilter;
         NotificationsEmpty.Text = UiStrings.BoardNotificationsEmpty;
+        NotificationsAllRead.Text = UiStrings.BoardNotificationsEmpty; // B1：独立 banner 文案随语言切换
         FooterHintActions.Text = UiStrings.BoardFooterHintActions;
         FooterHintWindow.Text = UiStrings.BoardFooterHintWindow;
         UpdateHeader(); // OverallSummary + v2 状态 chip / 额度读数
