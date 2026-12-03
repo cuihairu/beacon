@@ -8839,12 +8839,16 @@ try
     # → WidgetHost.Reload Clear+Start 重排调度，GLM（无覆盖）落 15s 拍（50s 窗 ≥2 跳）；
     # OVR（RefreshIntervalSeconds=120 组件覆盖）不吃 15s 染（窗内 ≤1 跳=即时 reload 一跳）。
     # 日志 UTF-8 无 BOM 必显式 -Encoding UTF8（PS 5.1 ANSI 误读，run 37954226899 教训）。
-    $siLogPath = Join-Path (Join-Path $configDir "logs") ("beacon-" + (Get-Date -Format "yyyyMMdd") + ".log")
+    $siLogPre = Join-Path (Join-Path $configDir "logs") ("beacon-" + (Get-Date -Format "yyyyMMdd") + ".log")
     $siLogBefore = 0
-    if (Test-Path $siLogPath) { $siLogBefore = @(Get-Content $siLogPath -Encoding UTF8).Count }
+    if (Test-Path $siLogPre) { $siLogBefore = @(Get-Content $siLogPre -Encoding UTF8).Count }
     Start-Sleep -Seconds 50
+    # 跨零点滚动切片（AD 152f198 / AB Get-AbSlice 同族收口）：路径冻结在基线取点，窗内翻日后 app 写
+    # 新日文件、探针读旧文件 → 50s 窗 GLM 0 跳假红。读取时按当天日期重解析；翻日=旧文件尾段+新文件全量。
     $siLogTail = @()
-    if (Test-Path $siLogPath) { $siLogTail = @(Get-Content $siLogPath -Encoding UTF8 | Select-Object -Skip $siLogBefore) }
+    if (Test-Path $siLogPre) { $siLogTail = @(Get-Content $siLogPre -Encoding UTF8 | Select-Object -Skip $siLogBefore) }
+    $siLogNow = Join-Path (Join-Path $configDir "logs") ("beacon-" + (Get-Date -Format "yyyyMMdd") + ".log")
+    if ($siLogNow -ne $siLogPre) { $siLogTail = $siLogTail + @(Get-Content $siLogNow -Encoding UTF8 -ErrorAction SilentlyContinue) }
     $siGlmHits = @($siLogTail | Where-Object { $_ -like "*bigmodel.usage:GLM refreshed ok*" }).Count
     $siOvrHits = @($siLogTail | Where-Object { $_ -like "*bigmodel.usage:OVR refreshed ok*" }).Count
     if ($siGlmHits -lt 2) { Save-FullScreenshot "SI-FAIL-cadence.png"; throw "断言失败（场景 SI 调度档）：全局改 15s 后 50s 窗内 GLM 仅 $siGlmHits 跳成功刷新（期望 ≥2=15s 拍）——调度未吃新档回归；日志尾部：$(($siLogTail | Select-Object -Last 5) -join ' | ')" }
