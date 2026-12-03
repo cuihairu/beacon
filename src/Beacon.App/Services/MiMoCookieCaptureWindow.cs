@@ -1,3 +1,4 @@
+using Beacon.Connections;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Services;
 using Microsoft.UI.Xaml;
@@ -10,15 +11,16 @@ namespace Beacon.App.Services;
 /// <summary>小米 MiMo 控制台 Cookie 录制窗（BEACON-OAUTH-001 §2）：WinUI WebView2 默认用户数据目录
 /// （应用专属 &lt;exe&gt;.WebView2，不碰用户浏览器 profile），只导航 platform.xiaomimimo.com；每次导航
 /// 完成读 CookieManager，命中 api-platform_ph 即写 DPAPI 并自动关窗。10 分钟超时自动关。
+/// Cookie 写到当前连接的 console_credential_ref（缺省 mimo:console），与 Provider 读取口径一致；
 /// 窗口标题明示只读 xiaomimimo.com 的 Cookie。</summary>
 internal sealed class MiMoCookieCaptureWindow
 {
     private const string LoginUrl = "https://platform.xiaomimimo.com";
     private const string CookieName = "api-platform_ph";
-    private const string CredentialRef = "mimo:console";
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     private readonly ISecretStore _secrets;
+    private readonly string _credentialRef;
     private readonly Action<string, bool> _feedback;
     private readonly Action? _onCaptured;
     private Window? _window;
@@ -26,11 +28,18 @@ internal sealed class MiMoCookieCaptureWindow
     private DispatcherTimer? _timeoutTimer;
     private bool _captured;
 
-    public MiMoCookieCaptureWindow(ISecretStore secrets, Action<string, bool> feedback, Action? onCaptured = null)
+    public MiMoCookieCaptureWindow(
+        ISecretStore secrets,
+        Action<string, bool> feedback,
+        Action? onCaptured = null,
+        string? credentialRef = null)
     {
         _secrets = secrets;
         _feedback = feedback;
         _onCaptured = onCaptured;
+        _credentialRef = string.IsNullOrWhiteSpace(credentialRef)
+            ? MiMoUsageProvider.DefaultConsoleCredentialRef
+            : credentialRef.Trim();
     }
 
     /// <summary>打开录制窗。已有 WebView2 Runtime 即可；初始化失败走 feedback 不抛。</summary>
@@ -122,7 +131,7 @@ internal sealed class MiMoCookieCaptureWindow
         _captured = true;
         try
         {
-            await _secrets.SetAsync(CredentialRef, value);
+            await _secrets.SetAsync(_credentialRef, value);
             _feedback(UiStrings.ConnMimoLoginSucceeded, false);
             _onCaptured?.Invoke(); // 登录完成后立即打断退避并刷新连接状态，不等下个轮询节拍
         }

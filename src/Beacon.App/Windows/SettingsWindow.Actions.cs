@@ -31,7 +31,7 @@ internal sealed partial class SettingsWindow
         var addAction = new Button { Content = UiStrings.PageActionsAdd };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(addAction, "actions-add");
         addAction.Click += (_, _) => _actionNameBox?.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
-        page.Children.Add(V2PageHead(UiStrings.ProviderActions, UiStrings.PageActionsSubtitle, addAction));
+        page.Children.Add(V2PageHead(UiStrings.PageActionsTitle, UiStrings.PageActionsSubtitle, addAction));
 
         page.Children.Add(V2SectionHead(UiStrings.PageActionsOrigins, UiStrings.PageActionsOriginsNote));
         var origins = new Grid { ColumnSpacing = 10 };
@@ -85,6 +85,8 @@ internal sealed partial class SettingsWindow
             Padding = new Thickness(12),
             CornerRadius = DesignTokens.RadiusCard,
             Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(1),
         };
         var body = new StackPanel { Spacing = 8 };
         var head = new Grid { ColumnSpacing = 8 };
@@ -165,6 +167,8 @@ internal sealed partial class SettingsWindow
 
     // —— 页面：高级（诊断 + 导入导出 + 通知规则） ——
 
+    private TextBlock? _advancedFeedback;
+
     private UIElement BuildAdvancedPage()
     {
         var page = PageShell();
@@ -189,7 +193,26 @@ internal sealed partial class SettingsWindow
         page.Children.Add(V2SectionHead(UiStrings.PageAdvancedDiagnostics));
         var resetLayout = new Button { Content = UiStrings.PageAdvancedResetLayout };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(resetLayout, "advanced-reset-layout");
-        resetLayout.Click += (_, _) => ResetDesktopLayout();
+        resetLayout.Click += async (_, _) =>
+        {
+            var dialog = new ContentDialog
+            {
+                Title = UiStrings.PageAdvancedResetConfirmTitle,
+                Content = UiStrings.PageAdvancedResetConfirmContent,
+                PrimaryButtonText = UiStrings.PageAdvancedResetLayout,
+                CloseButtonText = UiStrings.ConnCancel,
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = _settingsRoot.XamlRoot,
+            };
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                var count = ResetDesktopLayout();
+                if (_advancedFeedback is { } feedback)
+                {
+                    Feedback(feedback, UiStrings.PageAdvancedResetDone(count), error: false);
+                }
+            }
+        };
         var logButton = new Button { Content = UiStrings.PageAdvancedLog };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(logButton, "advanced-open-log");
         var logHint = new TextBlock
@@ -200,15 +223,27 @@ internal sealed partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed,
         };
-        logButton.Click += (_, _) => logHint.Visibility = logHint.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        logButton.Click += (_, _) =>
+        {
+            logHint.Visibility = Visibility.Visible;
+            OpenLogFolder();
+        };
         page.Children.Add(V2Card(
             V2Row(UiStrings.PageAdvancedLog, UiStrings.PageAdvancedLogDesc, logButton, logHint),
             V2Row(UiStrings.PageAdvancedResetLayout, UiStrings.PageAdvancedResetLayoutDesc, resetLayout)));
+        _advancedFeedback = new TextBlock
+        {
+            FontSize = DesignTokens.FontCaption + 1,
+            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        page.Children.Add(_advancedFeedback);
         return page;
     }
 
     /// <summary>恢复默认布局（v2 原型 §advanced）：只重置 PinLayout 到默认锚点，不删连接/组件/隐藏集。</summary>
-    private void ResetDesktopLayout()
+    private int ResetDesktopLayout()
     {
         var defaultLayout = new PinLayout
         {
@@ -217,14 +252,40 @@ internal sealed partial class SettingsWindow
             OffsetDips = PinLayoutMath.DefaultOffset,
             Collapsed = false,
         };
+        var count = 0;
         foreach (var widget in _runtime.Config.Widgets)
         {
             widget.PinLayout = defaultLayout;
             _runtime.Config.UpsertWidget(widget);
+            count++;
         }
         _runtime.Config.Pins.Tiles.Clear();
         _runtime.Config.SaveApp();
         PinsChanged?.Invoke(); // L0 重建取新位置
+        return count;
+    }
+
+    /// <summary>诊断日志入口：真打开日志目录，不再只是展开一段路径提示。</summary>
+    private void OpenLogFolder()
+    {
+        var dir = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Beacon", "logs");
+        try
+        {
+            System.IO.Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = dir,
+                UseShellExecute = true,
+            });
+        }
+        catch (System.Exception ex)
+        {
+            if (_advancedFeedback is { } feedback)
+            {
+                Feedback(feedback, UiStrings.PageAdvancedLogOpenFailed(ex.Message), error: true);
+            }
+        }
     }
 
     // —— 动作编辑器（自定义动作页全局库 / 向导步骤③按类型限定共用，actions.json；详情窗 ACTIONS 区按 widgetType 过滤出现）：

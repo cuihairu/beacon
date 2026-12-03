@@ -363,6 +363,7 @@ public sealed partial class QuickPanelWindow : Window
         BoardDetailButton.Content = UiStrings.BoardActionDetail;
         NotificationsHeader.Text = UiStrings.BoardNotifications;
         MarkAllReadButton.Content = UiStrings.BoardMarkAllRead;
+        UpdateNotificationsVisibility();
         RecentHeader.Text = TimelineHeaderText(); // PANEL-UPGRADE-1：主区头「事件动态」双语 + 过滤后缀
         TimelineEmptyText.Text = UiStrings.BoardTimelineEmpty;
         TimelineFilterEmptyHint.Text = UiStrings.BoardFilterEmpty;

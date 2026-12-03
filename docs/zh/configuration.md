@@ -148,7 +148,7 @@ Beacon 的全部配置落在 `%APPDATA%\Beacon\` 下的 JSON 文件里。设置�
 | mimo | litellm_spend_url | LiteLLM 网关记账端点（如 `http://127.0.0.1:4000/spend/logs`）。**默认空=不外发**（本机 127.0.0.1 记账不算外发）；请求带本月起止 `start_date/end_date + summarize=true`（网关 openapi 参数名） |
 | mimo | litellm_key_ref | LiteLLM 网关 key 的凭据引用，默认 `mimo:litellm`（有则带 Bearer，无则裸调——本机记账常免鉴权）；网关无 DB 时 spend 面全回 `no_db_connection`，卡按 Degraded 明示「未接数据库」 |
 | mimo | console_usage_url | 控制台套餐用量 API URL（默认 `https://platform.xiaomimimo.com/api/v1/tokenPlan/usage`，GET + api-platform_ph Cookie + plan-manage referer） |
-| mimo | console_credential_ref | 控制台 Cookie 的凭据引用，默认 `mimo:console`（Cookie 值 = 浏览器 F12 → Cookies → api-platform_ph 的值（整行 Cookie 粘进来也行，自动取 api-platform_ph）；可在连接表单粘贴，或点「小米 MiMo 控制台登录」用 WebView2 录制；只写 DPAPI，会话过期重录） |
+| mimo | console_credential_ref | 控制台 Cookie 的凭据引用，默认 `mimo:console`（Cookie 值 = 浏览器 F12 → Cookies → api-platform_ph 的值（整行 Cookie 粘进来也行，自动取 api-platform_ph）；可在连接表单粘贴，或点「小米 MiMo 控制台登录」用 WebView2 录制——两种方式都写到这个引用；只写 DPAPI，会话过期重录） |
 | http | dsl_path | Provider DSL 声明文件路径（YAML，见下节「Provider DSL」）。**不配即零变化**；配了则 mapping 供数据提取缺省值（widget.Config 实例值仍优先），actions 进组件详情页动作区。文件缺失/解析失败 → 相关卡按 Degraded 明示，绝不静默 |
 
 ### Provider DSL（http 连接声明式映射与动作，批3-补42）

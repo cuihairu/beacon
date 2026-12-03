@@ -18,8 +18,13 @@ internal sealed partial class SettingsWindow
     private readonly System.Collections.Generic.Dictionary<string, Button> _styleCardButtons = [];
     private TextBlock? _styleFeedback;
     private ComboBox? _styleQualityBox;
+    private Border? _stylePreviewHost;
     private string _styleSurface = ProgressStyles.SurfaceDesktop; // V2-STYLE-3：当前编辑位置（原型 tabs）
-    private string _styleChosen = ProgressStyles.Bar; // 待应用的样式档（原型「选择后点应用」）
+    private string _stylePending = ProgressStyles.Bar; // 待应用的样式档（原型「选择后点应用」）
+    private string? _stylePendingKey; // 位置/组件焦点变化时重新从配置同步待应用档
+    private int _styleQuality; // 数据状态预览档，重建页面时保留
+    private string? _styleFeedbackText;
+    private bool _styleFeedbackError;
     private static string SurfaceLabel(string surface) => surface switch
     {
         ProgressStyles.SurfaceIsland => UiStrings.PageStyleSurfaceIsland,
@@ -27,6 +32,9 @@ internal sealed partial class SettingsWindow
         ProgressStyles.SurfaceDetail => UiStrings.PageStyleSurfaceDetail,
         _ => UiStrings.PageStyleSurfaceDesktop,
     };
+
+    private static string StyleLabel(string tag)
+        => StyleChoices().FirstOrDefault(c => c.Tag == tag).Label ?? tag;
 
     /// <summary>V2-STYLE-3：当前组件与位置解析出的样式档（未见覆盖=继承组件/全局档）。</summary>
     private string CurrentSurfaceStyle()
@@ -79,7 +87,7 @@ internal sealed partial class SettingsWindow
             tab.Click += (_, _) =>
             {
                 _styleSurface = captured;
-                _styleChosen = CurrentSurfaceStyle();
+                // 位置变化 → pendingKey 变化 → BuildStylePage 会从该位置真实配置重新同步待应用档。
                 _rightHost.Content = BuildStylePage();
             };
             Grid.SetColumn(tab, i);
@@ -88,8 +96,14 @@ internal sealed partial class SettingsWindow
         page.Children.Add(tabs);
 
         // 显示样式 + 预览并排（原型 .style-layout）
-        _styleChosen = CurrentSurfaceStyle();
-        var chosen = _styleChosen;
+        // 只在切换位置/组件焦点时同步待应用档；点卡片只改_pending，绝不能在这里覆盖。
+        var pendingKey = $"{_styleSurface}|{_focusWidgetId}";
+        if (_stylePendingKey != pendingKey)
+        {
+            _stylePending = CurrentSurfaceStyle();
+            _stylePendingKey = pendingKey;
+        }
+        var chosen = _stylePending;
         var layout = new Grid { ColumnSpacing = 16 };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340, GridUnitType.Pixel), MinWidth = 0 });
@@ -131,13 +145,21 @@ internal sealed partial class SettingsWindow
         {
             _styleQualityBox.Items.Add(new ComboBoxItem { Content = label, Tag = tag });
         }
-        _styleQualityBox.SelectedIndex = 0;
-        _styleQualityBox.SelectionChanged += (_, _) => _rightHost.Content = BuildStylePage();
-        var quality = int.TryParse(TagOf(_styleQualityBox), out var parsed) ? parsed : 0;
+        _styleQualityBox.SelectedIndex = _styleQuality;
+        _styleQualityBox.SelectionChanged += (_, _) =>
+        {
+            _styleQuality = _styleQualityBox.SelectedIndex;
+            // 只换预览卡内容，不重建整页（否则选择框和焦点都会被打回）。
+            if (_stylePreviewHost is { } host)
+            {
+                host.Child = BuildStylePreview(_stylePending, _styleQuality).Child;
+            }
+        };
         right.Children.Add(V2Between(
             new TextBlock { Text = UiStrings.PageStylePreview(SurfaceLabel(_styleSurface)), FontSize = DesignTokens.FontSubtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
             _styleQualityBox));
-        right.Children.Add(BuildStylePreview(chosen, quality));
+        _stylePreviewHost = BuildStylePreview(chosen, _styleQuality);
+        right.Children.Add(_stylePreviewHost);
         Grid.SetColumn(right, 1);
         layout.Children.Add(right);
         page.Children.Add(layout);
@@ -151,6 +173,10 @@ internal sealed partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        if (_styleFeedbackText is { } saved)
+        {
+            Feedback(_styleFeedback, saved, _styleFeedbackError);
+        }
         var reset = new Button { Content = UiStrings.PageStyleReset };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(reset, "style-reset");
         reset.Click += (_, _) => ResetSurfaceStyle();
@@ -161,7 +187,7 @@ internal sealed partial class SettingsWindow
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(apply, "style-apply");
-        apply.Click += (_, _) => ApplySurfaceStyleChoice(chosen);
+        apply.Click += (_, _) => ApplySurfaceStyleChoice(_stylePending);
         var foot = new Grid { ColumnSpacing = 10 };
         foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
         foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -200,6 +226,7 @@ internal sealed partial class SettingsWindow
         var state = widget is null ? null : _runtime.Host.GetState(widget.Id);
         var label = widget is null ? "—" : ComponentCenterCatalog.ItemLabel(widget);
         var value = state?.Summary ?? "—";
+        var desktopStyle = ProgressStyles.ResolveFor(widget?.Config, ProgressStyles.SurfaceDesktop, _runtime.Config.App.Appearance.ProgressStyle);
         var grid = new Grid { ColumnSpacing = 12 };
         for (var i = 0; i < 4; i++)
         {
@@ -212,7 +239,7 @@ internal sealed partial class SettingsWindow
                 {
                     V2Between(new TextBlock { Text = label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, V2Chip(UiStrings.PageStyleQualityValid, V2ChipTone.Good)),
                     new TextBlock { Text = value, FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
-                    StyleDemo(CurrentSurfaceStyle(), 180, 10),
+                    StyleDemo(desktopStyle, 180, 10),
                 } }, UiStrings.PageStyleSurfaceDesktopFoot),
             (UiStrings.PageStyleSurfaceIsland, UiStrings.PageStyleSurfaceIslandHint,
                 new StackPanel { Spacing = 6, Children =
@@ -445,7 +472,7 @@ internal sealed partial class SettingsWindow
         card.BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary());
         card.Click += (_, _) =>
         {
-            _styleChosen = tag;
+            _stylePending = tag;
             _rightHost.Content = BuildStylePage();
         };
         _styleCardButtons[tag] = card;
@@ -551,7 +578,7 @@ internal sealed partial class SettingsWindow
     }
 
     /// <summary>样式预览卡：标题行（Kimi 额度 65% 演示）+ 大样图 + 副行（周已用 38% · 剩余 62%）。</summary>
-    private UIElement BuildStylePreview(string tag, int quality)
+    private Border BuildStylePreview(string tag, int quality)
     {
         var widget = _runtime.Config.FindWidget(_focusWidgetId ?? "") ?? _runtime.Config.Widgets.FirstOrDefault();
         var label = widget is null ? UiStrings.PageStylePreviewTitle : ComponentCenterCatalog.ItemLabel(widget);
@@ -580,7 +607,12 @@ internal sealed partial class SettingsWindow
             });
             body.Children.Add(new TextBlock
             {
-                Text = UiStrings.PageStyleQualityEmptyDesc,
+                Text = quality switch
+                {
+                    2 => UiStrings.PageStyleQualityOfflineDesc,
+                    3 => UiStrings.PageStyleQualityStaleDesc,
+                    _ => UiStrings.PageStyleQualityEmptyDesc,
+                },
                 FontSize = DesignTokens.FontCaption + 1,
                 Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
                 TextWrapping = TextWrapping.Wrap,
@@ -647,10 +679,8 @@ internal sealed partial class SettingsWindow
             _runtime.ReloadWidgets([target.Id]); // 岛/看板/详情读最新配置
         }
         SettingsApplied?.Invoke(); // PinTile 构造期读档；RefreshConfig 也补了传统面重解析
-        if (_styleFeedback is { } feedback)
-        {
-            Feedback(feedback, UiStrings.PageProgressNote, error: false);
-        }
+        _styleFeedbackText = UiStrings.PageStyleApplied(StyleLabel(tag));
+        _styleFeedbackError = false;
         _rightHost.Content = BuildStylePage();
     }
 
@@ -674,10 +704,8 @@ internal sealed partial class SettingsWindow
             _runtime.ReloadWidgets([target.Id]);
         }
         SettingsApplied?.Invoke();
-        if (_styleFeedback is { } feedback)
-        {
-            Feedback(feedback, UiStrings.PageProgressNote, error: false);
-        }
+        _styleFeedbackText = UiStrings.PageStyleResetDone;
+        _styleFeedbackError = false;
         _rightHost.Content = BuildStylePage();
     }
 }

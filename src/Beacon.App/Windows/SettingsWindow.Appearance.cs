@@ -209,8 +209,9 @@ internal sealed partial class SettingsWindow
         foreach (var (key, card) in _themeCards)
         {
             var selected = key == tag;
-            card.BorderThickness = new Thickness(selected ? 2 : 1);
+            card.BorderThickness = new Thickness(1); // 与桌面状态条/V2Choice 同口径：换色不换厚度
             card.BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary());
+            card.Background = SelectedCardBackground(selected);
             if (_themeChecks.TryGetValue(key, out var check))
             {
                 check.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
@@ -414,7 +415,7 @@ internal sealed partial class SettingsWindow
 
         return V2Card(
             V2Row(UiStrings.PageDensityHeader, UiStrings.PageDensityHint, _densityBox),
-            V2Row(UiStrings.PageMotionModeHeader, UiStrings.PageMotionMoreOptions, _motionModeBox),
+            V2Row(UiStrings.PageMotionModeHeader, UiStrings.PageAnimationDesc, _motionModeBox),
             V2Row(UiStrings.PageProgressHeader, UiStrings.PageProgressNote, _progressStyleBox));
     }
 

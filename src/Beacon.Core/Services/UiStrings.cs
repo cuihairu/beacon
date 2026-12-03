@@ -28,6 +28,9 @@ public static class UiStrings
         ["board.all"] = "All",
         ["board.timelineEmpty"] = "No events yet",
         ["board.notificationsEmpty"] = "You're all caught up",
+        ["board.notificationsNone"] = "No notifications yet",
+        ["board.notificationsExpand"] = "Expand",
+        ["board.notificationsCollapse"] = "Collapse",
         ["board.attentionEmpty"] = "No widgets need attention",
         ["board.filterEmpty"] = "No matches — try clearing the filter",
         ["board.clearFilter"] = "Clear filter",
@@ -51,8 +54,8 @@ public static class UiStrings
         ["tray.settings"] = "Settings",
         ["tray.components"] = "Component Center",
         ["tray.exit"] = "Exit",
-        ["settings.language"] = "Language (board & tray apply immediately)",
-        ["settings.languageAuto"] = "Auto (follow system)",
+        ["settings.language"] = "Language",
+        ["settings.languageAuto"] = "Follow system",
         ["settings.edgeCollapse"] = "Edge collapse (panel collapses to a strip at screen edge)",
         ["settings.capsuleIsland"] = "Floating island (capsule resident top-center)",
         ["feedback.offline"] = "Offline",
@@ -469,7 +472,7 @@ public static class UiStrings
         ["provider.empty.kimi"] = "No connection yet — enter a Kimi Code console key (sk-kimi-*, not interchangeable with the Moonshot open platform; the usage endpoint is filled in by default).",
         ["provider.empty.moonshot"] = "No connection yet — enter a Moonshot open platform key (platform.moonshot.cn → API Key management). It is a separate account system from the Kimi For Coding plan (keys are not interchangeable); the balance endpoint is filled in by default.",
         ["provider.empty.deepseek"] = "No connection yet — enter a DeepSeek open platform API key (platform.deepseek.com; the balance endpoint is filled in by default).",
-        ["provider.empty.mimo"] = "No connection yet — enter a Xiaomi open platform API key (platform.xiaomimimo.com, verified on the inference domain). The official usage endpoint is not open (inference-domain /usage returned 404), so the card shows real model catalog data; once it opens, set usage_endpoint in the connection Settings.",
+        ["provider.empty.mimo"] = "No connection yet — sign in with the MiMo console to capture the cookie for real plan usage, or enter an API key for the model catalog. The inference-domain /usage endpoint is unavailable (404); a custom usage_endpoint for local counting/percent data is also supported.",
         ["provider.empty.codex"] = "No connection needed — reads local ~/.codex/sessions records directly; any name works (e.g. codex-local), Endpoint can be empty. The official usage endpoint needs ChatGPT OAuth (a different credential system), so the card shows local statistics.",
         ["provider.empty.copilot"] = "No connection yet — enter a GitHub PAT (create at github.com/settings/tokens with the copilot scope; the same quota endpoint as the official extension is filled in by default). The card reads plan quota (Pro 1500 premium requests/month, unlimited chat/completions) and the reset date; billing details are at github.com/settings/copilot.",
         ["provider.empty.opencode"] = "No connection yet — enter an OpenCode key (oc_sk, created under opencode.ai Console Keys; reading Budgets needs the All scope, an inference-only key cannot). The card reads official Console Budgets usage (this month's spend / monthly cap / reset date).",
@@ -522,6 +525,10 @@ public static class UiStrings
         ["page.sources.step3"] = "3. Add widget",
         ["page.sources.retest"] = "Retest",
         ["page.sources.nextTest"] = "Next: save the connection and test it.",
+        ["page.sources.statusTitle"] = "Current status",
+        ["page.sources.refreshTitle"] = "Refresh interval",
+        ["page.sources.testNote"] = "Status is from the latest connection test",
+        ["page.sources.notTestedFeedback"] = "No connection yet — add one below first.",
         ["page.sources.nextAdd"] = "After a successful test you can add widgets.",
         ["page.sources.refreshInherited"] = "Inherits default · 1 minute",
         ["page.sources.recommended"] = "Recommended widget",
@@ -540,8 +547,13 @@ public static class UiStrings
         ["page.style.aquariumDesc"] = "Whole-tile bucket, water fills left to right",
         ["page.style.previewTitle"] = "Preview",
         ["page.style.reset"] = "Reset to default",
+        ["page.animation.desc"] = "Falls back automatically when Windows reduces motion.",
         ["page.style.applyHint"] = "Choose a style, then apply it to this location.",
         ["page.style.qualityEmptyDesc"] = "Waiting for usable data before showing a ratio.",
+        ["page.style.qualityOfflineDesc"] = "Offline: the source cannot be reached right now.",
+        ["page.style.qualityStaleDesc"] = "Stale: showing the last successful result.",
+        ["page.style.applied"] = "Applied {0} style",
+        ["page.style.resetDone"] = "Reset to the default for this location",
         ["page.style.previewNote"] = "Weekly usage 38% · remaining 62%",
         // V2-COMPONENTS-1：组件页「数据能力 → 可用样式」对照区
         ["page.components.capabilityTitle"] = "Data capability → available styles",
@@ -590,6 +602,7 @@ public static class UiStrings
         ["page.desktop.placement.editStyle"] = "Edit style",
         ["page.desktop.placement.addIsland"] = "Add to island",
         ["page.desktop.placement.sourceMissing"] = "Source not connected",
+        ["page.desktop.placement.addedIslandOff"] = "Added · island off",
         ["page.desktop.placement.notAdded"] = "Not added",
         ["page.desktop.placement.openSource"] = "Open data sources",
         ["page.desktop.placement.shown"] = "Shown",
@@ -611,6 +624,11 @@ public static class UiStrings
         ["page.style.quality.empty"] = "Not available yet",
         ["page.style.quality.offline"] = "Offline",
         ["page.style.quality.stale"] = "Stale",
+        ["page.advanced.resetConfirmTitle"] = "Reset desktop layout?",
+        ["page.advanced.resetConfirmContent"] = "Only widget positions return to default. Connections, widgets and hidden settings are kept.",
+        ["page.advanced.resetDone"] = "Reset desktop positions for {0} widget(s).",
+        ["page.advanced.logOpenFailed"] = "Could not open the log folder: {0}",
+        ["page.actions.title"] = "Actions",
         ["page.actions.subtitle"] = "What you can do when a signal appears. Actions run only after confirmation, never automatically.",
         ["page.actions.origins"] = "Two starting points",
         ["page.actions.originsNote"] = "An action can start before or after a signal",
@@ -709,7 +727,7 @@ public static class UiStrings
         ["nav.module.deepseek.name"] = "DeepSeek",
         ["nav.module.deepseek.subtitle"] = "Platform balance",
         ["nav.module.mimo.name"] = "Xiaomi MiMo",
-        ["nav.module.mimo.subtitle"] = "Model catalog · Usage pending official API",
+        ["nav.module.mimo.subtitle"] = "Console cookie plan usage · Model catalog",
         ["nav.module.codex.name"] = "OpenAI Codex",
         ["nav.module.codex.subtitle"] = "Local session stats · No credentials",
         ["nav.module.copilot.name"] = "GitHub Copilot",
@@ -728,13 +746,13 @@ public static class UiStrings
         ["nav.module.advanced.subtitle"] = "Diagnostics · Import/export · Notification rules",
         // —— I18N-SETTINGS-1 批 4：设置页正文（常规/桌面显示/外观/组件中心/组件树/导入导出）+ Core 刷新/去向/目录词 ——
         ["page.general.title"] = "General",
-        ["page.general.hotkeyHeader"] = "Global hotkey (e.g. Ctrl+Alt+B)",
+        ["page.general.hotkeyHeader"] = "Shortcut to open the board",
         ["page.general.hotkeyHint"] = "The global hotkey applies immediately (re-registered on change); if it is taken or invalid, the previous hotkey is kept and the reason appears on the next line.",
-        ["page.general.startupHeader"] = "Launch at startup",
+        ["page.general.startupHeader"] = "Start Beacon when I sign in to Windows",
         ["page.general.startupHint"] = "Written to the current user's Run registry key (applies immediately on save); Windows launches it with explorer at next sign-in.",
         ["page.general.themePointerHint"] = "The theme is chosen on the Appearance page: card picker, applies immediately (follow system / light / dark).",
         ["page.general.languageHint"] = "Language applies immediately to the board, tray and settings window (component display names follow their configured labels).",
-        ["page.general.pollHeader"] = "Default refresh interval (components without their own rate)",
+        ["page.general.pollHeader"] = "Default refresh interval",
         ["page.general.pollHint"] = "The default refresh interval rebuilds the scheduler immediately; it only affects components without their own refresh rate — component overrides win (set \"this component's refresh rate\" in the component wizard).",
         ["page.general.desktopPointerHint"] = "Status bar (off / bottom-right capsule / top floating island), window layout, board access, opacity and edge collapse live on the Desktop display page (immediate); component visibility and island onboarding live in Component Center.",
         ["page.hotkey.ok"] = "✓ Hotkey {0} is active (registered immediately).",
@@ -1325,6 +1343,9 @@ public static class UiStrings
         ["board.all"] = "全部",
         ["board.timelineEmpty"] = "暂无事件",
         ["board.notificationsEmpty"] = "通知已全部已读",
+        ["board.notificationsNone"] = "暂无通知",
+        ["board.notificationsExpand"] = "展开",
+        ["board.notificationsCollapse"] = "收起",
         ["board.attentionEmpty"] = "没有需要关注的组件",
         ["board.filterEmpty"] = "无匹配，试试清除过滤",
         ["board.clearFilter"] = "清除筛选",
@@ -1348,8 +1369,8 @@ public static class UiStrings
         ["tray.settings"] = "设置",
         ["tray.components"] = "组件中心",
         ["tray.exit"] = "退出",
-        ["settings.language"] = "语言（看板与托盘即时生效）",
-        ["settings.languageAuto"] = "自动（跟随系统）",
+        ["settings.language"] = "语言",
+        ["settings.languageAuto"] = "跟随系统",
         ["settings.edgeCollapse"] = "贴边收起（拖到屏幕边缘收成细条）",
         ["settings.capsuleIsland"] = "悬浮岛形态（胶囊顶部居中常驻）",
         ["feedback.offline"] = "离线",
@@ -1765,7 +1786,7 @@ public static class UiStrings
         ["provider.empty.kimi"] = "尚无连接——填 Kimi Code 控制台 Key（sk-kimi-*，与 Moonshot 开放平台不通用；用量接口自动带默认端点）。",
         ["provider.empty.moonshot"] = "尚无连接——填 Moonshot 开放平台 Key（platform.moonshot.cn → API Key 管理）。与 Kimi For Coding 套餐是两套账号体系（Key 不通用）；余额接口自动带默认端点。",
         ["provider.empty.deepseek"] = "尚无连接——填 DeepSeek 开放平台 API Key（platform.deepseek.com；余额接口自动带默认端点）。",
-        ["provider.empty.mimo"] = "尚无连接——填小米开放平台 API Key（platform.xiaomimimo.com，实测推理域可用）。官方未开放用量接口（推理域 /usage 实测 404），卡片显示模型目录真数据；日后开放可在连接 Settings 填 usage_endpoint。",
+        ["provider.empty.mimo"] = "尚无连接——可用「浏览器登录」自动获取控制台 Cookie 显示真实套餐用量，也可填 API Key 显示模型目录。推理域 /usage 实测不可用（404）；连接高级设置里也能填 usage_endpoint 走自定义用量/本机计数。",
         ["provider.empty.codex"] = "无需连接配置——直接读本机 ~/.codex/sessions 会话记录；名称随意填（如 codex-local），Endpoint 可空。官方用量口需 ChatGPT OAuth（不同凭据体系），卡片为本地统计口径。",
         ["provider.empty.copilot"] = "尚无连接——填 GitHub PAT（github.com/settings/tokens 创建并勾选 copilot scope，官方扩展同款配额端点自动带默认地址）。卡片直读套餐配额（Pro 1500 高级请求/月、聊天/补全无限）与额度重置日；续费信息在 github.com/settings/copilot 查看。",
         ["provider.empty.opencode"] = "尚无连接——填 OpenCode Key（oc_sk，opencode.ai Console Keys 创建；读 Budgets 需 All 权限，inference-only Key 读不了）。卡片直读官方 Console Budgets 用量（本月消费/月度上限/重置日）。",
@@ -1818,6 +1839,10 @@ public static class UiStrings
         ["page.sources.step3"] = "3. 添加组件",
         ["page.sources.retest"] = "重新测试",
         ["page.sources.nextTest"] = "下一步：保存连接并测试。",
+        ["page.sources.statusTitle"] = "当前状态",
+        ["page.sources.refreshTitle"] = "刷新频率",
+        ["page.sources.testNote"] = "状态来自最近一次连接测试",
+        ["page.sources.notTestedFeedback"] = "该服务还没有连接，先在下方添加连接。",
         ["page.sources.nextAdd"] = "测试成功后就可以添加组件。",
         ["page.sources.refreshInherited"] = "继承默认 · 1 分钟",
         ["page.sources.recommended"] = "推荐组件",
@@ -1836,8 +1861,13 @@ public static class UiStrings
         ["page.style.aquariumDesc"] = "整桶横灌，水从左往右推进",
         ["page.style.previewTitle"] = "预览",
         ["page.style.reset"] = "恢复默认",
+        ["page.animation.desc"] = "系统开启「减少动画」时自动降级。",
         ["page.style.applyHint"] = "选择样式后点右下角应用。",
         ["page.style.qualityEmptyDesc"] = "等待可用数据后显示比例。",
+        ["page.style.qualityOfflineDesc"] = "离线：暂时无法连接数据来源。",
+        ["page.style.qualityStaleDesc"] = "数据过期：显示的是上次成功取到的结果。",
+        ["page.style.applied"] = "已应用 {0} 样式",
+        ["page.style.resetDone"] = "已恢复此处默认样式",
         ["page.style.previewNote"] = "周已用 38% · 剩余 62%",
         // V2-COMPONENTS-1：组件页「数据能力 → 可用样式」对照区
         ["page.components.capabilityTitle"] = "数据能力 → 可用样式",
@@ -1857,7 +1887,7 @@ public static class UiStrings
         ["page.components.styleAquarium"] = "注水桶",
         ["page.components.styleLine"] = "状态行",
         ["page.components.catalog"] = "组件清单",
-        ["page.components.catalogNote"] = "示例数据 · 共 10 类",
+        ["page.components.catalogNote"] = "当前配置中的实际组件",
         ["page.components.openStyle"] = "打开组件样式",
         ["page.components.timeline"] = "看板时间线",
         ["page.components.placements"] = "桌面 · 悬浮岛 · 详情",
@@ -1886,6 +1916,7 @@ public static class UiStrings
         ["page.desktop.placement.editStyle"] = "编辑样式",
         ["page.desktop.placement.addIsland"] = "加入悬浮岛",
         ["page.desktop.placement.sourceMissing"] = "来源尚未连接",
+        ["page.desktop.placement.addedIslandOff"] = "已添加 · 悬浮岛关闭",
         ["page.desktop.placement.notAdded"] = "未添加",
         ["page.desktop.placement.openSource"] = "打开数据来源",
         ["page.desktop.placement.shown"] = "已显示",
@@ -1907,6 +1938,11 @@ public static class UiStrings
         ["page.style.quality.empty"] = "暂未取得",
         ["page.style.quality.offline"] = "离线",
         ["page.style.quality.stale"] = "数据过期",
+        ["page.advanced.resetConfirmTitle"] = "重置桌面布局？",
+        ["page.advanced.resetConfirmContent"] = "只把组件位置恢复为默认，不删除连接、组件或隐藏设置。",
+        ["page.advanced.resetDone"] = "已重置 {0} 个组件的桌面位置。",
+        ["page.advanced.logOpenFailed"] = "无法打开日志目录：{0}",
+        ["page.actions.title"] = "动作",
         ["page.actions.subtitle"] = "信号出现时你可以直接做什么。动作只在确认后执行，不会自动触发。",
         ["page.actions.origins"] = "两种起点",
         ["page.actions.originsNote"] = "动作可以在信号之前，也可以在信号之后",
@@ -2005,7 +2041,7 @@ public static class UiStrings
         ["nav.module.deepseek.name"] = "DeepSeek",
         ["nav.module.deepseek.subtitle"] = "开放平台余额",
         ["nav.module.mimo.name"] = "小米 MiMo",
-        ["nav.module.mimo.subtitle"] = "模型目录 · 用量待官方开放",
+        ["nav.module.mimo.subtitle"] = "控制台 Cookie 套餐用量 · 模型目录",
         ["nav.module.codex.name"] = "OpenAI Codex",
         ["nav.module.codex.subtitle"] = "本机会话统计 · 零凭据",
         ["nav.module.copilot.name"] = "GitHub Copilot",
@@ -2024,13 +2060,13 @@ public static class UiStrings
         ["nav.module.advanced.subtitle"] = "诊断 · 导入导出 · 通知规则",
         // —— I18N-SETTINGS-1 批 4：设置页正文（常规/桌面显示/外观/组件中心/组件树/导入导出）+ Core 刷新/去向/目录词 ——
         ["page.general.title"] = "常规",
-        ["page.general.hotkeyHeader"] = "全局热键（如 Ctrl+Alt+B）",
+        ["page.general.hotkeyHeader"] = "打开看板的快捷键",
         ["page.general.hotkeyHint"] = "全局热键即时生效（改完即重新注册）；被占用或无效时保留原热键，原因见下一行反馈。",
-        ["page.general.startupHeader"] = "开机自启",
+        ["page.general.startupHeader"] = "登录 Windows 时启动 Beacon",
         ["page.general.startupHint"] = "写入当前用户注册表 Run 键（保存即时生效）；下次登录 Windows 时随 explorer 自动拉起。",
         ["page.general.themePointerHint"] = "主题在「外观」页选择：卡片式点选，即时生效（跟随系统 / 浅色 / 深色）。",
         ["page.general.languageHint"] = "语言即时作用于看板、托盘与设置窗口（组件显示名按各自配置的标签）。",
-        ["page.general.pollHeader"] = "默认刷新间隔（未单独设置的组件）",
+        ["page.general.pollHeader"] = "默认刷新间隔",
         ["page.general.pollHint"] = "默认刷新间隔即时重建调度；只对未单独设置刷新频率的组件生效，组件覆盖优先（组件向导设「此组件刷新频率」）。",
         ["page.general.desktopPointerHint"] = "状态条（关闭/右下角胶囊/顶部悬浮岛）、窗口布局、看板入口、不透明度与贴边收起在「桌面显示」页（即时生效）；组件显隐与上岛在「组件中心」。",
         ["page.hotkey.ok"] = "✓ 热键 {0} 已生效（即时注册）。",
@@ -2663,6 +2699,9 @@ public static class UiStrings
     public static string BoardAll => Get("board.all");
     public static string BoardTimelineEmpty => Get("board.timelineEmpty");
     public static string BoardNotificationsEmpty => Get("board.notificationsEmpty");
+    public static string BoardNotificationsNone => Get("board.notificationsNone");
+    public static string BoardNotificationsExpand => Get("board.notificationsExpand");
+    public static string BoardNotificationsCollapse => Get("board.notificationsCollapse");
     public static string BoardAttentionEmpty => Get("board.attentionEmpty");
     public static string BoardFilterEmpty => Get("board.filterEmpty");
     public static string BoardClearFilter => Get("board.clearFilter");
@@ -2949,6 +2988,10 @@ public static class UiStrings
     public static string PageSourcesStep3 => Get("page.sources.step3");
     public static string PageSourcesRetest => Get("page.sources.retest");
     public static string PageSourcesNextTest => Get("page.sources.nextTest");
+    public static string PageSourcesStatusTitle => Get("page.sources.statusTitle");
+    public static string PageSourcesRefreshTitle => Get("page.sources.refreshTitle");
+    public static string PageSourcesTestNote => Get("page.sources.testNote");
+    public static string PageSourcesNotTestedFeedback => Get("page.sources.notTestedFeedback");
     public static string PageSourcesNextAdd => Get("page.sources.nextAdd");
     public static string PageSourcesRefreshInherited => Get("page.sources.refreshInherited");
     public static string PageSourcesRecommended => Get("page.sources.recommended");
@@ -2966,8 +3009,13 @@ public static class UiStrings
     public static string PageStyleAquariumDesc => Get("page.style.aquariumDesc");
     public static string PageStylePreviewTitle => Get("page.style.previewTitle");
     public static string PageStyleReset => Get("page.style.reset");
+    public static string PageAnimationDesc => Get("page.animation.desc");
     public static string PageStyleApplyHint => Get("page.style.applyHint");
     public static string PageStyleQualityEmptyDesc => Get("page.style.qualityEmptyDesc");
+    public static string PageStyleQualityOfflineDesc => Get("page.style.qualityOfflineDesc");
+    public static string PageStyleQualityStaleDesc => Get("page.style.qualityStaleDesc");
+    public static string PageStyleApplied(string style) => Format("page.style.applied", style);
+    public static string PageStyleResetDone => Get("page.style.resetDone");
     public static string PageStylePreviewNote => Get("page.style.previewNote");
     public static string PageComponentsCatalog => Get("page.components.catalog");
     public static string PageComponentsCatalogNote => Get("page.components.catalogNote");
@@ -3013,6 +3061,7 @@ public static class UiStrings
     public static string PageDesktopPlacementAddIsland => Get("page.desktop.placement.addIsland");
     public static string PageDesktopPlacementSourceMissing => Get("page.desktop.placement.sourceMissing");
     public static string PageDesktopPlacementNotAdded => Get("page.desktop.placement.notAdded");
+    public static string PageDesktopPlacementAddedIslandOff => Get("page.desktop.placement.addedIslandOff");
     public static string PageDesktopPlacementOpenSource => Get("page.desktop.placement.openSource");
     public static string PageDesktopPlacementShown => Get("page.desktop.placement.shown");
     public static string PageDesktopPlacementEmpty => Get("page.desktop.placement.empty");
@@ -3023,6 +3072,7 @@ public static class UiStrings
     public static string PageDesktopWindowsNote => Get("page.desktop.windowsNote");
     public static string PageAppearanceSubtitle => Get("page.appearance.subtitle");
     public static string PageAppearanceRhythm => Get("page.appearance.rhythm");
+    public static string PageActionsTitle => Get("page.actions.title");
     public static string PageActionsSubtitle => Get("page.actions.subtitle");
     public static string PageActionsOrigins => Get("page.actions.origins");
     public static string PageActionsOriginsNote => Get("page.actions.originsNote");
@@ -3068,6 +3118,10 @@ public static class UiStrings
     public static string PageAdvancedLogDesc => Get("page.advanced.logDesc");
     public static string PageAdvancedRulesOpen => Get("page.advanced.rulesOpen");
     public static string PageAdvancedResetLayout => Get("page.advanced.resetLayout");
+    public static string PageAdvancedResetConfirmTitle => Get("page.advanced.resetConfirmTitle");
+    public static string PageAdvancedResetConfirmContent => Get("page.advanced.resetConfirmContent");
+    public static string PageAdvancedResetDone(int count) => Format("page.advanced.resetDone", count);
+    public static string PageAdvancedLogOpenFailed(string detail) => Format("page.advanced.logOpenFailed", detail);
     public static string PageAdvancedResetLayoutDesc => Get("page.advanced.resetLayoutDesc");
     public static string StageTitle => Get("stage.title");
     public static string StageSample => Get("stage.sample");

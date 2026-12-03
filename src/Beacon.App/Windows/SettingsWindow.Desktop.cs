@@ -164,6 +164,14 @@ internal sealed partial class SettingsWindow
         return page;
     }
 
+    /// <summary>桌面列状态色：已显示=绿，未钉选=中性，来源停用/隐藏/不支持/数值被总开关关掉=琥珀。</summary>
+    private static V2ChipTone DesktopPlacementTone(string state) => state switch
+    {
+        ComponentPlacement.DesktopShown => V2ChipTone.Good,
+        ComponentPlacement.DesktopUnpinned => V2ChipTone.Neutral,
+        _ => V2ChipTone.Warn,
+    };
+
     /// <summary>V2-DESKTOP-1「组件放在哪里」表：真实组件清单，桌面/悬浮岛两列由 ComponentPlacement
     /// 单源判定（与组件中心行同口径），第三列直达组件样式/数据来源；不重复勾选入口（显隐在组件中心）。</summary>
     private UIElement BuildDesktopPlacementTable()
@@ -197,15 +205,27 @@ internal sealed partial class SettingsWindow
             label.Children.Add(new TextBlock { Text = item.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             label.Children.Add(new TextBlock
             {
-                Text = connection is null ? UiStrings.PageDesktopPlacementSourceMissing : connection.Id,
+                Text = connection is null ? UiStrings.PageDesktopPlacementSourceMissing : UiStrings.NavModuleName(connection.Type),
                 FontSize = DesignTokens.FontCaption,
                 Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
             });
 
             FrameworkElement islandCell;
+            var onboarded = app.IslandComponents.Contains(item.WidgetId);
             if (island.Shown)
             {
                 islandCell = V2Chip(ComponentPlacement.IslandLabel(island.State), V2ChipTone.Good);
+            }
+            else if (!islandOn)
+            {
+                // 岛未启用时「加入悬浮岛」点了不会有任何可见效果——给状态 chip，不给死链接。
+                islandCell = V2Chip(
+                    onboarded ? UiStrings.PageDesktopPlacementAddedIslandOff : UiStrings.PageDesktopPlacementNotAdded,
+                    onboarded ? V2ChipTone.Warn : V2ChipTone.Neutral);
+            }
+            else if (island.State == ComponentPlacement.IslandOverflows || island.State == ComponentPlacement.IslandHidden)
+            {
+                islandCell = V2Chip(ComponentPlacement.IslandLabel(island.State), V2ChipTone.Warn);
             }
             else
             {
@@ -231,7 +251,7 @@ internal sealed partial class SettingsWindow
 
             rows.Add([
                 label,
-                V2Chip(ComponentPlacement.DesktopLabel(desktop.State), desktop.Shown ? V2ChipTone.Good : V2ChipTone.Neutral),
+                V2Chip(ComponentPlacement.DesktopLabel(desktop.State), DesktopPlacementTone(desktop.State)),
                 islandCell,
                 actions,
             ]);
@@ -259,7 +279,10 @@ internal sealed partial class SettingsWindow
             _runtime.Config.SaveApp();
             PinsChanged?.Invoke();
         }
+        var offset = _rightHost.VerticalOffset;
         _rightHost.Content = BuildDesktopPage();
+        _rightHost.UpdateLayout();
+        _rightHost.ChangeView(null, offset, null, true);
     }
 
     /// <summary>直达组件样式页（V2-NAV-1：切左栏到 style 并带入组件焦点，原型 data-go=style）。</summary>
@@ -311,7 +334,7 @@ internal sealed partial class SettingsWindow
             VerticalAlignment = VerticalAlignment.Stretch,
             Background = SelectedCardBackground(selected),
             BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary()),
-            BorderThickness = new Thickness(selected ? 2 : 1),
+            BorderThickness = new Thickness(1), // 选中态靠底色+品牌描边，不靠加粗（否则内容横向跳 1px）
             CornerRadius = DesignTokens.RadiusCard,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(radio, automationId);

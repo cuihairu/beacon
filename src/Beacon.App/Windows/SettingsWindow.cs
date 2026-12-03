@@ -616,7 +616,7 @@ internal sealed partial class SettingsWindow : Window
             VerticalAlignment = VerticalAlignment.Stretch,
             Padding = new Thickness(10),
             CornerRadius = DesignTokens.RadiusCard,
-            BorderThickness = new Thickness(selected ? 2 : 1),
+            BorderThickness = new Thickness(1), // 选中态换底色+品牌描边，不换边框宽度（内容不位移）
             BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary()),
             Background = SelectedCardBackground(selected),
         };

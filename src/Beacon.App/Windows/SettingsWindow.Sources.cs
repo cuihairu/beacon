@@ -72,7 +72,7 @@ internal sealed partial class SettingsWindow
         var allServices = new Expander
         {
             Header = UiStrings.PageServicesAll,
-            Content = BuildServiceCardGrid(rest, 3),
+            Content = BuildServiceCardGrid(rest, 4),
             IsExpanded = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
@@ -247,10 +247,6 @@ internal sealed partial class SettingsWindow
         retest.Click += async (_, _) => await RetestServiceAsync(type);
         var statusLine = new StackPanel { Spacing = 4 };
         statusLine.Children.Add(V2Between(chips, retest));
-        statusLine.Children.Add(V2StepBar(
-            (UiStrings.PageSourcesStep1, connected ? "done" : "current"),
-            (UiStrings.PageSourcesStep2, enabled ? "done" : connected ? "current" : ""),
-            (UiStrings.PageSourcesStep3, widgetCount > 0 ? "done" : enabled ? "current" : "")));
         var next = new TextBlock
         {
             Text = enabled ? UiStrings.PageSourcesNextAdd : UiStrings.PageSourcesNextTest,
@@ -259,7 +255,7 @@ internal sealed partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap,
         };
         statusLine.Children.Add(next);
-        detail.Children.Add(V2Panel(UiStrings.PageSourcesTitle, UiStrings.PageSourcesSubtitle, statusLine));
+        detail.Children.Add(V2Panel(UiStrings.PageSourcesStatusTitle, UiStrings.PageSourcesTestNote, statusLine));
 
         _scopeType = module.ConnectionType;
         _scopeDescriptors = ModuleDescriptors(module.ConnectionType!);
@@ -272,7 +268,22 @@ internal sealed partial class SettingsWindow
             FontSize = DesignTokens.FontBody,
             Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
         });
-        detail.Children.Add(V2Panel(UiStrings.PageAdvancedRules, null, refresh));
+        var refreshLink = new HyperlinkButton
+        {
+            Content = UiStrings.PageGeneralPollHeader,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(refreshLink, "sources-open-refresh");
+        refreshLink.Click += (_, _) =>
+        {
+            var general = _modules.FirstOrDefault(m => m.Key == "general");
+            if (general is not null)
+            {
+                SelectModule(general);
+            }
+        };
+        refresh.Children.Add(refreshLink);
+        detail.Children.Add(V2Panel(UiStrings.PageSourcesRefreshTitle, null, refresh));
         return detail;
     }
 
@@ -284,7 +295,7 @@ internal sealed partial class SettingsWindow
         {
             if (_sourcesHint is { } hint)
             {
-                Feedback(hint, UiStrings.PageSourcesNextTest, error: false);
+                Feedback(hint, UiStrings.PageSourcesNotTestedFeedback, error: true);
             }
             return;
         }

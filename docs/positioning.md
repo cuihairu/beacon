@@ -195,14 +195,14 @@ When done: Beacon becomes **a tool you genuinely use yourself every day**.
   (open.volcengineapi.com, the Volcano variant of V4 signing; credentials are the console AK/SK pasted once as `AccessKey:SecretKey` and only ever into DPAPI —
   the inference ARK_API_KEY was tested and rejected 400 by the control plane, so the two cannot stand in for each other), `Result.QuotaUsage[]` normalized into 5h/weekly/monthly three windows of used percentage
   (the API only gives percentages; absolute numbers do not come through this endpoint); empty array = unsubscribed/reclaimed, rendered as a 「无套餐」 Info card, not an error;
-- **Xiaomi MiMo usage card (one of the nine AI Usage providers)**: component type `mimo.usage` — three-tier degradation: ① console plan usage (endpoint
+- **Xiaomi MiMo usage card (one of the nine AI Usage providers)**: component type `mimo.usage` — four-tier degradation: ① console plan usage (endpoint
   evidenced in the front-end bundle 2026-10-10, **response captured live by the user 2026-10-11**: GET platform.xiaomimimo.com/api/v1/tokenPlan/usage,
   Cookie `api-platform_ph` auth + plan-manage referer; response `data.monthUsage/usage` blocks + `items[]`,
   the `percent` field is a **0-1 ratio**, not 0-100; used/limit computed by us into exact percentages; the earlier 「/usage 等 7 端点全 404」 came from live testing of the
-  **inference-domain API** — the console domain is the exception) ② local counting (Settings `usage_endpoint`, defensive parsing of
-  total_calls/window_calls/window_minutes → 「本机累计 N 次 · 近M分 K 次」) ③ neither present → quota slot shows 「无额度口」 +
+  **inference-domain API** — the console domain is the exception) ② LiteLLM gateway accounting (Settings `litellm_spend_url`, month window `/spend/logs`, spend-only with no invented cap; a gateway without a DB goes explicitly Degraded) ③ local counting (Settings `usage_endpoint`, defensive parsing of
+  total_calls/window_calls/window_minutes → 「本机累计 N 次 · 近M分 K 次」) ④ neither present → quota slot shows 「无额度口」 +
   plan-manage guidance, model count demoted to a Summary sub-line (user directive: model count is a catalog, not a quota, and must not occupy the quota slot).
-  Cookie credential model same as Kimi: browser copy-paste + DPAPI replay, no QR-scan login, re-enter on expiry;
+  Cookie credential model same as Kimi: WebView2 sign-in window auto-captures `api-platform_ph` or manual browser copy-paste, both land in `console_credential_ref` via DPAPI, no QR-scan login, re-enter on expiry;
 - **OpenAI Codex local stats (one of the nine AI Usage providers)**: component type `codex.usage` — reads token_count events from local
   `~/.codex/sessions/**/rollout-*.jsonl` (total_token_usage is a within-session cumulative; take the last record per file and sum), 
   zero credentials zero network, card face honestly labeled 「本地统计」 (the ChatGPT OAuth official usage endpoint is not isomorphic with the "connection + credentials" model, not integrating it for now);

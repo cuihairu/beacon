@@ -84,7 +84,8 @@ internal sealed partial class SettingsWindow
         _connMimoLoginButton.Click += (_, _) => new MiMoCookieCaptureWindow(
             _runtime.Secrets,
             (message, error) => Feedback(_connFeedback, message, error),
-            OnMimoCookieCaptured).Show();
+            OnMimoCookieCaptured,
+            CurrentMiMoConsoleCredentialRef()).Show();
 
         var gitHubRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         gitHubRow.Children.Add(_connGitHubLoginButton);
@@ -174,7 +175,7 @@ internal sealed partial class SettingsWindow
         AddText("dsl_path", UiStrings.ConnAdvancedDslPath, "C:\\Beacon\\mapping.yaml");
         AddText("console_credential_ref", UiStrings.ConnAdvancedConsoleRef, "mimo:console");
         AddText("litellm_spend_url", UiStrings.ConnAdvancedLitellmUrl, "http://localhost:4000/spend/logs");
-        AddText("console_usage_url", UiStrings.ConnAdvancedConsoleUsageUrl, "https://token-plan-cn.xiaomimimo.com/v1/plan-usage");
+        AddText("console_usage_url", UiStrings.ConnAdvancedConsoleUsageUrl, MiMoUsageProvider.DefaultConsoleUsageUrl);
         AddText("litellm_key_ref", UiStrings.ConnAdvancedLitellmKeyRef, "mimo:litellm");
 
         _connAdvancedExpander = new Expander { Header = UiStrings.ConnAdvancedHeader, Content = content };
@@ -439,10 +440,10 @@ internal sealed partial class SettingsWindow
         };
         if (_connConsoleBox is { } console && console.Password.Trim().Length > 0)
         {
-            // 控制台 Cookie 是登录态凭据：只进 DPAPI（ref 默认 mimo:console，与推理 Key 分开两格）
+            // 控制台 Cookie 是登录态凭据：只进 DPAPI，写入连接实际使用的 console_credential_ref（与推理 Key 分开两格）
             try
             {
-                await _runtime.Secrets.SetAsync(MiMoUsageProvider.DefaultConsoleCredentialRef, console.Password.Trim());
+                await _runtime.Secrets.SetAsync(CurrentMiMoConsoleCredentialRef(), console.Password.Trim());
             }
             catch (Exception exception)
             {
@@ -914,6 +915,30 @@ internal sealed partial class SettingsWindow
             "failed" => SeverityPalette.Rgb(255, 248, 81, 73), // 红（Feedback error 同源）
             _ => SeverityPalette.Rgb(255, 245, 158, 11), // 琥珀（待验证/降级）
         });
+    }
+
+    /// <summary>MiMo 控制台 Cookie 的 SecretStore 引用：与 Provider 读取同口径。
+    /// 高级表单可见时以表单为准（清空=回默认）；否则沿用已保存连接的自定义引用；都没有才用默认。</summary>
+    private string CurrentMiMoConsoleCredentialRef()
+    {
+        if (_connAdvancedBoxes.TryGetValue("console_credential_ref", out var box)
+            && box.Visibility == Visibility.Visible)
+        {
+            return string.IsNullOrWhiteSpace(box.Text)
+                ? MiMoUsageProvider.DefaultConsoleCredentialRef
+                : box.Text.Trim();
+        }
+        if (_editingConnectionId is { } editingId)
+        {
+            var existing = _runtime.Config.Connections.FirstOrDefault(c => c.Id == editingId);
+            if (existing is not null
+                && existing.Settings.TryGetValue("console_credential_ref", out var saved)
+                && !string.IsNullOrWhiteSpace(saved))
+            {
+                return saved.Trim();
+            }
+        }
+        return MiMoUsageProvider.DefaultConsoleCredentialRef;
     }
 
     /// <summary>Cookie 抓取成功后立即收尾：作废旧测试结论、打断退避、刷新列表与推荐区，

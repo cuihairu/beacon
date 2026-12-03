@@ -21,6 +21,9 @@ namespace Beacon.App.Windows;
 
 public sealed partial class QuickPanelWindow
 {
+    // v2 看板：通知区默认收起，给最近事件让出主区高度；展开态记忆在当前窗口实例内。
+    private bool _notificationsExpanded;
+
     /// <summary>状态脚条（方案 A/B 同款）：运行中（InProgress）与正常（Normal）计数，含色点；
     /// 文案在 ApplyStrings/UpdateFooter 双挂（语言切换与状态刷新各自触达）。</summary>
     private void UpdateFooter()
@@ -43,6 +46,24 @@ public sealed partial class QuickPanelWindow
         FooterOk.Text = string.Format(UiStrings.BoardFooterOk, ok);
     }
 
+    /// <summary>v2 通知区默认收起：只留标题行；展开时给通知列表剩余高度。</summary>
+    private void OnToggleNotifications(object sender, RoutedEventArgs e)
+    {
+        _notificationsExpanded = !_notificationsExpanded;
+        UpdateNotificationsVisibility();
+    }
+
+    private void UpdateNotificationsVisibility()
+    {
+        NotificationContent.Visibility = ComponentLayout.When(_notificationsExpanded);
+        NotificationsRow.Height = _notificationsExpanded
+            ? new GridLength(2, GridUnitType.Star)
+            : GridLength.Auto;
+        NotificationsToggleButton.Content = _notificationsExpanded
+            ? UiStrings.BoardNotificationsCollapse
+            : UiStrings.BoardNotificationsExpand;
+    }
+
     /// <summary>
     /// B-601 通知中心：渲染 NotificationEngine.Records（旧→新 → 界面新→旧）。
     /// 记录由 notifications.json 水合跨重启；单击单条标已读，「全部已读」一键清；
@@ -56,11 +77,13 @@ public sealed partial class QuickPanelWindow
         {
             NotificationList.Items.Add(MakeNotificationRow(record));
         }
-        // 空态（方案 A⑤）：无记录=「通知已全部已读」；过滤无匹配同用一句（出口在时间线/概览卡）
+        // 空态：无记录=「暂无通知」；有记录但无未读=「通知已全部已读」；过滤无匹配=清除过滤提示。
         NotificationsEmpty.Visibility = ComponentLayout.When(NotificationList.Items.Count == 0);
-        NotificationsEmpty.Text = _activeSource is null
-            ? UiStrings.BoardNotificationsEmpty
-            : UiStrings.BoardFilterEmpty;
+        NotificationsEmpty.Text = _activeSource is not null
+            ? UiStrings.BoardFilterEmpty
+            : records.Count == 0
+                ? UiStrings.BoardNotificationsNone
+                : UiStrings.BoardNotificationsEmpty;
         var unread = _runtime.Notifications.UnreadCount;
         UnreadBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
         UnreadCount.Text = unread.ToString();
@@ -94,15 +117,20 @@ public sealed partial class QuickPanelWindow
             Text = record.Title,
             Foreground = new SolidColorBrush(ThemeColors.TextPrimary()),
             FontSize = DesignTokens.FontBody,
-            // BUG-2（2026-11-05 用户截图）：换行优先不省略；MaxWidth 仅作换行边界
-            // （横向 StackPanel 给子项无限宽 offer，无上界会顶出面板被窗缘裁切）
+            // 窄窗（最小 520 - 左栏 296）下标题必须参与星号列收缩，不能固定 MaxWidth 被窗缘裁切。
             TextWrapping = TextWrapping.Wrap,
-            TextTrimming = TextTrimming.CharacterEllipsis, // 仅换行后仍放不下的超长单词才现省略号
-            MaxWidth = 260,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            FontWeight = record.Read ? FontWeights.Normal : FontWeights.SemiBold, // 未读加粗区分
+            FontWeight = record.Read ? FontWeights.Normal : FontWeights.SemiBold,
         };
-        var row = ComponentLayout.Row(DesignTokens.Spacing(7, _runtime.Config.App.Appearance.Density));
+        var spacing = DesignTokens.Spacing(7, _runtime.Config.App.Appearance.Density);
+        var row = new Grid { ColumnSpacing = spacing };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        Grid.SetColumn(dot, 0);
+        Grid.SetColumn(time, 1);
+        Grid.SetColumn(title, 2);
         row.Children.Add(dot);
         row.Children.Add(time);
         row.Children.Add(title);

@@ -193,7 +193,9 @@ internal sealed partial class SettingsWindow
             var capability = WidgetActionCatalog.Of(widget.Type);
             var actionLabels = capability.BuiltIn.Select(UiStrings.ProviderStepBuiltIn)
                 .Concat(capability.Configurable.Select(UiStrings.ActionTypeLabel));
-            var kinds = descriptor?.DataKinds.Count > 0 ? string.Join(" · ", descriptor.DataKinds) : UiStrings.PageComponentsCapStatus;
+            var kinds = descriptor?.DataKinds.Count > 0
+                ? string.Join(" · ", descriptor.DataKinds.Select(DisplayTemplateKinds.Describe))
+                : UiStrings.PageComponentsCapStatus;
             var state = _runtime.Host.GetState(widget.Id);
             var cell = new StackPanel { Spacing = 2 };
             cell.Children.Add(new TextBlock { Text = ComponentCenterCatalog.ItemLabel(widget), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
@@ -205,7 +207,7 @@ internal sealed partial class SettingsWindow
             });
             rows.Add([
                 cell,
-                new TextBlock { Text = connection?.Id ?? UiStrings.PageCenterNoSource, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = connection is null ? UiStrings.PageCenterNoSource : UiStrings.NavModuleName(connection.Type), TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = kinds, TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = UiStrings.PageComponentsPlacements, TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = string.Join(" · ", actionLabels), TextWrapping = TextWrapping.Wrap },

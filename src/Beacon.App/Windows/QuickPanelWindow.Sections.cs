@@ -151,14 +151,8 @@ public sealed partial class QuickPanelWindow
             : $"{UiStrings.BoardOverview} · {QuickPanelFilter.SourceLabelForKey(_activeSource)}";
         OverviewCount.Text = _states.Count.ToString(); // 方案 A：概览头旁常驻组件计数（「9 个组件」原型口径，数字保持语言中立）
         var states = _states.Values.ToList();
-        var cards = new List<Border>
-        {
-            MakeSourceCard(
-                UiStrings.BoardAll, states.Count,
-                states.Count == 0 ? Severity.Success : states.Max(s => s.Severity),
-                HealthFraction(states),
-                sourceKey: null, active: _activeSource is null),
-        };
+        // 顶部 OverallLight + OverallSummary 已经是全览读数；这里不再造一张「全部」卡重复同一信息。
+        var cards = new List<Border>();
         foreach (var group in states
             .GroupBy(state => QuickPanelFilter.SourceKey(state.WidgetType))
             .OrderBy(group => group.Key, StringComparer.Ordinal))
@@ -475,10 +469,15 @@ public sealed partial class QuickPanelWindow
     private ListViewItem MakeStateRow(WidgetState state, string timeText, object? tag = null)
     {
         var widget = _runtime.Config.FindWidget(state.WidgetId);
-        UIElement content = widget is not null
+        var declarative = widget is not null
             && WidgetInstanceResolver.Resolve(widget, "row") is { } rowInstance
             ? RenderDeclarativeRow(rowInstance, state)
-            : BuildTraditionalStateRow(state, timeText);
+            : null;
+        if (declarative is not null)
+        {
+            ApplyRowTruncation(declarative); // 声明式行也要遵守左栏两行省略，不能长出四行
+        }
+        UIElement content = declarative ?? BuildTraditionalStateRow(state, timeText);
 
         var item = new InvokeableListItem
         {
@@ -496,6 +495,25 @@ public sealed partial class QuickPanelWindow
         item.ContextFlyout = ComponentAction.Menu(ComponentAction.Item(
             pinned ? "Unpin from desktop" : "Pin to desktop", () => PinWidget(state.WidgetId)));
         return item;
+    }
+
+    /// <summary>声明式行文本同样收进两行：避免组件模板自己输出的长摘要在窄左栏撑高。</summary>
+    private static void ApplyRowTruncation(UIElement root)
+    {
+        if (root is TextBlock text && !string.IsNullOrEmpty(text.Text))
+        {
+            text.TextWrapping = TextWrapping.Wrap;
+            text.MaxLines = 2;
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            if (VisualTreeHelper.GetChild(root, i) is UIElement child)
+            {
+                ApplyRowTruncation(child);
+            }
+        }
     }
 
     /// <summary>声明式行渲染（P3-03 附加源）：自身状态用行携带的快照（RECENT 行保留事件时点），
