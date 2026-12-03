@@ -2320,7 +2320,18 @@ try
     # save-flow：UIA 保存新连接 ark-e2e → 硬断言**立即**出现在组件下拉（下拉不刷新回归在这里现形）
     # V2-NAV-1：经服务卡进 ark 详情（内嵌 BuildProviderPage，表单锚点不变）
     $row = Find-UiaById $settings "sources-service-ark" 10
-    if (!$row) { throw "UIA 未找到服务卡 sources-service-ark（save-flow 入口）" }
+    if (!$row)
+    {
+        try
+        {
+            $sfTop = Find-UiaById $settings "sources-add-service" 4
+            if ($sfTop) { ($sfTop.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)).ScrollIntoView() }
+        }
+        catch { }
+        Start-Sleep -Milliseconds 600
+        $row = Find-UiaById $settings "sources-service-ark" 10
+    }
+    if (!$row) { Save-FullScreenshot "D-FAIL-no-ark-saveflow.png"; throw "UIA 未找到服务卡 sources-service-ark（save-flow 入口，含页顶复位重试）" }
     Invoke-Uia $row
     Start-Sleep -Seconds 2
     $idBox = Find-UiaById $settings "conn-id-box" 10
@@ -2440,8 +2451,25 @@ try
     {
         # V2-NAV-1：ark/kimi/mimo/deepseek/qwen 均无左栏行——经服务卡进详情（内嵌 BuildProviderPage，
         # conn-toggle 锚不变）
+        # ①b 同款跨轮滚动污染（46990792599：①b ScrollIntoView 沉底后本循环 ark 首键直寻落空）——
+        # 找不到先拉页顶锚 sources-add-service 复位视口再重试一轮；仍失败落截图留证
         $row1ConnModule = Find-UiaById $settings "sources-service-$($row1Page.module)" 10
-        if (!$row1ConnModule) { throw "断言失败（SET-UX-ROW-1）：UIA 未找到服务卡 sources-service-$($row1Page.module)" }
+        if (!$row1ConnModule)
+        {
+            try
+            {
+                $row1Top = Find-UiaById $settings "sources-add-service" 4
+                if ($row1Top) { ($row1Top.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)).ScrollIntoView() }
+            }
+            catch { }
+            Start-Sleep -Milliseconds 600
+            $row1ConnModule = Find-UiaById $settings "sources-service-$($row1Page.module)" 10
+        }
+        if (!$row1ConnModule)
+        {
+            Save-FullScreenshot "ROW1-FAIL-no-conn-card-$($row1Page.module).png"
+            throw "断言失败（SET-UX-ROW-1）：UIA 未找到服务卡 sources-service-$($row1Page.module)（含页顶复位重试）——卡片离树或滚动链断裂"
+        }
         Invoke-Uia $row1ConnModule
         Start-Sleep -Seconds 2
         $connId = $row1Page.conn
@@ -6392,6 +6420,23 @@ try
     # 午夜翻日防（40971738405）：nightly 跨 UTC 00:00 时应用写新日期日志，固定路径读旧文件——
     # AB3 静默窗切片为空 ds=0/GLM=0 假红。每次读取按当天日期解析。
     function Get-AbLog { Join-Path (Join-Path $configDir "logs") ("beacon-" + (Get-Date -Format "yyyyMMdd") + ".log") }
+    # 跨零点滚动切片（AD 同款坑，46990792599 AB2 红实证）：基线取点在 prePath/preLen，静默窗后
+    # Get-AbLog 可能滚到新日文件——老守卫把整份新文件当切片（AB2 案：3 行新文件、1 行 GLM 恒红）。
+    # 切片语义=旧文件尾段 + 新文件全量；同日=老守卫。
+    function Get-AbSlice([string] $prePath, [int] $preLen, [string] $postPath)
+    {
+        $pre = Get-Content $prePath -Raw -Encoding UTF8
+        $post = Get-Content $postPath -Raw -Encoding UTF8
+        if ($postPath -ne $prePath)
+        {
+            return $pre.Substring([Math]::Min($preLen, $pre.Length)) + $post
+        }
+        if ($post.Length -ge $preLen)
+        {
+            return $post.Substring($preLen)
+        }
+        return $post
+    }
     $abWidgets = Join-Path $configDir "widgets.json"
     $abConns = Join-Path $configDir "connections.json"
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -ArgumentList "--settings" | Out-Null
@@ -6490,10 +6535,10 @@ try
     Write-Host "场景 AB1 通过：停用 zhipu → enabled=false 落盘 + GLM tile 摘除"
     # 静默窗口径：tile 摘除已过=重建链已跑；+5s 让 in-flight 落地，随后 50s（≥3 跳）零新 GLM 行而 ds ≥2
     Start-Sleep -Seconds 5
-    $len1 = (Get-Content (Get-AbLog) -Raw -Encoding UTF8).Length
+    $abPre1 = Get-AbLog
+    $len1 = (Get-Content $abPre1 -Raw -Encoding UTF8).Length
     Start-Sleep -Seconds 50
-    $log1 = Get-Content (Get-AbLog) -Raw -Encoding UTF8
-    $slice1 = if ($log1.Length -ge $len1) { $log1.Substring($len1) } else { $log1 }
+    $slice1 = Get-AbSlice $abPre1 $len1 (Get-AbLog)
     $glmNew1 = ([regex]::Matches($slice1, [regex]::Escape("Widget bigmodel.usage:GLM refreshed ok"))).Count
     $dsNew1 = ([regex]::Matches($slice1, [regex]::Escape("Widget deepseek.balance:ds refreshed ok"))).Count
     if ($glmNew1 -ne 0 -or $dsNew1 -lt 2)
@@ -6536,12 +6581,12 @@ try
     #（02:07:10/12/17）在 tile 回归确认基线取点前已落日志大半——基线取整流长度把 kick 首两刷
     # 划在窗外、随后连接进 skip 退避段 3 分钟不刷 → 50s 窗内只剩 1 行假红。取最后一处
     # 「组件注册已重建并立即拉取」的位置作切片起点（当日日志被全天场景共享，须锚最后一处）
-    $logNow = Get-Content (Get-AbLog) -Raw -Encoding UTF8
+    $abPre2 = Get-AbLog
+    $logNow = Get-Content $abPre2 -Raw -Encoding UTF8
     $rebuild = [regex]::Matches($logNow, "组件注册已重建并立即拉取") | Select-Object -Last 1
     $len2 = if ($rebuild) { $rebuild.Index } else { $logNow.Length }
     Start-Sleep -Seconds 50
-    $log2 = Get-Content (Get-AbLog) -Raw -Encoding UTF8
-    $slice2 = if ($log2.Length -ge $len2) { $log2.Substring($len2) } else { $log2 }
+    $slice2 = Get-AbSlice $abPre2 $len2 (Get-AbLog)
     $glmNew2 = ([regex]::Matches($slice2, [regex]::Escape("Widget bigmodel.usage:GLM refreshed ok"))).Count
     if ($glmNew2 -lt 2)
     {
@@ -6588,10 +6633,10 @@ try
     Start-Sleep -Seconds 5
     $procs3 = @(Get-Process Beacon.App -ErrorAction SilentlyContinue).Count
     if ($procs3 -ne 1) { throw "断言失败（场景 AB3）：删除链后进程数=$procs3（期望 1——删除链炸进程）" }
-    $len3 = (Get-Content (Get-AbLog) -Raw -Encoding UTF8).Length
+    $abPre3 = Get-AbLog
+    $len3 = (Get-Content $abPre3 -Raw -Encoding UTF8).Length
     Start-Sleep -Seconds 50
-    $log3 = Get-Content (Get-AbLog) -Raw -Encoding UTF8
-    $slice3 = if ($log3.Length -ge $len3) { $log3.Substring($len3) } else { $log3 }
+    $slice3 = Get-AbSlice $abPre3 $len3 (Get-AbLog)
     $dsNew3 = ([regex]::Matches($slice3, [regex]::Escape("Widget deepseek.balance:ds refreshed ok"))).Count
     $glmNew3 = ([regex]::Matches($slice3, [regex]::Escape("Widget bigmodel.usage:GLM refreshed ok"))).Count
     if ($dsNew3 -ne 0 -or $glmNew3 -lt 2)
