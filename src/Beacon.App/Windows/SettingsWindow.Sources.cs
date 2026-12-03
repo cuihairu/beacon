@@ -69,13 +69,17 @@ internal sealed partial class SettingsWindow
         page.Children.Add(featuredGrid);
 
         var rest = ProviderTypes.Where(type => !featured.Contains(type)).ToArray();
-        page.Children.Add(new Expander
+        var allServices = new Expander
         {
             Header = UiStrings.PageServicesAll,
             Content = BuildServiceCardGrid(rest, 3),
             IsExpanded = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-        });
+        };
+        // 折叠区里的服务卡不在 UIA 树；给折叠头稳定锚，取证/自动化先展开再找卡，
+        // 不需要为了可见性牺牲 v2 原型「全部服务」默认收起的形态。
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(allServices, "sources-all-services");
+        page.Children.Add(allServices);
 
         page.Children.Add(_sourcesHint = new TextBlock
         {

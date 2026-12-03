@@ -86,13 +86,15 @@ internal sealed partial class SettingsWindow
 
         page.Children.Add(V2SectionHead(UiStrings.PageGeneralSectionStart, UiStrings.PageGeneralSectionStartNote));
         page.Children.Add(V2Card(
-            V2Row(UiStrings.PageGeneralStartupHeader, UiStrings.PageGeneralStartupDesc, _startupToggle),
+            V2Row(UiStrings.PageGeneralStartupHeader, UiStrings.PageGeneralStartupDesc, _startupToggle,
+                FieldHint(UiStrings.PageGeneralStartupHint)),
             V2Row(UiStrings.PageGeneralHotkeyHeader, UiStrings.PageGeneralHotkeyDesc, _hotkeyBox, _hotkeyFeedback),
             V2Row(UiStrings.SettingsLanguage, UiStrings.PageGeneralLanguageDesc, _languageBox)));
 
         page.Children.Add(V2SectionHead(UiStrings.PageGeneralSectionRefresh, UiStrings.PageGeneralSectionRefreshNote));
         page.Children.Add(V2Card(
-            V2Row(UiStrings.PageGeneralPollHeader, UiStrings.PageGeneralPollDesc, _pollBox),
+            V2Row(UiStrings.PageGeneralPollHeader, UiStrings.PageGeneralPollDesc, _pollBox,
+                FieldHint(UiStrings.PageGeneralPollHint)),
             V2Row(UiStrings.PageGeneralLowPower, UiStrings.PageGeneralLowPowerDesc, _lowPowerToggle)));
 
         page.Children.Add(new Expander

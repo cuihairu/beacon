@@ -1381,6 +1381,19 @@ function Expand-UiaElement([System.Windows.Automation.AutomationElement] $elemen
     ($element.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)).Expand()
 }
 
+# V2-SOURCES：17 个 Provider 收进「全部服务」折叠区（v2 原型默认收起），折叠内容不在
+# UIA 树。先找折叠头展开再找服务卡——脚本不必依赖把整个折叠区默认展开的 UI 妥协。
+function Find-ServiceCard([System.Windows.Automation.AutomationElement] $root, [string] $type, [int] $timeoutSec = 10)
+{
+    $card = Find-UiaById $root "sources-service-$type" 1
+    if ($card) { return $card }
+    $all = Find-UiaById $root "sources-all-services" 5
+    if (!$all) { return $null }
+    try { Expand-UiaElement $all } catch { }
+    Start-Sleep -Milliseconds 500
+    return Find-UiaById $root "sources-service-$type" $timeoutSec
+}
+
 # 收集 UIA 子树全部非空 Text 元素 Name（SET-UX-11 生效时机 hint 断言用：TextBlock hint 无
 # AutomationId，只能按 Name 子串在文本树里找；口径同 SI 场景 Get-SiTexts，提为公共助手供 AA/SJ 复用）。
 function Get-UiaTextNames([System.Windows.Automation.AutomationElement] $root)
@@ -1942,7 +1955,7 @@ try
         throw "断言失败（场景 AI）：aquarium 档未见 GLM 悬浮框（标题 Beacon Tile）——样式档 tile 未建窗"
     }
     Assert-ClientHeight $aiTile (ExpectedRowPx $aiTile) "场景 AI"
-    Assert-AquariumColumns $aiTile 0.20 63 185 80 "20" # 20% fill=正常档=组件 severity 色（success 绿 #3fb950）
+    Assert-AquariumColumns $aiTile 0.20 87 201 155 "20" # 20% fill=正常档=组件 severity 色（v2 success 绿 #57c99b）
     Save-FullScreenshot "AI-aquarium-20-full.png"
     Write-Host "场景 AI 20% 态通过：前沿后方全高列=绿、前方空区、波峰在场（AI-aquarium-20-*-png 8x 近景 + 全屏）"
 
@@ -1950,7 +1963,7 @@ try
     Set-Content -Path $aiModeFile -Value "p60" -Encoding ASCII
     Wait-GlmTilePercent "60" 60 "p60" | Out-Null
     Start-Sleep -Seconds 2 # 前沿推进/着色落定
-    Assert-AquariumColumns $aiTile 0.60 210 153 34 "60" # 60% fill=warning #d29922（severity 60≥60 翻 Warning）
+    Assert-AquariumColumns $aiTile 0.60 227 169 77 "60" # 60% fill=warning #e3a94d（severity 60≥60 翻 Warning）
     $f1 = New-AquariumTankCrop $aiTile
     Start-Sleep -Seconds 3
     $f2 = New-AquariumTankCrop $aiTile
@@ -1975,7 +1988,7 @@ try
     Set-Content -Path $aiModeFile -Value "error" -Encoding ASCII
     Wait-GlmTilePercent "95" 60 "p95" | Out-Null
     Start-Sleep -Seconds 2
-    Assert-AquariumColumns $aiTile 0.95 210 153 34 "95" # 95% fill=warning 档位色（ProgressTiers ≥0.8 <0.98 → Warning，非 severity 红）
+    Assert-AquariumColumns $aiTile 0.95 227 169 77 "95" # 95% fill=warning 档位色（ProgressTiers ≥0.8 <0.98 → Warning，非 severity 红）
     Save-FullScreenshot "AI-aquarium-95-full.png"
     Write-Host "场景 AI 95% 态通过：前沿=95% 桶宽（列采样）+ 波峰在场"
 
@@ -1997,7 +2010,7 @@ try
     Assert-ClientHeight $aiTile (ExpectedRowPx $aiTile) "场景 AI off"
     Wait-GlmTilePercent "60" 60 "off-p60" | Out-Null
     Start-Sleep -Seconds 3
-    Assert-AquariumColumns $aiTile 0.60 210 153 34 "off" # off 档 p60：桶身照常在场只是静止（波峰列同样必须在场）
+    Assert-AquariumColumns $aiTile 0.60 227 169 77 "off" # off 档 p60：桶身照常在场只是静止（波峰列同样必须在场）
     $s1 = New-AquariumTankCrop $aiTile
     Start-Sleep -Seconds 3
     $s2 = New-AquariumTankCrop $aiTile
@@ -2118,7 +2131,7 @@ try
     Start-Sleep -Seconds 2
     foreach ($key in @("github","jenkins","machine","herald","bigmodel","ark","claude","kimi","moonshot","deepseek","mimo","codex","copilot","opencode","qwen","sensenova","http"))
     {
-        if (!(Find-UiaById $settings "sources-service-$key" 8)) { throw "断言失败（场景 D）：UIA 未找到服务卡 sources-service-$key——v2 数据来源页卡片缺失" }
+        if (!(Find-ServiceCard $settings "$key" 8)) { throw "断言失败（场景 D）：UIA 未找到服务卡 sources-service-$key——v2 数据来源页卡片缺失" }
     }
     Write-Host "服务卡断言通过：17 个 provider 服务卡 UIA 全部可达"
     # ①b SET-UX-ROW-1 (v2): provider toggles live on the sources page — the
@@ -2131,7 +2144,7 @@ try
     {
         # 46971867373：前两键 toggle ScrollIntoView 后视口沉底、ark 卡直寻 8s 落空——找不到时先拉
         # 页顶锚 sources-add-service（标准 Button peer 恒在树）复位视口再重试一轮；仍失败落截图留证
-        $row1Card = Find-UiaById $settings "sources-service-$key" 8
+        $row1Card = Find-ServiceCard $settings "$key" 8
         if (!$row1Card)
         {
             try
@@ -2141,7 +2154,7 @@ try
             }
             catch { }
             Start-Sleep -Milliseconds 600
-            $row1Card = Find-UiaById $settings "sources-service-$key" 8
+            $row1Card = Find-ServiceCard $settings "$key" 8
         }
         if (!$row1Card)
         {
@@ -2290,7 +2303,7 @@ try
         # V2-NAV-1: provider rows are gone — enter the provider detail via its
         # sources service card (detail embeds the full BuildProviderPage face,
         # so conn/test/save anchors below are unchanged)
-        $row = Find-UiaById $settings "sources-service-$($provider.type)" 10
+        $row = Find-ServiceCard $settings "$($provider.type)" 10
         if (!$row) { throw "UIA 未找到服务卡 sources-service-$($provider.type)（连接类型缺失？）" }
         Invoke-Uia $row
         Start-Sleep -Seconds 2
@@ -2319,7 +2332,7 @@ try
 
     # save-flow：UIA 保存新连接 ark-e2e → 硬断言**立即**出现在组件下拉（下拉不刷新回归在这里现形）
     # V2-NAV-1：经服务卡进 ark 详情（内嵌 BuildProviderPage，表单锚点不变）
-    $row = Find-UiaById $settings "sources-service-ark" 10
+    $row = Find-ServiceCard $settings "ark" 10
     if (!$row)
     {
         try
@@ -2329,7 +2342,7 @@ try
         }
         catch { }
         Start-Sleep -Milliseconds 600
-        $row = Find-UiaById $settings "sources-service-ark" 10
+        $row = Find-ServiceCard $settings "ark" 10
     }
     if (!$row) { Save-FullScreenshot "D-FAIL-no-ark-saveflow.png"; throw "UIA 未找到服务卡 sources-service-ark（save-flow 入口，含页顶复位重试）" }
     Invoke-Uia $row
@@ -2453,7 +2466,7 @@ try
         # conn-toggle 锚不变）
         # ①b 同款跨轮滚动污染（46990792599：①b ScrollIntoView 沉底后本循环 ark 首键直寻落空）——
         # 找不到先拉页顶锚 sources-add-service 复位视口再重试一轮；仍失败落截图留证
-        $row1ConnModule = Find-UiaById $settings "sources-service-$($row1Page.module)" 10
+        $row1ConnModule = Find-ServiceCard $settings "$($row1Page.module)" 10
         if (!$row1ConnModule)
         {
             try
@@ -2463,7 +2476,7 @@ try
             }
             catch { }
             Start-Sleep -Milliseconds 600
-            $row1ConnModule = Find-UiaById $settings "sources-service-$($row1Page.module)" 10
+            $row1ConnModule = Find-ServiceCard $settings "$($row1Page.module)" 10
         }
         if (!$row1ConnModule)
         {
@@ -2872,7 +2885,7 @@ try
         $crop = New-Crop ([WinEnum]::RectOf($handles[$glmIndex])) 0
         Save-Zoom $crop "G2-invalid-round$round-closeup.png" 6
         $magenta = Count-ColorPixels $crop 255 0 255 60
-        $green = Count-ColorPixels $crop 63 185 80 45
+        $green = Count-ColorPixels $crop 87 201 155 45
         $crop.Dispose()
         if ($magenta -gt 4) { throw "断言失败（场景 G2 第${round}轮）：非法值被当色渲染（品红 $magenta px）——回退失效" }
         # 实测口径修正（38261911354 工件逐像素取证）：GLM tile 无进度条（state.Progress 为空，
@@ -3008,7 +3021,7 @@ try
     while ((Get-Date) -lt $deadline)
     {
         $crop = New-Crop ([WinEnum]::RectOf($handles[$glmIndex])) 0
-        $green = Count-ColorPixels $crop 63 185 80 45
+        $green = Count-ColorPixels $crop 87 201 155 45
         $crop.Dispose()
         if ($green -ge 8) { break }
         Start-Sleep -Seconds 3
@@ -3023,7 +3036,7 @@ try
     while ((Get-Date) -lt $capsuleDeadline)
     {
         $crop = New-Crop ([WinEnum]::RectOf($capsuleHandle)) 0
-        $capsuleGreen = Count-ColorPixels $crop 63 185 80 45
+        $capsuleGreen = Count-ColorPixels $crop 87 201 155 45
         if ($capsuleCrop) { $capsuleCrop.Dispose() }
         $capsuleCrop = $crop
         if ($capsuleGreen -ge 8) { break }
@@ -3096,7 +3109,7 @@ try
     if ($dsIndex -lt 0) { throw "断言失败（场景 G7）：DeepSeek tile 420.5 不可辨——翻档后另一 tile 丢失" }
     Write-Host "场景 G7a 通过：38%→95% 状态变化 ≤1 刷新周期反映到 GLM tile；DeepSeek 420.5 不受影响（两 tile 独立更新）"
     $crop = New-Crop ([WinEnum]::RectOf($handles[$glmIndex])) 0
-    $red = Count-ColorPixels $crop 248 81 73 45
+    $red = Count-ColorPixels $crop 228 106 114 45
     $crop.Dispose()
     # 阈值依据（同 G2/G4 逐像素取证口径）：GLM tile 无进度条，红像素全部来自 8DIP 状态灯，
     # 亚像素位置不同实测区间 10~44 px（「95% 填充 2.5 倍外推 ~92px」系条带误设——G2 绿
@@ -3559,7 +3572,7 @@ try
     while ((Get-Date) -lt $deadline)
     {
         $c = New-LightStrip $glmRect
-        $green = Count-ColorPixels $c 63 185 80 45
+        $green = Count-ColorPixels $c 87 201 155 45
         $c.Dispose()
         if ($green -ge 8) { break }
         Start-Sleep -Seconds 2
@@ -3575,8 +3588,8 @@ try
     while ((Get-Date) -lt $deadline)
     {
         $c = New-LightStrip $glmRect
-        $red = Count-ColorPixels $c 248 81 73 45
-        $g = Count-ColorPixels $c 63 185 80 45
+        $red = Count-ColorPixels $c 228 106 114 45
+        $g = Count-ColorPixels $c 87 201 155 45
         $c.Dispose()
         $now = [DateTime]::UtcNow
         $gap = ($now - $l1Prev).TotalMilliseconds
@@ -4736,7 +4749,8 @@ catch
 
 # —— 场景 V：Critical 与崩溃注入（todo 行 71 注入面落地，解锁行 24 注入半 / 行 55 / 行 61 Critical 半）——
 # BEACON_DEBUG_SEVERITY=critical：WidgetHost 刷新成功路径改判 Critical（DebugInjection）→ L0 状态灯
-#   渲染 Critical 默认色 #ff3b30（V1 像素硬断言；与 Error #f85149 G/B 通道差 22/25，tol12 互不误吞）+
+#   渲染 v2 Critical/Error 共用坏色 #e46a72（V1 像素硬断言；旧 GitHub 色 #ff3b30/#f85149
+#   已随 v2 色板统一退场，故负控只拦旧色渗漏，不再拿 Error/Critical 互相做颜色区分）。
 #   Critical 脉冲自 reduced 档挂载（V2 帧差分尽力取证；Composition 属性动画 CI 会话不可证时 ::warning
 #   转装机——G7c 同口径，色断言不受降级影响）。
 # V4（行 50 Toast 引擎面）注入 Critical → 通知引擎恰 1 条 critical 记录；冷却竞态消解见 V4 块内注。
@@ -4761,7 +4775,7 @@ try
     $vProc = Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -PassThru
     Remove-Item Env:\BEACON_DEBUG_SEVERITY -ErrorAction SilentlyContinue
     Remove-Item Env:\BEACON_DEBUG_CRASH -ErrorAction SilentlyContinue
-    # V1 Critical 变色：GLM tile（38%/5h 健康数据 + 注入改判）状态灯 Critical 色 #ff3b30 硬断言
+    # V1 Critical 变色：GLM tile（38%/5h 健康数据 + 注入改判）状态灯 v2 坏色 #e46a72 硬断言
     $vTile = [IntPtr]::Zero
     $deadline = (Get-Date).AddSeconds(40)
     while ((Get-Date) -lt $deadline -and $vTile -eq [IntPtr]::Zero)
@@ -4774,14 +4788,15 @@ try
     }
     if ($vTile -eq [IntPtr]::Zero) { Save-FullScreenshot "V-FAIL-no-tile.png"; throw "断言失败（场景 V1）：40s 内未见 GLM tile（38%/5h）" }
     $crop = New-Crop ([WinEnum]::RectOf($vTile)) 0
-    $critPx = Count-ColorPixels $crop 255 59 48 12
-    $errPx = Count-ColorPixels $crop 248 81 73 12
+    $critPx = Count-ColorPixels $crop 228 106 114 12
+    $legacyPx = Count-ColorPixels $crop 255 59 48 12
     Save-Zoom $crop "V-critical-tile.png" 3
     $crop.Dispose()
-    # 阈值同 G 系实测底（10 之下取 8）；Error 负控 ≤4：G/B 通道差 22/25 > tol12，Critical 灯不会误吞进 Error 桶
-    if ($critPx -lt 8) { Save-FullScreenshot "V-FAIL-no-critical.png"; throw "断言失败（场景 V1）：Critical 档位色未渲染（#ff3b30 $critPx px，期望 ≥8）——注入未达 L0 或调色回归" }
-    if ($errPx -gt 4) { Save-FullScreenshot "V-FAIL-error-leak.png"; throw "断言失败（场景 V1）：Error 色 $errPx px 渗漏（期望 ≤4）——注入判级错档（Critical 误判 Error）" }
-    Write-Host "场景 V1 通过：注入 Critical → tile 状态灯 #ff3b30（$critPx px），Error 色 $errPx px 无渗漏"
+    # 阈值同 G 系实测底（10 之下取 8）。v2 色板把 Error/Critical 合并为同一个 bad 色，
+    # 所以负控改为「旧 GitHub Critical 红不得渗漏」——仍能抓到配色回退，但不再误判同色为错档。
+    if ($critPx -lt 8) { Save-FullScreenshot "V-FAIL-no-critical.png"; throw "断言失败（场景 V1）：Critical 档位色未渲染（#e46a72 $critPx px，期望 ≥8）——注入未达 L0 或调色回归" }
+    if ($legacyPx -gt 4) { Save-FullScreenshot "V-FAIL-error-leak.png"; throw "断言失败（场景 V1）：旧 Critical 色 #ff3b30 $legacyPx px 渗漏（期望 ≤4）——v2 色板回退" }
+    Write-Host "场景 V1 通过：注入 Critical → tile 状态灯 #e46a72（$critPx px），旧红 $legacyPx px 无渗漏"
     # V4（行 50 Toast 引擎面）在 V2 之后独立重启自证——冷却竞态消解见其块内注
     # V2 Critical 脉冲（尽力取证）：脉冲 = Scale 1.0→1.35→1.0 周期 1000ms，三帧 700ms 间隔必跨相位；
     # 灯 Ø8→Ø10.8 环域 ~40px²，阈值 8 为保守下界。差分不成 → ::warning 转装机（G7c 降级同口径，非红）
@@ -5633,7 +5648,7 @@ try
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "X-FAIL-no-settings-repin.png"; throw "断言失败（场景 X2）：重启后设置窗未开" }
     Enter-SourcesPage $settings
-    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    $bigRow = Find-ServiceCard $settings "bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 X2）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
@@ -5667,7 +5682,7 @@ try
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "X-FAIL-no-settings.png"; throw "断言失败（场景 X3）：重启后设置窗未开" }
     Enter-SourcesPage $settings
-    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    $bigRow = Find-ServiceCard $settings "bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 X3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
@@ -5788,7 +5803,7 @@ try
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "Y-FAIL-no-settings.png"; throw "断言失败（场景 Y3）：重启后设置窗未开" }
     Enter-SourcesPage $settings
-    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    $bigRow = Find-ServiceCard $settings "bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 Y3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
@@ -6472,7 +6487,7 @@ try
     {
         if ($abAttempt -gt 1) { Start-Sleep -Seconds 2 }
         Enter-SourcesPage $settings
-        $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+        $bigRow = Find-ServiceCard $settings "bigmodel" 10
         if (!$bigRow) { Save-FullScreenshot "AB-FAIL-no-bigmodel.png"; throw "断言失败（场景 AB1）：UIA 未找到 sources-service-bigmodel" }
         Invoke-Uia $bigRow
         Start-Sleep -Seconds 2
@@ -6595,7 +6610,7 @@ try
     }
     Write-Host "场景 AB2 静默窗通过：GLM 恢复 ≥2 新行（复订）"
     # AB3 删除：deepseek 模块页组件行删除钮（InvalidateWidgets+RemoveWidget+ReloadWidgets 防幽灵刷新链）
-    $dsRow = Find-UiaById $settings "sources-service-deepseek" 10
+    $dsRow = Find-ServiceCard $settings "deepseek" 10
     if (!$dsRow) { Save-FullScreenshot "AB-FAIL-no-deepseek.png"; throw "断言失败（场景 AB3）：UIA 未找到 sources-service-deepseek" }
     Invoke-Uia $dsRow
     Start-Sleep -Seconds 2
@@ -6861,7 +6876,7 @@ try
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "AE-FAIL-no-settings.png"; throw "断言失败（场景 AE1）：--settings 启动 30s 内未见设置窗" }
     Enter-SourcesPage $settings
-    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    $bigRow = Find-ServiceCard $settings "bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 AE1）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
@@ -7018,7 +7033,7 @@ try
     $settings = Find-SettingsWindow
     if (!$settings) { Save-FullScreenshot "AE-FAIL-no-settings3.png"; throw "断言失败（场景 AE3）：--settings 启动 30s 内未见设置窗" }
     Enter-SourcesPage $settings
-    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    $bigRow = Find-ServiceCard $settings "bigmodel" 10
     if (!$bigRow) { throw "断言失败（场景 AE3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
@@ -8153,7 +8168,7 @@ try
 
     # ===== SF2 GLM 画廊：7 模板全启用 + 恰一推荐 =====
     Enter-SourcesPage $settings
-    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    $bigRow = Find-ServiceCard $settings "bigmodel" 10
     if (!$bigRow) { Save-FullScreenshot "SF-FAIL-no-bigmodel-row.png"; throw "断言失败（场景 SF2）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
@@ -8197,7 +8212,7 @@ try
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SF-FAIL-no-settings-ds.png"; throw "断言失败（场景 SF2 DS）：--settings 启动 30s 内未见设置窗" }
     Enter-SourcesPage $settings
-    $dsRow = Find-UiaById $settings "sources-service-deepseek" 10
+    $dsRow = Find-ServiceCard $settings "deepseek" 10
     if (!$dsRow) { Save-FullScreenshot "SF-FAIL-no-deepseek-row.png"; throw "断言失败（场景 SF2 DS）：UIA 未找到 sources-service-deepseek" }
     Invoke-Uia $dsRow
     Start-Sleep -Seconds 2
@@ -8262,7 +8277,7 @@ try
     # 换面驱动走共享 Select-ComboItemById（45319071005 起已收编 SF3 实证形态：重取元素+Collapse
     # 归零+展开+3 轮重试——本地副本删除，单一实现）。
     Enter-SourcesPage $settings
-    $bigRow = Find-UiaById $settings "sources-service-bigmodel" 10
+    $bigRow = Find-ServiceCard $settings "bigmodel" 10
     if (!$bigRow) { Save-FullScreenshot "SF-FAIL-no-bigmodel-row3.png"; throw "断言失败（场景 SF3）：UIA 未找到 sources-service-bigmodel" }
     Invoke-Uia $bigRow
     Start-Sleep -Seconds 2
@@ -8595,7 +8610,7 @@ try
     $settings = Find-SettingsWindow 30
     if (!$settings) { Save-FullScreenshot "SH-FAIL-no-settings.png"; throw "断言失败（场景 SH）：--settings 启动 30s 内未见设置窗" }
     Enter-SourcesPage $settings
-    Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10)
+    Invoke-Uia (Find-ServiceCard $settings "bigmodel" 10)
     Start-Sleep -Seconds 2
     $chip = Find-UiaById $settings "conn-state-zhipu" 10
     if (!$chip) { Save-FullScreenshot "SH-FAIL-no-chip.png"; throw "断言失败（场景 SH）：conn-state-zhipu 不在 UIA 树——连接状态 chip 缺失" }
@@ -8610,7 +8625,7 @@ try
     Assert-ProviderSteps $settings "active,pending,pending" "SH-FAIL-step-seed.png" "场景 SH 种子态"
     # 缺凭据档（SET-UX-09，2026-11-26 补 CI 门）：authprobe（自定义 HTTP，无凭据）测连接 → mock 401 →
     # HttpEndpoint 认证失败链 → chip「✗ 测试失败：HTTP 认证失败」；失败态仍不解锁快速添加。
-    Invoke-Uia (Find-UiaById $settings "sources-service-http" 10)
+    Invoke-Uia (Find-ServiceCard $settings "http" 10)
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $settings "test-authprobe" 10)
     Start-Sleep -Seconds 4
@@ -8623,7 +8638,7 @@ try
     Write-Host "场景 SH 缺凭据档通过：authprobe 无凭据 401 → 认证失败文案可见（zh/en 双语任一） + 不解锁"
     # 失败档（SET-UX-09 补 CI 门，2026-11-26）：mock 注入 500 → chip「✗ 测试失败」+ 失败不解锁快速添加
     Enter-SourcesPage $settings
-    Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10) # 缺凭据档切走了页面，先回智谱页再驱 zhipu
+    Invoke-Uia (Find-ServiceCard $settings "bigmodel" 10) # 缺凭据档切走了页面，先回智谱页再驱 zhipu
     Start-Sleep -Seconds 2
     Set-Content -Path (Join-Path $env:TEMP "beacon-mock-mode.txt") -Value "fail" -Encoding ASCII
     Invoke-Uia (Find-UiaById $settings "test-zhipu" 10)
@@ -8693,7 +8708,7 @@ try
     # 46971867373：重启后设置窗默认页=general（V2-NAV-1），sources-service-http 直寻 10s 落空 →
     # Invoke-Uia 空引用——先走左栏导航到数据来源页再驱卡（Enter-SourcesPage 全脚本成例）
     Enter-SourcesPage $shEmpty
-    Invoke-Uia (Find-UiaById $shEmpty "sources-service-http" 10)
+    Invoke-Uia (Find-ServiceCard $shEmpty "http" 10)
     Start-Sleep -Seconds 2
     $shEmptyTexts = @(Get-WindowUiaTexts ([IntPtr]$shEmpty.Current.NativeWindowHandle))
     if (@($shEmptyTexts | Where-Object { $_ -match '尚无连接|No connection yet' }).Count -lt 1) { Save-FullScreenshot "SH-FAIL-no-empty-hint.png"; throw "断言失败（场景 SH 空态档）：http 页未见「尚无连接」空态 hint；实际：$($shEmptyTexts -join ' | ')" }
@@ -8716,7 +8731,7 @@ try
     $shDf = Find-SettingsWindow 30
     if (!$shDf) { Save-FullScreenshot "SH-FAIL-df-no-settings.png"; throw "断言失败（场景 SH 取数档）：重启 30s 内未见设置窗" }
     Enter-SourcesPage $shDf # 同空态档：重启默认页=general，先导航再驱卡（46971867373）
-    Invoke-Uia (Find-UiaById $shDf "sources-service-http" 10)
+    Invoke-Uia (Find-ServiceCard $shDf "http" 10)
     Start-Sleep -Seconds 2
     Invoke-Uia (Find-UiaById $shDf "test-datafail" 10)
     Start-Sleep -Seconds 4
@@ -8799,7 +8814,7 @@ try
         throw "断言失败（场景 SI）：常规页未见全局刷新间隔 hint（组件覆盖优先）——SET-UX-10 正名 hint 缺失"
     }
     Enter-SourcesPage $settings
-    Invoke-Uia (Find-UiaById $settings "sources-service-bigmodel" 10)
+    Invoke-Uia (Find-ServiceCard $settings "bigmodel" 10)
     Start-Sleep -Seconds 2
     $siTexts = @(Get-SiTexts $settings)
     if (@($siTexts | Where-Object { $_ -match 'bigmodel\.usage:GLM · (每 5 分钟 · 默认刷新间隔|Every 5 min · default refresh interval)' }).Count -eq 0)
