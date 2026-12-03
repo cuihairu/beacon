@@ -167,11 +167,14 @@ internal sealed partial class SettingsWindow
                 }
             }
         }
+        // 默认展开（SET-UX-04 去向投影是本页主内容，不是进阶项）：折叠态 Expander 不渲染内容，
+        // 四列行整段离 UIA 树——组件中心页的「桌面/悬浮岛去向 + 阻挡原因」与全局显隐勾选
+        // （component-center-*）全部不可见不可达。v2 汇总表现已单独承载，这里仍是判定单源出口。
         page.Children.Add(new Expander
         {
             Header = UiStrings.PageComponentsAdvanced,
             Content = legacy,
-            IsExpanded = false,
+            IsExpanded = true,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         });
         return page;
