@@ -12,16 +12,35 @@ internal static class GitHubClientCache
     /// <summary>测试注入覆盖表（按连接 Id 直查，与生产键解耦——注入签名不随缓存键变化）。</summary>
     private static readonly ConcurrentDictionary<string, GitHubApiClient> TestOverrides = new();
 
-    public static GitHubApiClient Get(ConnectionConfig connection, ConnectionContext context)
+    /// <summary>异步入口（BEACON-OAUTH-002）：先过 resolver，expiring token 到期前会静默刷新；
+    /// 测试注入优先，刷新网络 I/O 完全不碰假客户端。</summary>
+    public static async Task<GitHubApiClient> GetAsync(
+        ConnectionConfig connection,
+        ConnectionContext context,
+        CancellationToken cancellationToken)
     {
         if (TestOverrides.TryGetValue(connection.Id, out var injected))
         {
             return injected;
         }
-        var token = context.Secrets.GetAsync(connection.CredentialRef ?? "").GetAwaiter().GetResult() ?? "";
+        var token = await GitHubOAuthTokenResolver
+            .ResolveAccessTokenAsync(connection, context, cancellationToken)
+            .ConfigureAwait(false) ?? "";
+        return Create(connection, token);
+    }
+
+    /// <summary>同步兼容入口（测试与旧调用点）：无到期元数据时不发任何网络请求；
+    /// 新代码请用 GetAsync 以享受自动续期。</summary>
+    public static GitHubApiClient Get(ConnectionConfig connection, ConnectionContext context)
+        => GetAsync(connection, context, CancellationToken.None).GetAwaiter().GetResult();
+
+    private static GitHubApiClient Create(ConnectionConfig connection, string token)
+    {
         // 键含 endpoint+token（2026-10-10）：重录 PAT/改端点后旧客户端（旧 Authorization/ETag 表）自然失效，
-        // 此前键只用连接 Id——连接测试永远拿旧 token 验，改完凭据不重启不生效。
-        return Clients.GetOrAdd($"{connection.Id}\n{connection.Endpoint}\n{token}", _ => new GitHubApiClient(connection.Endpoint, token));
+        // refresh 后写回新 token 同样自然换新客户端；此前键只用连接 Id，改完凭据不重启不生效。
+        return Clients.GetOrAdd(
+            $"{connection.Id}\n{connection.Endpoint}\n{token}",
+            _ => new GitHubApiClient(connection.Endpoint, token));
     }
 
     /// <summary>测试注入：替换指定连接的客户端（假 Handler）。</summary>
@@ -46,7 +65,9 @@ public sealed class GitHubConnectionProvider : IConnectionProvider
     {
         // 缺凭据先短路（2026-10-10）：/rate_limit 匿名也 200，空 PAT 走到请求会误报「连接正常」——
         // 失败路径必须给出录入指引（与 Ark 缺 AK/SK 同口径）
-        var token = await context.Secrets.GetAsync(connection.CredentialRef ?? "").ConfigureAwait(false);
+        var token = await GitHubOAuthTokenResolver
+            .ResolveAccessTokenAsync(connection, context, cancellationToken)
+            .ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(token))
         {
             return new ConnectionTestResult(
@@ -55,7 +76,7 @@ public sealed class GitHubConnectionProvider : IConnectionProvider
         }
         try
         {
-            var client = GitHubClientCache.Get(connection, context);
+            var client = await GitHubClientCache.GetAsync(connection, context, cancellationToken).ConfigureAwait(false);
             await client.GetAsync("/rate_limit", cancellationToken: cancellationToken).ConfigureAwait(false);
             return ConnectionTestResult.Ok();
         }

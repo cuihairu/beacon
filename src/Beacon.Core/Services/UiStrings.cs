@@ -69,6 +69,9 @@ public static class UiStrings
         ["conn.githubFailed"] = "GitHub sign-in failed: {0}",
         ["conn.githubNeedId"] = "Enter a connection name first.",
         ["conn.githubNeedLogin"] = "Sign in with GitHub first.",
+        ["conn.githubRefreshReady"] = "Short-lived token enabled — it renews automatically before expiring.",
+        ["conn.githubRefreshReauth"] = "GitHub sign-in has expired. Sign in with GitHub again to restore auto-refresh.",
+        ["conn.githubRefreshFailed"] = "GitHub token refresh failed ({0}). Retrying on the next refresh.",
         ["conn.repoPickerTitle"] = "Pick repos to watch",
         ["conn.repoPickerHint"] = "One CI widget (default branch, ci.yml) is created per selected repo. Reopen any time to add or remove.",
         ["conn.repoPickerEmpty"] = "No repositories found for this account.",
@@ -1363,6 +1366,9 @@ public static class UiStrings
         ["conn.githubFailed"] = "GitHub 登录失败：{0}",
         ["conn.githubNeedId"] = "请先填写连接名称。",
         ["conn.githubNeedLogin"] = "请先完成 GitHub 登录。",
+        ["conn.githubRefreshReady"] = "已启用短效 token，过期前会自动续期。",
+        ["conn.githubRefreshReauth"] = "GitHub 授权已失效，请重新使用 GitHub 登录以恢复自动续期。",
+        ["conn.githubRefreshFailed"] = "GitHub token 续期失败（{0}），将在下次刷新时重试。",
         ["conn.repoPickerTitle"] = "选择关注的仓库",
         ["conn.repoPickerHint"] = "每个选中的仓库生成一个 CI 组件（默认分支、ci.yml）；随时可重新打开增减。",
         ["conn.repoPickerEmpty"] = "该账号下没有可关注的仓库。",
@@ -2698,6 +2704,9 @@ public static class UiStrings
     public static string ConnGitHubFailed(string detail) => string.Format(CultureInfo.CurrentCulture, Get("conn.githubFailed"), detail);
     public static string ConnGitHubNeedId => Get("conn.githubNeedId");
     public static string ConnGitHubNeedLogin => Get("conn.githubNeedLogin");
+    public static string ConnGitHubRefreshReady => Get("conn.githubRefreshReady");
+    public static string ConnGitHubRefreshReauth => Get("conn.githubRefreshReauth");
+    public static string ConnGitHubRefreshFailed(string detail) => Format("conn.githubRefreshFailed", detail);
     public static string ConnRepoPickerTitle => Get("conn.repoPickerTitle");
     public static string ConnRepoPickerHint => Get("conn.repoPickerHint");
     public static string ConnRepoPickerEmpty => Get("conn.repoPickerEmpty");

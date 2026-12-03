@@ -68,7 +68,11 @@ internal sealed class SecretStoreStub : ISecretStore
         return Task.CompletedTask;
     }
 
-    public Task DeleteAsync(string credentialRef) => Task.CompletedTask;
+    public Task DeleteAsync(string credentialRef)
+    {
+        Secrets.Remove(credentialRef);
+        return Task.CompletedTask;
+    }
 }
 
 internal static class Fixtures

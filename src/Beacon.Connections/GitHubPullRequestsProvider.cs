@@ -32,7 +32,7 @@ public sealed class GitHubPullRequestsProvider : IWidgetProvider
         var repo = RequireConfig(widget, "repo");
         var warnOnReviewRequested = widget.Config.GetValueOrDefault("warnOnReviewRequested", "true") != "false";
         var warnOnRedCi = widget.Config.GetValueOrDefault("warnOnRedCi", "false") == "true";
-        var client = GitHubClientCache.Get(connection, context);
+        var client = await GitHubClientCache.GetAsync(connection, context, cancellationToken).ConfigureAwait(false);
 
         var response = await client
             .GetAsync($"/repos/{repo}/pulls", "state=open&per_page=100", cancellationToken)

@@ -26,7 +26,7 @@ public sealed class GitHubActionsProvider : IWidgetProvider
         var repo = GitHubPullRequestsProvider.RequireConfig(widget, "repo");
         var workflow = GitHubPullRequestsProvider.RequireConfig(widget, "workflow");
         var branch = widget.Config.GetValueOrDefault("branch");
-        var client = GitHubClientCache.Get(connection, context);
+        var client = await GitHubClientCache.GetAsync(connection, context, cancellationToken).ConfigureAwait(false);
 
         var query = "per_page=1" + (string.IsNullOrWhiteSpace(branch) ? "" : $"&branch={Uri.EscapeDataString(branch.Trim())}");
         var response = await client

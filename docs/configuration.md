@@ -107,7 +107,7 @@ The settings-page token box hints per type; secrets are always written to DPAPI 
 
 | Type | Default endpoint | What goes in the token box | Connectivity test |
 |---|---|---|---|
-| github | api.github.com | GitHub PAT | GET /rate_limit (does not consume core quota) |
+| github | api.github.com | GitHub PAT, or **Sign in with GitHub** (Device Flow). The sign-in path requests `offline_access` and stores a short-lived token plus a refresh token in DPAPI (`conn:{id}` and `conn:{id}:oauth`); Beacon renews it automatically before expiry. For GHES, set `oauth_client_id` in `settings` (or `BEACON_GITHUB_CLIENT_ID`) to your OAuth App client id | GET /rate_limit (does not consume core quota) |
 | jenkins | required instance base URL (e.g. jenkins.example.com) | user:apiToken (empty = anonymous read; create under Manage Jenkins → Users → API Token, Basic auth) | GET /api/json (2xx and JSON = connected; guards against reverse-proxy false positives) |
 | machine | none (leave empty) | none (local machine data, zero credentials zero network) | Not applicable: the connection is always up (the machine is itself) |
 | herald | Herald base URL (required, e.g. `http://127.0.0.1:8080`) | API Key (empty = anonymous; required when `auth.enabled` is on; X-API-Key header, written to DPAPI only) | GET `/api/v1/status` (always public): 2xx and JSON = connected; a reverse-proxy HTML shell counts as Degraded |

@@ -51,7 +51,7 @@ public abstract class GitHubWorkflowExecutorBase : IActionExecutor
 
         try
         {
-            var client = GitHubClientCache.Get(connection, connectionContext);
+            var client = await GitHubClientCache.GetAsync(connection, connectionContext, cancellationToken).ConfigureAwait(false);
             return await ExecuteCoreAsync(client, action, context, repo, cancellationToken).ConfigureAwait(false);
         }
         catch (ConnectionException exception)

@@ -57,4 +57,11 @@ public static class DeviceFlowStateMachine
         DeviceFlowState.SlowDown => current + SlowDownIncrementSeconds,
         _ => current,
     };
+
+    /// <summary>refresh_token 换票失败时，哪些 GitHub 错误码意味着「刷新凭据已失效，必须重新登录」。
+    /// 其余（temporarily_unavailable / 网络抖动）保留旧 access token 并交给下一拍重试，
+    /// 不把用户踢回登录页——否则一次 GitHub 抖动就要重新授权，非常不人性化。</summary>
+    public static bool IsReauthRequiredError(string? error)
+        => error is "bad_refresh_token" or "invalid_grant" or "invalid_client"
+            or "unauthorized_client" or "unsupported_grant_type";
 }

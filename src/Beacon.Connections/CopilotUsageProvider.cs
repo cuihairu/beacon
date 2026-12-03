@@ -73,7 +73,7 @@ public sealed class CopilotUsageProvider : IWidgetProvider
         ConnectionContext context,
         CancellationToken cancellationToken)
     {
-        var token = await RequireTokenAsync(connection, context).ConfigureAwait(false);
+        var token = await RequireTokenAsync(connection, context, cancellationToken).ConfigureAwait(false);
         var endpoint = connection.Endpoint?.Trim().Length > 0 ? connection.Endpoint!.Trim() : DefaultEndpoint;
         var body = await SendAsync(endpoint, token, cancellationToken).ConfigureAwait(false);
         return ParseUsage(body);
@@ -272,10 +272,15 @@ public sealed class CopilotUsageProvider : IWidgetProvider
         return $"{resetDate} 重置";
     }
 
-    private static async Task<string> RequireTokenAsync(ConnectionConfig connection, ConnectionContext context)
+    private static async Task<string> RequireTokenAsync(
+        ConnectionConfig connection,
+        ConnectionContext context,
+        CancellationToken cancellationToken)
     {
-        var credentialRef = connection.CredentialRef ?? "copilot:default";
-        var token = await context.Secrets.GetAsync(credentialRef).ConfigureAwait(false);
+        // 统一走 GitHub 凭据 resolver：若 Copilot 连接复用 device flow 的短效 token，同样静默续期。
+        var token = await GitHubOAuthTokenResolver
+            .ResolveAccessTokenAsync(connection, context, cancellationToken, "copilot:default")
+            .ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(token))
         {
             throw new ConnectionException(UiStrings.Get("conn.err.copilot.missing_pat"),

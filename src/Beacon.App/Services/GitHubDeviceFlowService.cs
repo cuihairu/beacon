@@ -18,12 +18,13 @@ internal sealed class GitHubDeviceFlowService
 
     private const string DeviceCodeUrl = "https://github.com/login/device/code";
     private const string AccessTokenUrl = "https://github.com/login/oauth/access_token";
-    private const string Scope = "repo read:org";
     private const int RequestTimeoutSeconds = 30;
 
     public sealed record DeviceCodeResult(string DeviceCode, string UserCode, string VerificationUri, int Interval, int ExpiresIn);
 
-    public sealed record PollResult(DeviceFlowState State, string? AccessToken, string? ErrorDescription);
+    /// <summary>BEACON-OAUTH-002：轮询结果携带完整 OAuth 凭据（access + refresh + 到期时刻），
+    /// 向导成功后两份都只写 DPAPI；失败分支 Token 为 null。</summary>
+    public sealed record PollResult(DeviceFlowState State, GitHubOAuthToken? Token, string? ErrorDescription);
 
     private static HttpClient CreateClient()
     {
@@ -39,6 +40,26 @@ internal sealed class GitHubDeviceFlowService
         return client;
     }
 
+    /// <summary>错误体可能不是 JSON（网关 502/文本），解析失败按「无结构化错误」处理，
+    /// 不让 JSON 异常吞掉真正的 Device Flow 状态分支。</summary>
+    private static JsonElement? TryParsePayload(string raw)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            return doc.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? String(JsonElement? payload, string name)
+        => payload is { } root && root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
     /// <summary>第一步：申请 device_code + user_code。GitHub 该端点错误也以 JSON 返回（error 字段）。</summary>
     public static async Task<DeviceCodeResult> RequestDeviceCodeAsync(CancellationToken cancellationToken)
     {
@@ -50,7 +71,7 @@ internal sealed class GitHubDeviceFlowService
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["client_id"] = ClientId,
-            ["scope"] = Scope,
+            ["scope"] = GitHubOAuthToken.DeviceFlowScope,
         });
         using var response = await client.PostAsync(DeviceCodeUrl, content, cancellationToken).ConfigureAwait(false);
         var payload = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken).ConfigureAwait(false);
@@ -78,11 +99,16 @@ internal sealed class GitHubDeviceFlowService
             ["grant_type"] = "urn:ietf:params:oauth:grant-type:device_code",
         });
         using var response = await client.PostAsync(AccessTokenUrl, content, cancellationToken).ConfigureAwait(false);
-        var payload = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken).ConfigureAwait(false);
-        var token = payload.TryGetProperty("access_token", out var t) ? t.GetString() : null;
-        var error = payload.TryGetProperty("error", out var e) ? e.GetString() : null;
-        var description = payload.TryGetProperty("error_description", out var d) ? d.GetString() : null;
-        var state = DeviceFlowStateMachine.Parse(response.IsSuccessStatusCode, error, token is { Length: > 0 });
+        var raw = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        var payload = TryParsePayload(raw);
+        var error = String(payload, "error");
+        var description = String(payload, "error_description");
+        // 成功体由 Core 纯函数解析：GitHub 开了 expiring token 时带 refresh_token/expires_in；
+        // 未开时只有 access_token，ExpiresAt=null → 后续按长期 token 处理，不强制重新登录。
+        var token = response.IsSuccessStatusCode
+            ? GitHubOAuthToken.ParseResponse(raw, DateTimeOffset.UtcNow)
+            : null;
+        var state = DeviceFlowStateMachine.Parse(response.IsSuccessStatusCode, error, token is not null);
         return new PollResult(state, token, description);
     }
 

@@ -107,7 +107,7 @@ Beacon 的全部配置落在 `%APPDATA%\Beacon\` 下的 JSON 文件里。设置�
 
 | 类型 | 默认端点 | Token 框填什么 | 测试连通 |
 |---|---|---|---|
-| github | api.github.com | GitHub PAT | GET /rate_limit（不占核心配额） |
+| github | api.github.com | GitHub PAT，或点「使用 GitHub 登录」（Device Flow）。登录路径申请 `offline_access`，把短效 token 与 refresh token 分别存进 DPAPI（`conn:{id}` 与 `conn:{id}:oauth`），到期前自动续期。GHES 需在 `settings` 配 `oauth_client_id`（或环境变量 `BEACON_GITHUB_CLIENT_ID`）指向自有 OAuth App | GET /rate_limit（不占核心配额） |
 | jenkins | 必填实例基址（如 jenkins.example.com） | user:apiToken（可空 = 匿名读；Manage Jenkins → Users → API Token 创建，Basic 认证） | GET /api/json（2xx 且是 JSON 才算连通，防反向代理假阳性） |
 | machine | 无（留空） | 无（本机数据，零凭据零网络） | 不适用：连接恒通（本机即本机） |
 | herald | Herald 基址（必填，如 `http://127.0.0.1:8080`） | API Key（可空 = 匿名；`auth.enabled` 开启时必填，X-API-Key 头，只写 DPAPI） | GET `/api/v1/status`（恒公开口）：2xx 且是 JSON 才算连通，反代 HTML 壳按 Degraded |

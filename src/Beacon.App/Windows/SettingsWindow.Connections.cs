@@ -28,6 +28,10 @@ internal sealed partial class SettingsWindow
     private readonly Dictionary<string, (string State, string Detail)> _connectionTestStates = [];
     private readonly Dictionary<string, TextBlock> _connectionStateLabels = []; // id → 行内状态 chip（行重建时清）
 
+    /// <summary>设备流刚写入的凭据引用：SaveConnectionAsync 据此保留 OAuth 元数据；
+    /// 手工粘贴 PAT 时清理旧 refresh 元数据，避免 PAT 与过期 OAuth token 混用。</summary>
+    private string? _deviceFlowCredentialRef;
+
     /// <summary>连接类型下拉当前 raw key：Content 是人话，Tag 才是真实类型。</summary>
     private static string? SelectedConnectionType(ComboBox? box)
         => box?.SelectedItem is ComboBoxItem { Tag: { } tag }
@@ -228,9 +232,21 @@ internal sealed partial class SettingsWindow
             switch (result.State)
             {
                 case DeviceFlowState.Succeeded:
+                    var token = result.Token!;
                     var credentialRef = $"conn:{id}";
-                    await _runtime.Secrets.SetAsync(credentialRef, result.AccessToken!);
-                    _connTokenBox.Password = result.AccessToken!; // 保存连接时按既有链路入柜（Id 已填即直接走 Save）
+                    // 两份凭据都只进 DPAPI：conn:{id} 存 access token（沿用既有读取链路），
+                    // conn:{id}:oauth 存 refresh token + 到期时刻。JSON 配置里仍然只有 credentialRef。
+                    await _runtime.Secrets.SetAsync(credentialRef, token.AccessToken);
+                    if (token.RefreshToken is { Length: > 0 })
+                    {
+                        await _runtime.Secrets.SetAsync(GitHubOAuthToken.MetadataRef(credentialRef), GitHubOAuthToken.Serialize(token));
+                    }
+                    else
+                    {
+                        await _runtime.Secrets.DeleteAsync(GitHubOAuthToken.MetadataRef(credentialRef));
+                    }
+                    _deviceFlowCredentialRef = credentialRef;
+                    _connTokenBox.Password = token.AccessToken; // 保存连接时按既有链路入柜（Id 已填即直接走 Save）
                     if (string.IsNullOrWhiteSpace(_connEndpointBox.Text))
                     {
                         _connEndpointBox.Text = ConnectionEndpointHint("github");
@@ -241,7 +257,9 @@ internal sealed partial class SettingsWindow
                     {
                         _connIdBox.Text = id; // 保存会重置预填 Id，选定仓库必须认这次登录的连接
                         _lastPrefilledConnectionId = id;
-                        Feedback(_connFeedback, UiStrings.ConnGitHubSucceeded, error: false);
+                        Feedback(_connFeedback, token.RefreshToken is { Length: > 0 }
+                            ? UiStrings.ConnGitHubSucceeded + " " + UiStrings.ConnGitHubRefreshReady
+                            : UiStrings.ConnGitHubSucceeded, error: false);
                         if (_connGitHubReposButton is { } repos)
                         {
                             repos.Visibility = Visibility.Visible;
@@ -267,6 +285,7 @@ internal sealed partial class SettingsWindow
         {
             cts.Dispose();
             _deviceFlowCts = null;
+            _deviceFlowCredentialRef = null; // SaveConnectionAsync 已消费；后续手工保存按 PAT 口径清理元数据
             if (_connGitHubLoginButton is { } button)
             {
                 button.Content = UiStrings.ConnGitHubLogin;
@@ -285,8 +304,22 @@ internal sealed partial class SettingsWindow
             Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubNeedLogin}", error: true);
             return;
         }
-        var credentialRef = _runtime.Config.Connections.First(c => c.Id == connectionId).CredentialRef;
-        var token = credentialRef is null ? null : await _runtime.Secrets.GetAsync(credentialRef!);
+        var connection = _runtime.Config.Connections.First(c => c.Id == connectionId);
+        // 短效 token 可能刚好到期：走统一 resolver 静默续期后再拉仓库列表，
+        // 否则「登录成功」却提示「请先登录」又是一次断链。
+        string? token;
+        try
+        {
+            token = await GitHubOAuthTokenResolver.ResolveAccessTokenAsync(
+                connection,
+                new ConnectionContext { Secrets = _runtime.Secrets },
+                CancellationToken.None);
+        }
+        catch (ConnectionException exception)
+        {
+            Feedback(_connFeedback, $"✗ {exception.Message}", error: true);
+            return;
+        }
         if (token is null)
         {
             Feedback(_connFeedback, $"✗ {UiStrings.ConnGitHubNeedLogin}", error: true);
@@ -381,6 +414,12 @@ internal sealed partial class SettingsWindow
             try
             {
                 await _runtime.Secrets.SetAsync(credentialRef, token);
+                if (_deviceFlowCredentialRef != credentialRef)
+                {
+                    // 手工 PAT 没有 refresh token：清掉旧的 OAuth 元数据，避免自动刷新拿
+                    // 过期 refresh token 覆盖用户刚录入的 PAT（BEACON-OAUTH-002）。
+                    await _runtime.Secrets.DeleteAsync(GitHubOAuthToken.MetadataRef(credentialRef));
+                }
             }
             catch (Exception exception)
             {
