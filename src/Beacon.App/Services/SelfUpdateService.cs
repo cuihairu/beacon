@@ -22,7 +22,10 @@ public sealed record SelfUpdateResult(bool Ready, string Error)
 public sealed class SelfUpdateService
 {
     private const string ReleaseApi = "https://api.github.com/repos/cuihairu/beacon/releases/latest";
-    private const int TimeoutSeconds = 120; // 资产 ~70MB，下载耗时按分钟计
+    // 发布元数据（release JSON + SHA256SUMS）是轻量请求，失败要快；资产 ~70MB 在慢网实测需 4-5
+    // 分钟，早期统一 120s 会把下载拦腰砍断并误报「下载失败」——两者分开给超时。
+    private const int MetadataTimeoutSeconds = 30;
+    private const int DownloadTimeoutSeconds = 600;
 
     private static readonly HttpClient Http = CreateClient();
     // 资产下载单独一路：GitHub 资产端点只有在 Accept 恰为 application/octet-stream 时
@@ -44,11 +47,11 @@ public sealed class SelfUpdateService
         await _gate.WaitAsync(ct);
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(TimeoutSeconds));
-            var token = timeout.Token;
+            using var metadataTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            metadataTimeout.CancelAfter(TimeSpan.FromSeconds(MetadataTimeoutSeconds));
+            var metadataToken = metadataTimeout.Token;
 
-            var releaseJson = await Http.GetStringAsync(ReleaseApi, token);
+            var releaseJson = await Http.GetStringAsync(ReleaseApi, metadataToken);
             var kind = DetectInstallKind();
             var sumsUrl = ExtractSumsUrl(releaseJson);
             if (sumsUrl is null)
@@ -56,10 +59,10 @@ public sealed class SelfUpdateService
                 return SelfUpdateResult.Fail("发布资产缺少 SHA256SUMS，无法校验下载完整性。");
             }
             string sums;
-            using (var sumsResponse = await GetOctetAsync(sumsUrl, token))
+            using (var sumsResponse = await GetOctetAsync(sumsUrl, metadataToken))
             {
                 sumsResponse.EnsureSuccessStatusCode();
-                sums = await sumsResponse.Content.ReadAsStringAsync(token);
+                sums = await sumsResponse.Content.ReadAsStringAsync(metadataToken);
             }
 
             var decision = SelfUpdatePlan.Choose(releaseJson, sums, kind);
@@ -74,11 +77,14 @@ public sealed class SelfUpdateService
             var packagePath = Path.Combine(workDir, asset.Name);
             try
             {
-                using (var response = await GetOctetAsync(asset.DownloadUrl, token))
+                using var downloadTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                downloadTimeout.CancelAfter(TimeSpan.FromSeconds(DownloadTimeoutSeconds));
+                var downloadToken = downloadTimeout.Token;
+                using (var response = await GetOctetAsync(asset.DownloadUrl, downloadToken))
                 {
                     response.EnsureSuccessStatusCode();
                     await using var file = File.Create(packagePath);
-                    await response.Content.CopyToAsync(file, token);
+                    await response.Content.CopyToAsync(file, downloadToken);
                 }
 
                 var actual = SelfUpdatePlan.Sha256OfFile(packagePath);
@@ -277,7 +283,7 @@ public sealed class SelfUpdateService
             AutomaticDecompression = System.Net.DecompressionMethods.All,
         })
         {
-            Timeout = TimeSpan.FromSeconds(TimeoutSeconds),
+            Timeout = TimeSpan.FromSeconds(assetChannel ? DownloadTimeoutSeconds : MetadataTimeoutSeconds),
         };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Beacon-SelfUpdate");
         if (!assetChannel)
