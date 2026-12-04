@@ -1,5 +1,6 @@
 using System;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls; // Panel 基类在此命名空间（WinUI 3）
 
 namespace Beacon.App.Components;
 
@@ -25,7 +26,8 @@ public sealed class WrapRowPanel : Panel
             {
                 continue;
             }
-            var desired = child.Measure(availableSize);
+            child.Measure(availableSize); // WinUI 3 Measure 返回 void，读数走 DesiredSize
+            var desired = child.DesiredSize;
             double needed = rowWidth > 0 ? rowWidth + Gap + desired.Width : desired.Width;
             if (rowWidth > 0 && needed > limit)
             {
