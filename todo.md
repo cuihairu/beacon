@@ -582,6 +582,9 @@
   - **怎么做** Ring() 渲染节点挂语言无关锚 component-ring（host Grid 恒 Width=Height=size 方形）；SF3 门改两段断言：row 面预览根量行契约（宽 ≥200、高 20..48 行预算内）+ component-ring 锚量近方形（≥20x20 且宽高差 ≤4）；SG 门量前把右栏 ScrollViewer 祖先 ScrollPattern.SetScrollPercent(-1,0) 滚回顶部、重取元素再量，空矩形与截断两案在报错文案里分开。
   - **怎么验证** ParseFile 门（ref 传已声明变量+附末行号）+ csc 语法门（App 侧一行改动）；nightly 全绿收口（SF3/SG 两门过且历史断言零回归）。
   - **证据** nightly run 47253292869（head 5abf5cb）failure 日志摘录：「场景 SF3 几何门：圆环预览矩形 274x30px（期望 ≥20x20 且宽高差 ≤4）」「场景 SG 几何门：窄窗标题矩形 宽=0px 右缘=0（窗右缘=730）」；工件截图 SF-FAIL-ring-preview-geometry.png 与 SG-FAIL-narrow-title-clipped.png（artifact 15809661837）。
+  - **复验轮2（47269621715，head 3ab6db0）**：SG 门转绿（「场景 SG 几何门通过：窄窗标题宽 126px，右缘未越窗框」——滚顶+重取修法验证成功）；SF3 行契约段转绿（style-preview-component 找到且行契约过），仅新锚段红：「环本体锚 component-ring 未在 UIA 树（渲染器 Ring 挂锚回归）」，截图 SF-FAIL-ring-node-anchor.png。
+  - **轮2 根因（代码定谳非回归）**：非 Control 面板（Ring host Grid）只设 AutomationId 不建 UIA peer、不进 UIA 树——本仓已有成例注释在案（SampleGalleryWindow.cs 预览根锚：peer 由 SetName 强制创建，CI 47233938052 实证；同 settings-left-splitter 先例）。渲染器锚 Id-only 即踩同坑，非「渲染器回归」。
+  - **轮2 怎么做**：渲染器不动（实机岛 UIA 树不受扰），gallery 预览子树补锚 peer——RefreshPreviewAndJson 落盘后遍历可视树，有 Id 无 Name 的非 TextBlock 子件补 a11y Name 强制建 peer（peer 携带已设 Id，门按 Id 命中），仅预览面生效。
 - [ ] NARROW-PANE-1204【600 地板窗右栏内容无窄宽契约（SG 工件截图发现的 app 真缺陷）】窄窗下组件中心页卡表逐字符换行（卡列宽约 30px 竖排单词）、分区头标题截成「Data c…」（Star MinWidth=0 列被 Auto 注记列饿死）、页头滚出视口，600 地板右栏基本不可用，违反 SET-UX-08 意图。
   - **怎么做** v2 页内窄宽契约：卡表/能力卡在窄宽退化为纵向堆叠或横向滚动（内容 MinWidth + ScrollViewer），V2PageHead/V2SectionHead 标题列设 MinWidth 保标题可读（动作/注记列换行或收缩让位）。
   - **怎么验证** 窄窗档（600px）组件中心页截图人工核 + SG 门扩展断言（标题宽下限）；imac 真机 600 地板复核。

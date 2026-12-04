@@ -899,11 +899,38 @@ internal sealed class SampleGalleryWindow : Window
             AutomationProperties.SetName(rendered, UiStrings.GalleryPreviewA11yName);
         }
         _previewHost.Children.Add(rendered);
+        // P2-5 修（CI 47269621715 红案）：子件锚（Ring host 的 component-ring）只设 Id 同样不建
+        // peer 不进 UIA 树——根锚 47233938052 同坑第二案。落盘后补锚 peer：有 Id 无 Name 的
+        // 非 TextBlock 子件补 a11y Name 强制创建（peer 携带已设 Id，CI 门按 Id 命中）；
+        // 仅预览面生效，实机岛 UIA 树不受扰。
+        ForceAnchoredPeerNames(rendered);
 
         _jsonHeader.Text = UiStrings.GalleryJsonHeader(surface);
         _jsonBox.Text = BeaconJson.Serialize(
             new Dictionary<string, ComponentDescriptor>(StringComparer.OrdinalIgnoreCase) { [surface] = rootDescriptor },
             indented: true);
+    }
+
+    /// <summary>预览子树锚 peer 补齐（47269621715）：遍历可视树，非 TextBlock 且有 AutomationId
+    /// 无 Name 的子件补 a11y Name 强制建 peer（只挂 Id 不进 UIA 树——非 Control 面板两案实证）；
+    /// 读数 TextBlock（Name=可见读数）与未挂锚的面板不动。</summary>
+    private static void ForceAnchoredPeerNames(DependencyObject node)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+        {
+            if (VisualTreeHelper.GetChild(node, i) is not FrameworkElement child)
+            {
+                continue;
+            }
+            if (child is not TextBlock
+                && !string.IsNullOrEmpty(AutomationProperties.GetAutomationId(child))
+                && string.IsNullOrEmpty(AutomationProperties.GetName(child)))
+            {
+                AutomationProperties.SetName(child, UiStrings.GalleryPreviewA11yName);
+            }
+            ForceAnchoredPeerNames(child);
+        }
     }
 
     /// <summary>当前表单 → 组件树根（空串属性不落 Props；容器类型带演示子件）。</summary>
