@@ -162,7 +162,8 @@ internal sealed partial class SettingsWindow
         return V2Table(
             [new GridLength(1.1, GridUnitType.Star), new GridLength(1.4, GridUnitType.Star), new GridLength(0.8, GridUnitType.Star), GridLength.Auto],
             [UiStrings.PageActionsSignalHeader, UiStrings.PageActionsSuggestHeader, UiStrings.PageActionsSurfaceHeader, UiStrings.PageActionsConfirmHeader],
-            rows);
+            rows,
+            narrow: IsNarrowPane());
     }
 
     // —— 页面：高级（诊断 + 导入导出 + 通知规则） ——

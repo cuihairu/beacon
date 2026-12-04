@@ -58,6 +58,13 @@ internal sealed partial class SettingsWindow
     /// <summary>用户意图中的左栏宽（拖拽/启动恢复落在这里）；ApplyLeftColumnBudget 按窗宽收缩显示值。</summary>
     private double _desiredLeftWidth;
 
+    /// <summary>NARROW-PANE-1204 窄档阈值（窗宽 DIP）：右栏宽 <280 时星号列表格逐字符换行，
+    /// 表退化成纵向卡才可用。阈值取窗宽而非右栏实测宽——窗宽是 SizeChanged 现成口径，无需再量。</summary>
+    private const double NarrowPaneMaxWindowWidth = 760;
+
+    /// <summary>当前右栏是否窄档（跨过阈值时翻转并重建右栏；V2Table 等页内容按此选表/堆叠口径）。</summary>
+    private bool _narrowPaneLayout;
+
     /// <summary>SET-UX-08 字段搜索条目：设置词 →（模块, 控件锚）。空锚 = 模块级命中（整页跳转）。</summary>
     // V2-NAV-1：sources 条目的 conn-save-button 只在选中服务卡后的详情里——带 ServiceType 时
     // JumpToSetting 先选卡再进页（否则锚 3s 重试落空，焦点留搜索框，46911819484 SG 红）。
@@ -183,6 +190,26 @@ internal sealed partial class SettingsWindow
     {
         var cap = Math.Min(LeftColumnMax, windowWidth - 32 - 7 - RightPaneMinWidth);
         _leftColumn.Width = new GridLength(Math.Clamp(_desiredLeftWidth, LeftColumnMin, Math.Max(LeftColumnMin, cap)));
+    }
+
+    /// <summary>窄档口径：右栏是否窄到需要纵向堆叠。V2Table 等页内容按此选表/堆叠，
+    /// 跨阈值才重建（拖动本身不重建），避免每次尺寸变化都把右栏整页掀翻。</summary>
+    private bool IsNarrowPane() => _narrowPaneLayout;
+
+    /// <summary>窗宽跨过窄档阈值才重建右栏（同模块重选即重建），未跨阈值不动。</summary>
+    private void RefreshPaneForWidth(double windowWidth)
+    {
+        var narrow = windowWidth <= NarrowPaneMaxWindowWidth;
+        if (narrow == _narrowPaneLayout)
+        {
+            return;
+        }
+        _narrowPaneLayout = narrow;
+        var current = _modules.FirstOrDefault(m => m.Key == _selectedKey);
+        if (current is not null)
+        {
+            SelectModule(current);
+        }
     }
 
     /// <summary>窗口尺寸记忆：连续 SizeChanged 防抖 800ms 后按 Bounds（DIP）落盘，构造器启动恢复。

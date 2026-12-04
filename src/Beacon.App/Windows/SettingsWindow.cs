@@ -298,9 +298,7 @@ internal sealed partial class SettingsWindow : Window
             Padding = new Thickness(16, 8, 16, 8),
             // UI/UX 审计：Auto 档在内容略溢出时只出细滚动条，底部还有内容这件事无提示——常驻 Visible
             VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
-            // P2-5（NARROW-PANE-1204）：原 Disabled 把内容直接裁掉——六列清单表 MinimumTrackingSize
-            // 撑到 560 后右缘出屏即消失。Auto 在内容恰好装得下时不出现横滚条，仅窄窗宽表可横滚。
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
@@ -339,7 +337,7 @@ internal sealed partial class SettingsWindow : Window
         };
         _settingsRoot = root;
         // 窗宽变化时左栏按预算让位（窄窗保右栏最小可用宽，含首次布局的启动恢复）；尺寸落盘同批防抖
-        root.SizeChanged += (_, e) => { ApplyLeftColumnBudget(e.NewSize.Width); ScheduleWindowSizeSave(); };
+        root.SizeChanged += (_, e) => { ApplyLeftColumnBudget(e.NewSize.Width); RefreshPaneForWidth(e.NewSize.Width); ScheduleWindowSizeSave(); };
         return root;
     }
     private static TextBlock Hint(string text) => new()
@@ -420,8 +418,8 @@ internal sealed partial class SettingsWindow : Window
     private static UIElement V2PageHead(string title, string subtitle, FrameworkElement? action = null)
     {
         var head = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 4) };
-        // P2-5（NARROW-PANE-1204）：标题列给最小宽，动作按钮（Auto）不得把标题饿死——窄窗 600px 地板右栏下
-        // 标题只剩几个字符被截断（SG 工件截图「Data c…」同构病灶）。
+        // P2-5（NARROW-PANE-1204）：标题列给最小宽 + 允许折行，动作按钮（Auto）不得把标题饿死——窄窗
+        // 600px 地板右栏下标题曾被挤到逐字符换行/截断（SG 工件截图「Data c…」同构病灶）。
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
@@ -634,9 +632,15 @@ internal sealed partial class SettingsWindow : Window
         };
     }
 
-    /// <summary>原型表格：表头 + 发丝分隔行；列宽由调用方按原型列语义给定。</summary>
-    private static Border V2Table(GridLength[] columns, string[] headers, IReadOnlyList<FrameworkElement[]> rows)
+    /// <summary>原型表格：表头 + 发丝分隔行；列宽由调用方按原型列语义给定。
+    /// <paramref name="narrow"/>=窄档（窗宽 ≤ NarrowPaneWidth）：星号列在 300px 档每列只剩 ~30px，
+    /// Wrap 文本退化成逐字符换行，整表改纵向堆叠（NARROW-PANE-1204）。</summary>
+    private static Border V2Table(GridLength[] columns, string[] headers, IReadOnlyList<FrameworkElement[]> rows, bool narrow = false)
     {
+        if (narrow)
+        {
+            return V2TableNarrow(headers, rows);
+        }
         var panel = new StackPanel();
 
         FrameworkElement BuildRow(FrameworkElement[] cells, bool header)
@@ -678,12 +682,67 @@ internal sealed partial class SettingsWindow : Window
             BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
             BorderThickness = new Thickness(1),
             CornerRadius = DesignTokens.RadiusCard,
-            // P2-5（NARROW-PANE-1204）：六列星号列在窄窗 300px 档每列只剩 ~30px，Wrap 文本逐字符换行
-            // （SG 工件截图「multi- / windo / readi」）。最小跟踪宽让表整体拿到可用地板，右栏横滚承接
-            // 溢出（右栏 HorizontalScrollBarVisibility 已改 Auto），不逐列退化成竖排单词。
-            MinimumTrackingSize = new global::Windows.Foundation.Size(560, 0),
             Child = panel,
         };
+    }
+
+    /// <summary>V2Table 窄档（NARROW-PANE-1204）：每行退化成一张「表头：值」纵向卡。
+    /// 空值单元跳过（空态只留提示行），不造占位标签。</summary>
+    private static Border V2TableNarrow(string[] headers, IReadOnlyList<FrameworkElement[]> rows)
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        foreach (var row in rows)
+        {
+            var body = new StackPanel { Spacing = 6 };
+            for (var i = 0; i < row.Length && i < headers.Length; i++)
+            {
+                if (IsEmptyCell(row[i]))
+                {
+                    continue;
+                }
+                var line = new StackPanel { Spacing = 1 };
+                // 动作列在调用方用空表头（Desktop 去向表）——无表头就不造空标签行
+                if (!string.IsNullOrWhiteSpace(headers[i]))
+                {
+                    line.Children.Add(new TextBlock
+                    {
+                        Text = headers[i],
+                        FontSize = DesignTokens.FontCaption,
+                        Foreground = new SolidColorBrush(ThemeColors.TextTertiary()),
+                        TextWrapping = TextWrapping.Wrap,
+                    });
+                }
+                line.Children.Add(row[i]);
+                body.Children.Add(line);
+            }
+            if (body.Children.Count == 0)
+            {
+                continue;
+            }
+            panel.Children.Add(new Border
+            {
+                Padding = new Thickness(12),
+                CornerRadius = DesignTokens.RadiusCard,
+                Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
+                BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+                BorderThickness = new Thickness(1),
+                Child = body,
+            });
+        }
+        return new Border
+        {
+            Background = new SolidColorBrush(ThemeColors.Surface()),
+            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
+            BorderThickness = new Thickness(1),
+            CornerRadius = DesignTokens.RadiusCard,
+            Child = panel,
+        };
+    }
+
+    /// <summary>窄档判「空单元」：只有 TextBlock 且文字为空才算空（容器型单元如 chip/按钮不判空）。</summary>
+    private static bool IsEmptyCell(FrameworkElement cell)
+    {
+        return cell is TextBlock { Text: { } text } && string.IsNullOrWhiteSpace(text);
     }
 
     /// <summary>原型 .between：左右两端对齐的一行（详情/刷新/面板头部）。</summary>

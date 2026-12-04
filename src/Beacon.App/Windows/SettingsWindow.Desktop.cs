@@ -261,7 +261,8 @@ internal sealed partial class SettingsWindow
         return V2Table(
             [new GridLength(1, GridUnitType.Star), new GridLength(110, GridUnitType.Pixel), new GridLength(130, GridUnitType.Pixel), GridLength.Auto],
             [UiStrings.PageCenterColComponent, UiStrings.PageCenterColDesktop, UiStrings.PageCenterColIsland, ""],
-            rows);
+            rows,
+            narrow: IsNarrowPane());
     }
 
     /// <summary>V2-STAGE-1：打开桌面实况窗口（5 视图，真数据）；已开则前置（单例）。</summary>

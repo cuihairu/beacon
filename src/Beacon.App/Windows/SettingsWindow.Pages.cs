@@ -244,7 +244,8 @@ internal sealed partial class SettingsWindow
             UiStrings.PageComponentsColWidget, UiStrings.PageComponentsColSource, UiStrings.PageComponentsColCapability,
             UiStrings.PageComponentsColPlacement, UiStrings.PageComponentsColAction, UiStrings.PageComponentsColStyle,
         ],
-        rows);
+        rows,
+        narrow: IsNarrowPane());
     }
 
     /// <summary>清单表「样式」列：优先真实落盘的声明式模板身份（Identify），其次组件级传统档覆盖
@@ -308,9 +309,9 @@ internal sealed partial class SettingsWindow
         });
         Grid.SetColumn(left, 0);
         grid.Children.Add(left);
-        // P2-5（NARROW-PANE-1204）：chip 列已改星号列，横排 StackPanel 溢出即静默裁切；WrapPanel 装得下
+        // P2-5（NARROW-PANE-1204）：chip 列已改星号列，横排 StackPanel 溢出即静默裁切；WrapRowPanel 装得下
         // 时仍是单行（宽窗观感不变），窄窗自动折行，读屏/文本断言口径不变。
-        var chipRow = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        var chipRow = new WrapRowPanel { Gap = 6, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var chip in chips)
         {
             chipRow.Children.Add(new Border
@@ -320,8 +321,6 @@ internal sealed partial class SettingsWindow
                 BorderThickness = new Thickness(1),
                 CornerRadius = DesignTokens.RadiusControl,
                 Padding = new Thickness(7, 1, 7, 2),
-                // WrapPanel 无 Spacing 属性：chip 间距走 Margin（原横排 Spacing=6 同口径，折行也带纵距）
-                Margin = new Thickness(0, 0, 6, 6),
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock
                 {
