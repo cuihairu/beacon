@@ -35,7 +35,10 @@ public sealed class SelfUpdateService
     private readonly ILogger? _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public SelfUpdateService(ILogger? logger) => _logger = logger;
+    // 必须声明泛型 ILogger<SelfUpdateService>：容器只注册 ILogger<>（AddLogging），
+    // 裸 ILogger 参数会让 GetRequiredService<SelfUpdateService>() 在用户点「安装更新」时才抛
+    // 「Unable to resolve service」，整个自更新链路静默失效。
+    public SelfUpdateService(ILogger<SelfUpdateService>? logger) => _logger = logger;
 
     /// <summary>
     /// 下载并校验最新正式版资产，写好 updater 脚本并启动 helper。
