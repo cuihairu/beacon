@@ -575,9 +575,9 @@
   - 修（本轮）：模块行与连接行开关 MinWidth 一并钳 44（9b454dc 上一条 fix commit，见证据行）；副标题对比度转 ThemeColors.TextSecondary()（dark #94A3B8 6.6:1）+字号 +1sp（d333d29，浅主题字节级零回归）；同族排查：Connections 行同病同源一并修，Widgets 钉选行横向 StackPanel 自然排布无挤压不动。
   - 证据：fix commit 9b454dc（MinWidth 钳 44）+ d333d29（对比度/字号）+ docs/acceptance-evidence/datasrc-1/（sidebar-before/-before-pin/-after.png 三态对照 + measurements.txt 列级前后数：name-github 68px→282px、toggle 88px=44 DIP 精确且右缘 929=行右 945−padding16）；imac 200% 真机 UIA+PrintWindow 双通道取证，GitHub/Jenkins/本机/Herald/智谱 GLM/火山方舟标题全部完整，本机/Herald 超长副标题尾部 TextTrimming 保留（任务书允许）；本机编不了 App，csc 语法门绿（每 commit），像素门=真机截图非 CI。
 
-## Daily Build 五门复验与窄窗右栏内容契约（2026-12-04，2 项 = 0 勾 / 2 未勾）
+## Daily Build 五门复验与窄窗右栏内容契约（2026-12-04，2 项 = 1 勾 / 1 未勾）
 
-- [ ] NIGHTLY-GATES-1204【47233938052 五门修复（5abf5cb）复验轮 red 收尾】D/G4/SH 三门本轮转绿（修复验证成功）；SF3/SG 两门仍红，归因均=门测量语境错非 app 截断回归。
+- [x] NIGHTLY-GATES-1204【47233938052 五门修复（5abf5cb）复验轮 red 收尾】D/G4/SH 三门本轮转绿（修复验证成功）；SF3/SG 两门仍红，归因均=门测量语境错非 app 截断回归。
   - **问题** SF3 门在 row 面态量预览容器并断近方形——ring 模板根=Group("row",[ring 30x30, text summary]) 面无关（DisplayTemplates.cs:168），row 面渲染 274x30 整宽行是设计使然（app 注释「30x30 方形」只描述环本体非模板根，5abf5cb 误写契约）；工件截图证环完整画全（直径 30 正圆内联行首，无「只剩一小段弧」）。SG 门在页面下滚态量 page-head-title——截图证目录卡表顶到 pane 顶、页头滚出视口，滚出视口元素 BoundingRectangle 报空，Get-UiaRect 兜底 (0,0,0,0)（宽=0 且右缘=0=空矩形兜底口径，非截断挤压）。
   - **怎么做** Ring() 渲染节点挂语言无关锚 component-ring（host Grid 恒 Width=Height=size 方形）；SF3 门改两段断言：row 面预览根量行契约（宽 ≥200、高 20..48 行预算内）+ component-ring 锚量近方形（≥20x20 且宽高差 ≤4）；SG 门量前把右栏 ScrollViewer 祖先 ScrollPattern.SetScrollPercent(-1,0) 滚回顶部、重取元素再量，空矩形与截断两案在报错文案里分开。
   - **怎么验证** ParseFile 门（ref 传已声明变量+附末行号）+ csc 语法门（App 侧一行改动）；nightly 全绿收口（SF3/SG 两门过且历史断言零回归）。
@@ -585,6 +585,7 @@
   - **复验轮2（47269621715，head 3ab6db0）**：SG 门转绿（「场景 SG 几何门通过：窄窗标题宽 126px，右缘未越窗框」——滚顶+重取修法验证成功）；SF3 行契约段转绿（style-preview-component 找到且行契约过），仅新锚段红：「环本体锚 component-ring 未在 UIA 树（渲染器 Ring 挂锚回归）」，截图 SF-FAIL-ring-node-anchor.png。
   - **轮2 根因（代码定谳非回归）**：非 Control 面板（Ring host Grid）只设 AutomationId 不建 UIA peer、不进 UIA 树——本仓已有成例注释在案（SampleGalleryWindow.cs 预览根锚：peer 由 SetName 强制创建，CI 47233938052 实证；同 settings-left-splitter 先例）。渲染器锚 Id-only 即踩同坑，非「渲染器回归」。
   - **轮2 怎么做**：渲染器不动（实机岛 UIA 树不受扰），gallery 预览子树补锚 peer——RefreshPreviewAndJson 落盘后遍历可视树，有 Id 无 Name 的非 TextBlock 子件补 a11y Name 强制建 peer（peer 携带已设 Id，门按 Id 命中），仅预览面生效。
+  - **轮2 收口（47284323024，head 40b3c0f，success 06:59→08:45Z）**：「场景 SF3 几何门通过：预览行 274x30px + 环本体 30x30px（近方形且完整可见）」两段断言全绿；「场景 SG 几何门通过：窄窗标题宽 126px，右缘未越窗框」；场景 SF3 全链通过（SET-UX-06）。工件 artifact visual-evidence id 15823796936。
 - [ ] NARROW-PANE-1204【600 地板窗右栏内容无窄宽契约（SG 工件截图发现的 app 真缺陷）】窄窗下组件中心页卡表逐字符换行（卡列宽约 30px 竖排单词）、分区头标题截成「Data c…」（Star MinWidth=0 列被 Auto 注记列饿死）、页头滚出视口，600 地板右栏基本不可用，违反 SET-UX-08 意图。
   - **怎么做** v2 页内窄宽契约：卡表/能力卡在窄宽退化为纵向堆叠或横向滚动（内容 MinWidth + ScrollViewer），V2PageHead/V2SectionHead 标题列设 MinWidth 保标题可读（动作/注记列换行或收缩让位）。
   - **怎么验证** 窄窗档（600px）组件中心页截图人工核 + SG 门扩展断言（标题宽下限）；imac 真机 600 地板复核。
