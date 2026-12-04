@@ -288,8 +288,10 @@ internal sealed partial class SettingsWindow
             Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
         };
         var grid = new Grid { ColumnSpacing = 12 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // P2-5（NARROW-PANE-1204）：左列给最小宽 + chip 列 Star——chip 组原 Auto 按未换行内容取宽，
+        // 窄窗把左列描述挤成逐字符换行；chip 列 Star 后与左列共享收缩，chip 行竖排、描述不塌。
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 220 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
         var left = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         left.Children.Add(new TextBlock
         {
@@ -306,7 +308,9 @@ internal sealed partial class SettingsWindow
         });
         Grid.SetColumn(left, 0);
         grid.Children.Add(left);
-        var chipRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        // P2-5（NARROW-PANE-1204）：chip 列已改星号列，横排 StackPanel 溢出即静默裁切；WrapPanel 装得下
+        // 时仍是单行（宽窗观感不变），窄窗自动折行，读屏/文本断言口径不变。
+        var chipRow = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var chip in chips)
         {
             chipRow.Children.Add(new Border
@@ -316,6 +320,8 @@ internal sealed partial class SettingsWindow
                 BorderThickness = new Thickness(1),
                 CornerRadius = DesignTokens.RadiusControl,
                 Padding = new Thickness(7, 1, 7, 2),
+                // WrapPanel 无 Spacing 属性：chip 间距走 Margin（原横排 Spacing=6 同口径，折行也带纵距）
+                Margin = new Thickness(0, 0, 6, 6),
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock
                 {

@@ -298,7 +298,9 @@ internal sealed partial class SettingsWindow : Window
             Padding = new Thickness(16, 8, 16, 8),
             // UI/UX 审计：Auto 档在内容略溢出时只出细滚动条，底部还有内容这件事无提示——常驻 Visible
             VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            // P2-5（NARROW-PANE-1204）：原 Disabled 把内容直接裁掉——六列清单表 MinimumTrackingSize
+            // 撑到 560 后右缘出屏即消失。Auto 在内容恰好装得下时不出现横滚条，仅窄窗宽表可横滚。
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
@@ -418,7 +420,9 @@ internal sealed partial class SettingsWindow : Window
     private static UIElement V2PageHead(string title, string subtitle, FrameworkElement? action = null)
     {
         var head = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 4) };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        // P2-5（NARROW-PANE-1204）：标题列给最小宽，动作按钮（Auto）不得把标题饿死——窄窗 600px 地板右栏下
+        // 标题只剩几个字符被截断（SG 工件截图「Data c…」同构病灶）。
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         var titleBlock = new TextBlock
@@ -453,15 +457,21 @@ internal sealed partial class SettingsWindow : Window
     private static UIElement V2SectionHead(string title, string? note = null)
     {
         var head = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 10, 0, 8) };
+        // P2-5（NARROW-PANE-1204）：说明列原 Auto 会按未换行内容取全宽，把标题星号列饿到 0（窄窗
+        // 「Data c…」截断实证）——标题列给最小宽 + 说明列改星号列参与收缩（说明本就 Wrap，右对齐）。
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(new TextBlock
+        var titleText = new TextBlock
         {
             Text = title,
             FontSize = DesignTokens.FontHeader,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
-        });
+            TextWrapping = TextWrapping.Wrap,
+        };
+        // NARROW-PANE-1204 几何门锚：分区头标题不被说明列挤到逐字符换行/截断。
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(titleText, "section-head-title");
+        head.Children.Add(titleText);
         if (!string.IsNullOrWhiteSpace(note))
         {
             var noteText = new TextBlock
@@ -668,6 +678,10 @@ internal sealed partial class SettingsWindow : Window
             BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
             BorderThickness = new Thickness(1),
             CornerRadius = DesignTokens.RadiusCard,
+            // P2-5（NARROW-PANE-1204）：六列星号列在窄窗 300px 档每列只剩 ~30px，Wrap 文本逐字符换行
+            // （SG 工件截图「multi- / windo / readi」）。最小跟踪宽让表整体拿到可用地板，右栏横滚承接
+            // 溢出（右栏 HorizontalScrollBarVisibility 已改 Auto），不逐列退化成竖排单词。
+            MinimumTrackingSize = new global::Windows.Foundation.Size(560, 0),
             Child = panel,
         };
     }

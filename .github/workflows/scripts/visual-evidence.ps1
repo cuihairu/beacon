@@ -8797,6 +8797,36 @@ try
     }
     Write-Host "场景 SG 几何门通过：窄窗标题宽 $([Math]::Round([double]$sgTitleRect[0], 1))px，右缘未越窗框"
     Save-FullScreenshot "SG-narrow-window.png"
+    # NARROW-PANE-1204（窄窗右栏内容契约，SG 工件截图发现的 app 真缺陷）：窄窗进组件中心页，
+    # 验分区头标题（Data catalog）不被说明列 Auto 饿死/逐字符换行——标题列 MinWidth=200 +
+    # 说明列改星号列收缩（app 侧 V2SectionHead 修复）；分区头挂锚 section-head-title。
+    $sgCenterRow = Find-UiaById $settings "module-components" 8
+    if (!$sgCenterRow) { Save-FullScreenshot "SG-FAIL-narrow-no-center-row.png"; throw "断言失败（场景 SG 窄窗组件中心门）：module-components 不在 UIA 树——窄窗导航回归" }
+    Invoke-Uia $sgCenterRow
+    Start-Sleep -Seconds 3
+    $sgSecTitle = Find-UiaById $settings "section-head-title" 8
+    if (!$sgSecTitle) { Save-FullScreenshot "SG-FAIL-narrow-no-section-title.png"; throw "断言失败（场景 SG 窄窗组件中心门）：section-head-title 不在 UIA 树——分区头锚缺失（V2SectionHead 挂锚回归）" }
+    $null = Scroll-UiaAncestorToTop $sgSecTitle
+    Start-Sleep -Milliseconds 800
+    $sgSecTitle = Find-UiaById $settings "section-head-title" 6
+    $sgSecRect = Get-UiaRect $sgSecTitle
+    $sgSecW = [double]$sgSecRect[0]
+    $sgSecTrunc = $false
+    try { $sgSecTrunc = [bool]$sgSecTitle.Current.IsTextTruncated } catch { }
+    # 断言口径：IsTextTruncated（内容属性，不依赖行数）+ 右缘不越窗框。不断言高度——窄宽下折 2 行是
+    # 合规降级，按行预算断高会在窄档假红（app 侧修法就是让说明列收缩、标题正常折行）。
+    if ($sgSecTrunc -or $sgSecW -le 0)
+    {
+        Save-FullScreenshot "SG-FAIL-narrow-section-title.png"
+        throw "断言失败（场景 SG 窄窗组件中心门）：分区头标题宽 ${sgSecW}px IsTextTruncated=$sgSecTrunc（期望非截断且宽 >0）——说明列饿死标题致截断/逐字符换行（NARROW-PANE-1204）"
+    }
+    if ([double]$sgSecRect[3] -gt ([double]$sgWindowRect.Right + 1))
+    {
+        Save-FullScreenshot "SG-FAIL-narrow-section-title-overflow.png"
+        throw "断言失败（场景 SG 窄窗组件中心门）：分区头标题右缘 $([Math]::Round([double]$sgSecRect[3], 1))（窗右缘=$($sgWindowRect.Right)）——标题溢出窗框（NARROW-PANE-1204）"
+    }
+    Save-FullScreenshot "SG-narrow-components.png"
+    Write-Host "场景 SG 窄窗组件中心门通过：分区头标题宽 ${sgSecW}px 未截断且右缘未越窗框"
     [WinEnum]::ResizeTo($sgHwnd, ($sgRectBefore.Right - $sgRectBefore.Left), ($sgRectBefore.Bottom - $sgRectBefore.Top))
     Start-Sleep -Milliseconds 800
     Write-Host "场景 SG 窄窗档通过：600px 窗搜索/过滤/清词全链照常 + 尺寸已恢复"
