@@ -305,12 +305,10 @@ internal sealed partial class SettingsWindow : Window
 
         // 2026-10-10 用户令三段式：左导航(可拖宽) | GridSplitter | 右内容。列宽钳位 [200, 420]
         // （用户规格「固定起始 200」/右 min 420），初值读 config.SettingsSidebarWidth（拖动落盘、启动恢复）
-        _leftColumn = new ColumnDefinition
-        {
-            Width = new GridLength(Math.Clamp(
-                _runtime.Config.App.SettingsSidebarWidth is double saved && saved > 0 ? saved : 264,
-                LeftColumnMin, LeftColumnMax)),
-        };
+        _desiredLeftWidth = Math.Clamp(
+            _runtime.Config.App.SettingsSidebarWidth is double saved && saved > 0 ? saved : 264,
+            LeftColumnMin, LeftColumnMax);
+        _leftColumn = new ColumnDefinition { Width = new GridLength(_desiredLeftWidth) };
         var splitter = BuildColumnSplitter();
 
         var grid = new Grid();
@@ -338,7 +336,8 @@ internal sealed partial class SettingsWindow : Window
             Children = { grid },
         };
         _settingsRoot = root;
-        root.SizeChanged += (_, _) => ScheduleWindowSizeSave(); // 拖窗/初始布局都进防抖，800ms 静止才落盘
+        // 窗宽变化时左栏按预算让位（窄窗保右栏最小可用宽，含首次布局的启动恢复）；尺寸落盘同批防抖
+        root.SizeChanged += (_, e) => { ApplyLeftColumnBudget(e.NewSize.Width); ScheduleWindowSizeSave(); };
         return root;
     }
     private static TextBlock Hint(string text) => new()

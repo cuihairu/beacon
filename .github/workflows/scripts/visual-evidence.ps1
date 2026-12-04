@@ -2556,6 +2556,9 @@ try
     # 高级页无连接区），且按页 _scopeType 过滤只列本家连接，故断言必须逐 Provider 页取本页 conn-toggle：
     # 5 家各 1 行 + ark 页 save-flow 新增 ark-e2e 共 6 个 conn-toggle 右缘极差 ≤1px（星号列右界恒定+
     # 开关 MinWidth 定宽）且完整可见（右缘 ≤ 设置窗右缘−8）。
+    # 上方检查频率注释残留的 module-general 导航把窗口停在 general 页——v2 服务卡只在 sources 页
+    # （module-ark 等左栏行已删，泛导航不可达），先回 sources 再进循环（47233938052 ark 卡直寻两轮落空实证）
+    Enter-SourcesPage $settings
     $row1ConnRights = @()
     foreach ($row1Page in @(
         @{ module = "ark"; conn = "ark-main" },
@@ -3025,7 +3028,13 @@ try
     Start-Sleep -Seconds 2
     $motionBox = Find-UiaById $settings "appearance-motion-mode-box" 10
     if (!$motionBox) { throw "断言失败（场景 G3）：UIA 未找到 appearance-motion-mode-box（锚点丢失？）" }
-    # SET-UX-06：级别色与动效强度收进「更多选项」折叠区——G4/G5/G6 锚先展开再找
+    # SET-UX-06：级别色与动效强度收进「更多选项」折叠区——G4/G5/G6 锚先展开再找。
+    # a376665 起 moreOptions 整块又收进 v2 外层「高级」折叠区（appearance-advanced-fold，默认
+    # IsExpanded=false 内容不实化、内层锚全部离树——47233938052 G4 前置红）：先展开外层再找内层
+    $advFold = Find-UiaById $settings "appearance-advanced-fold" 10
+    if (!$advFold) { throw "断言失败（场景 G4 前置）：UIA 未找到 appearance-advanced-fold（外层折叠区锚缺失？）" }
+    Expand-UiaElement $advFold
+    Start-Sleep -Seconds 1
     $moreOptions = Find-UiaById $settings "appearance-more-options" 10
     if (!$moreOptions) { throw "断言失败（场景 G4 前置）：UIA 未找到 appearance-more-options（折叠区锚点丢失？）" }
     Expand-UiaElement $moreOptions
@@ -8915,7 +8924,8 @@ try
     {
         $dfHandles = Get-GalleryHandles # 批 5a：窗题随语言
         if ($dfHandles.Count -ge 1) { $dfTexts = @(Get-WindowUiaTexts $dfHandles[0]) }
-        if (@($dfTexts | Where-Object { $_ -like "*拉取失败*" }).Count -ge 1) { $dfStale = $true; break }
+        # fd0dfb6 文案迁 UiStrings 后 CI 英文态摘要前缀=「Fetch failed:」（widget.fetch.failed；45d2807 U5/AE2 同族，en 值读 UiStrings 原文）
+        if (@($dfTexts | Where-Object { $_ -like "*拉取失败*" -or $_ -like "*Fetch failed*" }).Count -ge 1) { $dfStale = $true; break }
         Start-Sleep -Seconds 2
     }
     if (!$dfStale) { Save-FullScreenshot "SH-FAIL-df-no-stale.png"; throw "断言失败（场景 SH 取数档）：组件预览未见「拉取失败」摘要（PublishStale 无缓存分支回归）；实际：$($dfTexts -join ' | ')" }

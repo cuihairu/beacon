@@ -891,6 +891,13 @@ internal sealed class SampleGalleryWindow : Window
         // P2-5：预览根挂稳定锚——几何断言读 BoundingRectangle，圆环模板即此根（30×30 方形）。
         // 不设 Name：读数类模板的 UIA Name 就是可见百分比，覆盖会破坏既有文本断言。
         AutomationProperties.SetAutomationId(rendered, "style-preview-component");
+        // 面板根（圆环/条带等的 Grid）非 Control 无自带 peer，只设 AutomationId 不进 UIA 树
+        // （CI 47233938052 几何门实证；同 settings-left-splitter 先例）——非 TextBlock 根用
+        // a11yName 强制创建 peer；读数模板根是 TextBlock（Name=可见读数），保持不设。
+        if (rendered is not TextBlock)
+        {
+            AutomationProperties.SetName(rendered, UiStrings.GalleryPreviewA11yName);
+        }
         _previewHost.Children.Add(rendered);
 
         _jsonHeader.Text = UiStrings.GalleryJsonHeader(surface);

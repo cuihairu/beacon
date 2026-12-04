@@ -51,6 +51,13 @@ internal sealed partial class SettingsWindow
     private const double LeftColumnMin = 200;
     private const double LeftColumnMax = 420;
 
+    /// <summary>v2 右内容页最小可用宽：v2 页头/卡片在 ≤~300 DIP 挤瘪（标题列压成 0 宽，
+    /// CI 47233938052 SG 几何门实证）——窗宽不足时左栏按预算让位，config 记忆值不动。</summary>
+    private const double RightPaneMinWidth = 320;
+
+    /// <summary>用户意图中的左栏宽（拖拽/启动恢复落在这里）；ApplyLeftColumnBudget 按窗宽收缩显示值。</summary>
+    private double _desiredLeftWidth;
+
     /// <summary>SET-UX-08 字段搜索条目：设置词 →（模块, 控件锚）。空锚 = 模块级命中（整页跳转）。</summary>
     // V2-NAV-1：sources 条目的 conn-save-button 只在选中服务卡后的详情里——带 ServiceType 时
     // JumpToSetting 先选卡再进页（否则锚 3s 重试落空，焦点留搜索框，46911819484 SG 红）。
@@ -165,7 +172,18 @@ internal sealed partial class SettingsWindow
     }
 
     private void SetLeftColumnWidth(double width)
-        => _leftColumn.Width = new GridLength(Math.Clamp(width, LeftColumnMin, LeftColumnMax));
+    {
+        _desiredLeftWidth = Math.Clamp(width, LeftColumnMin, LeftColumnMax);
+        _leftColumn.Width = new GridLength(_desiredLeftWidth);
+    }
+
+    /// <summary>窗宽预算下的左栏有效宽：desired 钳位 [200, min(420, 窗宽−root padding 32−splitter 7−右栏 320)]，
+    /// 下限仍保 200。窄窗（如 600 地板）左栏让位保右栏可用；窗拉宽后左栏回到 desired。</summary>
+    private void ApplyLeftColumnBudget(double windowWidth)
+    {
+        var cap = Math.Min(LeftColumnMax, windowWidth - 32 - 7 - RightPaneMinWidth);
+        _leftColumn.Width = new GridLength(Math.Clamp(_desiredLeftWidth, LeftColumnMin, Math.Max(LeftColumnMin, cap)));
+    }
 
     /// <summary>窗口尺寸记忆：连续 SizeChanged 防抖 800ms 后按 Bounds（DIP）落盘，构造器启动恢复。
     /// Tick 走 DispatcherQueueGuard.RunGuarded——tick 与 TryEnqueue 同骑派发循环，异常同无系统级路由。</summary>

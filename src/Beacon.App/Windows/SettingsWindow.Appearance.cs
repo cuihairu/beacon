@@ -43,13 +43,16 @@ internal sealed partial class SettingsWindow
         page.Children.Add(V2SectionHead(UiStrings.PageAppearanceRhythm));
         page.Children.Add(BuildAppearanceSection());
         // 折叠内容由 BuildAppearanceSection 统一构造（色卡 + 主题提示已并入，不再有恒不被选中的局部副本）。
-        page.Children.Add(new Expander
+        var advancedFold = new Expander
         {
             Header = UiStrings.PageAppearanceAdvanced,
             Content = _appearanceLegacyContent,
             IsExpanded = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-        });
+        };
+        // 折叠区默认收起时内容不实化（CI 47233938052 G4 前置实证）——取证按此锚先展开再找内层锚
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(advancedFold, "appearance-advanced-fold");
+        page.Children.Add(advancedFold);
         return page;
     }
 
