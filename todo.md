@@ -587,7 +587,8 @@
   - **轮2 怎么做**：渲染器不动（实机岛 UIA 树不受扰），gallery 预览子树补锚 peer——RefreshPreviewAndJson 落盘后遍历可视树，有 Id 无 Name 的非 TextBlock 子件补 a11y Name 强制建 peer（peer 携带已设 Id，门按 Id 命中），仅预览面生效。
   - **轮2 收口（47284323024，head 40b3c0f，success 06:59→08:45Z）**：「场景 SF3 几何门通过：预览行 274x30px + 环本体 30x30px（近方形且完整可见）」两段断言全绿；「场景 SG 几何门通过：窄窗标题宽 126px，右缘未越窗框」；场景 SF3 全链通过（SET-UX-06）。工件 artifact visual-evidence id 15823796936。
 - [ ] NARROW-PANE-1204【600 地板窗右栏内容无窄宽契约（SG 工件截图发现的 app 真缺陷）】窄窗下组件中心页卡表逐字符换行（卡列宽约 30px 竖排单词）、分区头标题截成「Data c…」（Star MinWidth=0 列被 Auto 注记列饿死）、页头滚出视口，600 地板右栏基本不可用，违反 SET-UX-08 意图。
-  - **修复已落地（9307014，nightly 47306004565 待裁）**：V2SectionHead/V2PageHead 标题列 MinWidth=200 + 注记列 Auto→Star（参与收缩，Wrap 本就设好）+ 标题挂锚 section-head-title；V2Table 挂 MinimumTrackingSize(560) 拿地板（右栏 HorizontalScrollBarVisibility Disabled→Auto 承接横滚）；能力卡 chip 列 Auto→Star + 横排 StackPanel→WrapPanel（宽窗仍单行、窄窗折行）。
+  - **修法 v1 已废（9307014 → nightly 47306004565 编译红）**：V2Table 挂 MinimumTrackingSize 撞 WinUI 无此成员（error CS0117: 'Border' does not contain a definition for 'MinimumTrackingSize'）；chip 折行用 WrapPanel 撞 WinUI3 无此类（error CS0246）。同批的「右栏 HorizontalScrollBarVisibility Disabled→Auto」也否——横滚视口以无限宽测量内容，会把右栏所有星号列（含注记右对齐列）压成内容宽、全页右对齐失效，故已回退 Disabled。
+  - **修法 v2（e6364dd）**：V2SectionHead/V2PageHead 标题列 MinWidth=200 + 标题 Wrap + 注记列 Auto→Star 参与收缩（说明本就 Wrap 右对齐，宽窗观感不变）+ 标题挂锚 section-head-title；表格窄档（窗宽 ≤760 DIP）改纵向「表头：值」卡（V2TableNarrow，空值单元跳过不造占位标签，三处表同口径），阈值跨越才重建右栏（拖动不打掉编辑焦点）；chip 折行走自写 WrapRowPanel（Components/，MeasureOverride/ArrangeOverride 自排，Gap 同原横排 Spacing=6）。
   - **怎么做** v2 页内窄宽契约：卡表/能力卡在窄宽退化为纵向堆叠或横向滚动（内容 MinWidth + ScrollViewer），V2PageHead/V2SectionHead 标题列设 MinWidth 保标题可读（动作/注记列换行或收缩让位）。
   - **怎么验证** 窄窗档（600px）组件中心页截图人工核 + SG 门扩展断言（标题宽下限）；imac 真机 600 地板复核。
   - **证据** 工件 SG-FAIL-narrow-title-clipped.png（run 47253292869）：右 pane 约 343px 下卡表逐字符换行 +「Data c…」截断 + 页头不可见；左栏预算（ApplyLeftColumnBudget）已生效（左栏实测收窄）证明 pane 宽健康、病灶在页内布局。
