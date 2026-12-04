@@ -839,7 +839,7 @@ public static partial class UiStrings
         ["page.about.checkUpdate"] = "Check for updates",
         ["page.about.checking"] = "Checking…",
         ["page.about.homepage"] = "Project home",
-        ["page.about.hint"] = "Update checks use GitHub Releases: only stable releases are compared (nightly pre-releases are excluded; daily-build date versions always count as up to date). An automatic check runs about 20 seconds after startup and is cached; results are informational only, nothing is auto-installed. To upgrade, download and install over the current copy, then Exit from the tray and restart (single instance, resident).",
+        ["page.about.hint"] = "Update checks use GitHub Releases: only stable releases are compared (nightly pre-releases are excluded; daily-build date versions always count as up to date). An automatic check runs about 20 seconds after startup and is cached. When a new version is found, use 'Download & install update' to install it with one confirmation: Beacon closes, replaces its own files (installer or portable), then restarts. Settings, credentials and history are kept.",
         ["page.about.remoteNone"] = "Latest remote version: — (not checked)",
         ["page.about.verdictNone"] = "Check result: not checked (an automatic check runs about 20 seconds after startup; you can also check manually)",
         ["page.about.checkedNone"] = "Last check: —",
@@ -1396,6 +1396,12 @@ public static partial class UiStrings
         ["capability.fallback.official-api"] = "official usage API",
         ["capability.fallback.custom-endpoint"] = "custom usage endpoint",
         ["capability.fallback.quota-probe"] = "quota probe",
+        ["page.about.installUpdate"] = "Download & install update",
+        ["page.about.updating"] = "Preparing…",
+        ["page.about.updateDialogTitle"] = "Install update {0}?",
+        ["page.about.updateDialogContent"] = "The app will close, replace its files, then restart automatically. Your settings, credentials and history are kept. Continue?",
+        ["page.about.updateReady"] = "Update {0} is downloading and installing. Beacon will restart shortly.",
+        ["page.about.updateFailed"] = "Update failed: {0}",
     };
 
     private static readonly Dictionary<string, string> Chinese = new()
@@ -2227,7 +2233,7 @@ public static partial class UiStrings
         ["page.about.checkUpdate"] = "检查更新",
         ["page.about.checking"] = "检查中…",
         ["page.about.homepage"] = "项目主页",
-        ["page.about.hint"] = "检查更新走 GitHub Releases：仅正式发布参与比较（nightly 预发布不参与；每日构建日期版本恒视为已最新）。启动约 20 秒后自动查一次并缓存，结果仅供提示、不自动安装；升级 = 下载覆盖安装后托盘 Exit 重启（单实例常驻）。",
+        ["page.about.hint"] = "检查更新走 GitHub Releases：仅正式发布参与比较（nightly 预发布不参与；每日构建日期版本恒视为已最新）。启动约 20 秒后自动查一次并缓存。发现新版本时点「下载并安装更新」，确认一次即可：Beacon 关闭、替换自身文件（安装包或绿色版），然后自动重启。设置、凭据和历史记录全部保留。",
         ["page.about.remoteNone"] = "远程最新版本：—（未检查）",
         ["page.about.verdictNone"] = "检查结果：未检查（启动约 20 秒后自动查一次，也可手动）",
         ["page.about.checkedNone"] = "最后检查：—",
@@ -2784,6 +2790,12 @@ public static partial class UiStrings
         ["capability.fallback.official-api"] = "官方用量 API",
         ["capability.fallback.custom-endpoint"] = "自定义 usage_endpoint",
         ["capability.fallback.quota-probe"] = "配额探针",
+        ["page.about.installUpdate"] = "下载并安装更新",
+        ["page.about.updating"] = "准备中…",
+        ["page.about.updateDialogTitle"] = "安装更新 {0}？",
+        ["page.about.updateDialogContent"] = "应用将关闭、替换程序文件，然后自动重启。你的设置、凭据和历史记录都会保留。是否继续？",
+        ["page.about.updateReady"] = "更新 {0} 正在下载并安装，Beacon 即将重启。",
+        ["page.about.updateFailed"] = "更新失败：{0}",
     };
 
     // —— 具名入口（由 JSON 词表生成）——
@@ -3664,4 +3676,10 @@ public static partial class UiStrings
     public static string CapabilityVia => Get("capability.via");
     /// <summary>能力短句片段分隔符。</summary>
     public static string CapabilitySep => Get("capability.sep");
+    public static string PageAboutInstallUpdate => Get("page.about.installUpdate");
+    public static string PageAboutUpdating => Get("page.about.updating");
+    public static string PageAboutUpdateDialogTitle(string tag) => Format("page.about.updateDialogTitle", tag);
+    public static string PageAboutUpdateDialogContent => Get("page.about.updateDialogContent");
+    public static string PageAboutUpdateReady(string tag) => Format("page.about.updateReady", tag);
+    public static string PageAboutUpdateFailed(string reason) => Format("page.about.updateFailed", reason);
 }

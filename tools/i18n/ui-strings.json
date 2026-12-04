@@ -3,8 +3,8 @@
     "version": 1,
     "source": "src/Beacon.Core/Services/UiStrings.cs",
     "generated": "src/Beacon.Core/Services/UiStrings.Generated.cs",
-    "entryCount": 1366,
-    "accessorCount": 871,
+    "entryCount": 1372,
+    "accessorCount": 877,
     "dynamicAccessorCount": 29,
     "dictionaryComments": {
       "en": [
@@ -8024,8 +8024,8 @@
       "doc": []
     },
     "page.about.hint": {
-      "en": "Update checks use GitHub Releases: only stable releases are compared (nightly pre-releases are excluded; daily-build date versions always count as up to date). An automatic check runs about 20 seconds after startup and is cached; results are informational only, nothing is auto-installed. To upgrade, download and install over the current copy, then Exit from the tray and restart (single instance, resident).",
-      "zh": "检查更新走 GitHub Releases：仅正式发布参与比较（nightly 预发布不参与；每日构建日期版本恒视为已最新）。启动约 20 秒后自动查一次并缓存，结果仅供提示、不自动安装；升级 = 下载覆盖安装后托盘 Exit 重启（单实例常驻）。",
+      "en": "Update checks use GitHub Releases: only stable releases are compared (nightly pre-releases are excluded; daily-build date versions always count as up to date). An automatic check runs about 20 seconds after startup and is cached. When a new version is found, use 'Download & install update' to install it with one confirmation: Beacon closes, replaces its own files (installer or portable), then restarts. Settings, credentials and history are kept.",
+      "zh": "检查更新走 GitHub Releases：仅正式发布参与比较（nightly 预发布不参与；每日构建日期版本恒视为已最新）。启动约 20 秒后自动查一次并缓存。发现新版本时点「下载并安装更新」，确认一次即可：Beacon 关闭、替换自身文件（安装包或绿色版），然后自动重启。设置、凭据和历史记录全部保留。",
       "accessor": "PageAboutHint",
       "kind": "property",
       "params": [],
@@ -13459,6 +13459,81 @@
       "kind": null,
       "params": [],
       "args": [],
+      "doc": []
+    },
+    "page.about.installUpdate": {
+      "en": "Download & install update",
+      "zh": "下载并安装更新",
+      "accessor": "PageAboutInstallUpdate",
+      "kind": "property",
+      "params": [],
+      "args": [],
+      "doc": []
+    },
+    "page.about.updating": {
+      "en": "Preparing…",
+      "zh": "准备中…",
+      "accessor": "PageAboutUpdating",
+      "kind": "property",
+      "params": [],
+      "args": [],
+      "doc": []
+    },
+    "page.about.updateDialogTitle": {
+      "en": "Install update {0}?",
+      "zh": "安装更新 {0}？",
+      "accessor": "PageAboutUpdateDialogTitle",
+      "kind": "format",
+      "params": [
+        {
+          "name": "tag",
+          "type": "string"
+        }
+      ],
+      "args": [
+        "tag"
+      ],
+      "doc": []
+    },
+    "page.about.updateDialogContent": {
+      "en": "The app will close, replace its files, then restart automatically. Your settings, credentials and history are kept. Continue?",
+      "zh": "应用将关闭、替换程序文件，然后自动重启。你的设置、凭据和历史记录都会保留。是否继续？",
+      "accessor": "PageAboutUpdateDialogContent",
+      "kind": "property",
+      "params": [],
+      "args": [],
+      "doc": []
+    },
+    "page.about.updateReady": {
+      "en": "Update {0} is downloading and installing. Beacon will restart shortly.",
+      "zh": "更新 {0} 正在下载并安装，Beacon 即将重启。",
+      "accessor": "PageAboutUpdateReady",
+      "kind": "format",
+      "params": [
+        {
+          "name": "tag",
+          "type": "string"
+        }
+      ],
+      "args": [
+        "tag"
+      ],
+      "doc": []
+    },
+    "page.about.updateFailed": {
+      "en": "Update failed: {0}",
+      "zh": "更新失败：{0}",
+      "accessor": "PageAboutUpdateFailed",
+      "kind": "format",
+      "params": [
+        {
+          "name": "reason",
+          "type": "string"
+        }
+      ],
+      "args": [
+        "reason"
+      ],
       "doc": []
     }
   }

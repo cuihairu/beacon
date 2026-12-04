@@ -571,6 +571,21 @@ public partial class App : Application
     /// </summary>
     private void ShutdownApp()
     {
+        ShutdownCore();
+    }
+
+    /// <summary>
+    /// 自更新专用退出：updater helper 已启动后调用。先优雅清理再退出，让 OS 释放单实例 Mutex，
+    /// helper 才能等PID消失后替换 exe 并拉起新版本。与托盘 Exit 共用同一套清理，避免两处漂移。
+    /// </summary>
+    internal void ShutdownForUpdate()
+    {
+        _logger?.LogInformation("自更新：准备退出以替换程序文件");
+        ShutdownCore();
+    }
+
+    private void ShutdownCore()
+    {
         try
         {
             if (_suspendResumeRegistration != IntPtr.Zero)
@@ -769,6 +784,7 @@ public partial class App : Application
         services.AddSingleton<Core.Abstractions.INotificationSink>(sp => sp.GetRequiredService<ToastNotificationService>());
         services.AddSingleton<HotkeyService>();
         services.AddSingleton<StartupService>();
+        services.AddSingleton<SelfUpdateService>();
         services.AddSingleton<Storage.AppConfigFile>();
         services.AddSingleton<ShellStateStore>();
         services.AddSingleton<IUiDispatcher>(new UiDispatcher(Instance!.Dispatcher));

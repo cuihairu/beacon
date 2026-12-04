@@ -10,6 +10,7 @@ using Beacon.Core.Json;
 using Beacon.Core.Models;
 using Beacon.Core.Services;
 using Beacon.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -717,6 +718,16 @@ internal sealed partial class SettingsWindow
         var downloadButton = AboutLinkButton(UiStrings.PageAboutOpenDownload, UpdateCheckService.DownloadPage);
         downloadButton.Visibility = Visibility.Collapsed;
 
+        // 自更新：检测到新版本才显示「下载并安装更新」；确认后由独立 updater 进程替换文件。
+        var installButton = new Button
+        {
+            Content = UiStrings.PageAboutInstallUpdate,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Visibility = Visibility.Collapsed,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(installButton, "about-install-update");
+        installButton.Click += async (_, _) => await InstallUpdateAsync(installButton, verdictText, _runtime.UpdateCheck.Last);
+
         var checkButton = new Button { Content = UiStrings.PageAboutCheckUpdate, HorizontalAlignment = HorizontalAlignment.Left };
         checkButton.Click += async (_, _) =>
         {
@@ -733,11 +744,14 @@ internal sealed partial class SettingsWindow
             }
         };
 
-        // SOURCES-UX：4 按钮 2×2 等宽 Grid（原横排窄列会截掉末尾两个）
+        // SOURCES-UX：按钮 2 列等宽 Grid（原横排窄列会截掉末尾两个）；自更新按钮占第 3 行左侧。
         var links = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
         for (var i = 0; i < 2; i++)
         {
             links.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        }
+        for (var i = 0; i < 3; i++)
+        {
             links.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
         var galleryButton = new Button { Content = UiStrings.PageCenterTitle, HorizontalAlignment = HorizontalAlignment.Left };
@@ -749,7 +763,7 @@ internal sealed partial class SettingsWindow
                 _gallery.Activate();
             }
         };
-        var linkButtons = new[] { checkButton, downloadButton, AboutLinkButton(UiStrings.PageAboutHomepage, "https://github.com/cuihairu/beacon"), galleryButton };
+        var linkButtons = new[] { checkButton, downloadButton, installButton, AboutLinkButton(UiStrings.PageAboutHomepage, "https://github.com/cuihairu/beacon"), galleryButton };
         for (var i = 0; i < linkButtons.Length; i++)
         {
             Grid.SetRow(linkButtons[i], i / 2);
@@ -775,6 +789,7 @@ internal sealed partial class SettingsWindow
                 verdictText.Text = UiStrings.PageAboutVerdictNone;
                 checkedText.Text = UiStrings.PageAboutCheckedNone;
                 downloadButton.Visibility = Visibility.Collapsed;
+                installButton.Visibility = Visibility.Collapsed;
                 return;
             }
             remoteText.Text = UiStrings.PageAboutRemote(outcome.RemoteTag ?? "—");
@@ -786,12 +801,65 @@ internal sealed partial class SettingsWindow
                 { Verdict: UpdateCheck.Verdict.UpdateAvailable } => UiStrings.PageAboutVerdictUpdateAvailable(outcome.RemoteTag ?? ""),
                 _ => UiStrings.PageAboutVerdictIncomparable,
             };
-            downloadButton.Visibility = outcome.Verdict == UpdateCheck.Verdict.UpdateAvailable
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            var available = outcome.Verdict == UpdateCheck.Verdict.UpdateAvailable;
+            downloadButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+            installButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
         }
         Render(_runtime.UpdateCheck.Last);
         return panel;
+    }
+
+    /// <summary>
+    /// 自更新确认与执行：ContentDialog 二次确认 → 下载校验 → 启动 updater helper → 退出本进程。
+    /// 任何失败只改按钮下文字反馈，不弹异常框、不退出——用户可重试或走手动下载。
+    /// </summary>
+    private async Task InstallUpdateAsync(Button button, TextBlock verdict, UpdateCheckOutcome? outcome)
+    {
+        if (outcome?.RemoteTag is null)
+        {
+            verdict.Text = UiStrings.PageAboutUpdateFailed("无可用版本信息");
+            return;
+        }
+        var tag = outcome.RemoteTag;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = _settingsRoot.XamlRoot,
+            Title = UiStrings.PageAboutUpdateDialogTitle(tag),
+            Content = UiStrings.PageAboutUpdateDialogContent,
+            PrimaryButtonText = UiStrings.PageAboutInstallUpdate,
+            CloseButtonText = UiStrings.DetailDialogCancel,
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        button.IsEnabled = false;
+        button.Content = UiStrings.PageAboutUpdating;
+        try
+        {
+            var updateService = App.Instance.Services.GetRequiredService<SelfUpdateService>();
+            var result = await updateService.PrepareAsync();
+            if (!result.Ready)
+            {
+                verdict.Text = UiStrings.PageAboutUpdateFailed(result.Error);
+                return;
+            }
+            verdict.Text = UiStrings.PageAboutUpdateReady(tag);
+            // helper 已在等待旧 PID 消失——立刻走与托盘 Exit 同款清理退出。
+            App.Instance.ShutdownForUpdate();
+        }
+        catch (Exception ex)
+        {
+            _runtime.Logger?.LogWarning(ex, "自更新执行失败");
+            verdict.Text = UiStrings.PageAboutUpdateFailed(ex.Message);
+        }
+        finally
+        {
+            button.IsEnabled = true;
+            button.Content = UiStrings.PageAboutInstallUpdate;
+        }
     }
 
     /// <summary>关于页外链按钮：系统默认浏览器打开（与 open.url Action 同 UseShellExecute 口径）；
