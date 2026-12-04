@@ -25,6 +25,9 @@ public sealed class SelfUpdateService
     private const int TimeoutSeconds = 120; // 资产 ~70MB，下载耗时按分钟计
 
     private static readonly HttpClient Http = CreateClient();
+    // 资产下载单独一路：GitHub 资产端点只有在 Accept 恰为 application/octet-stream 时
+    // 才返回文件本体；默认头里的 application/vnd.github+json 会让它返回 asset 的 JSON 元数据。
+    private static readonly HttpClient AssetHttp = CreateClient(assetChannel: true);
 
     private readonly ILogger? _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -52,7 +55,12 @@ public sealed class SelfUpdateService
             {
                 return SelfUpdateResult.Fail("发布资产缺少 SHA256SUMS，无法校验下载完整性。");
             }
-            var sums = await Http.GetStringAsync(sumsUrl, token);
+            string sums;
+            using (var sumsResponse = await GetOctetAsync(sumsUrl, token))
+            {
+                sumsResponse.EnsureSuccessStatusCode();
+                sums = await sumsResponse.Content.ReadAsStringAsync(token);
+            }
 
             var decision = SelfUpdatePlan.Choose(releaseJson, sums, kind);
             if (!decision.Ok)
@@ -66,7 +74,7 @@ public sealed class SelfUpdateService
             var packagePath = Path.Combine(workDir, asset.Name);
             try
             {
-                using (var response = await Http.GetAsync(asset.DownloadUrl, token))
+                using (var response = await GetOctetAsync(asset.DownloadUrl, token))
                 {
                     response.EnsureSuccessStatusCode();
                     await using var file = File.Create(packagePath);
@@ -165,6 +173,20 @@ public sealed class SelfUpdateService
                 : SelfUpdatePlan.InstallKind.Portable;
     }
 
+    /// <summary>
+    /// 下载 release 资产：GitHub 资产端点必须带 Accept: application/octet-stream 才返回文件本体
+    /// （混入 application/vnd.github+json 会返回 asset 的 JSON 元数据，导致 SHA256 校验必失败）。
+    /// 走独立 AssetHttp 且用 ResponseHeadersRead，让 ~70MB 包流式落盘，不一次性进内存。
+    /// browser_download_url 回退场景带同样 header 也无害。
+    /// </summary>
+    private static async Task<HttpResponseMessage> GetOctetAsync(string url, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Accept.Add(
+            new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/octet-stream"));
+        return await AssetHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+    }
+
     private static string? ExtractSumsUrl(string releaseJson)
         => SelfUpdatePlan.ParseAssets(releaseJson).TryGetValue("SHA256SUMS", out var url) ? url : null;
 
@@ -248,7 +270,7 @@ public sealed class SelfUpdateService
             """;
     }
 
-    private static HttpClient CreateClient()
+    private static HttpClient CreateClient(bool assetChannel = false)
     {
         var client = new HttpClient(new SocketsHttpHandler
         {
@@ -258,8 +280,11 @@ public sealed class SelfUpdateService
             Timeout = TimeSpan.FromSeconds(TimeoutSeconds),
         };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Beacon-SelfUpdate");
-        client.DefaultRequestHeaders.Accept.Add(
-            new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        if (!assetChannel)
+        {
+            client.DefaultRequestHeaders.Accept.Add(
+                new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        }
         return client;
     }
 }

@@ -113,11 +113,21 @@ public sealed class UpdateCheckService
         }
     }
 
-    /// <summary>本地版本口径：csproj Version → InformationalVersion（daily-build 会注入 日期+SHA）。</summary>
-    public static string LocalVersion() =>
-        typeof(UpdateCheckService).Assembly.GetName().Version is { } v
+    /// <summary>本地版本口径：优先 InformationalVersion（daily-build 注入 version+SHA，与关于页同口径），
+    /// 回退 AssemblyVersion。带 +SHA 元数据由 UpdateCheck.Parse 自动剥离，不会误判。</summary>
+    public static string LocalVersion()
+    {
+        var assembly = typeof(UpdateCheckService).Assembly;
+        var informational = (System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(
+            assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+        if (!string.IsNullOrWhiteSpace(informational?.InformationalVersion))
+        {
+            return informational!.InformationalVersion;
+        }
+        return assembly.GetName().Version is { } v
             ? $"{v.Major}.{v.Minor}.{v.Build}"
             : "0.0.0";
+    }
 
     private static HttpClient CreateClient()
     {

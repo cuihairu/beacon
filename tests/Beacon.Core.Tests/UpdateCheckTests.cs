@@ -93,6 +93,8 @@ public sealed class UpdateCheckTests
     [InlineData("0.1.1", "v0.1.2", UpdateCheck.Verdict.UpdateAvailable)]
     [InlineData("0.1.0", "v0.1.2", UpdateCheck.Verdict.UpdateAvailable)]
     [InlineData("2026.10.9+8f3a2b1", "v0.1.2", UpdateCheck.Verdict.UpToDate)] // nightly 日期口径高于 0.1.x
+    [InlineData("0.1.5+8f3a2b1", "v0.1.5", UpdateCheck.Verdict.UpToDate)] // CI 注入的 InformationalVersion 带 SHA，装上新版后必须判定已是最新
+    [InlineData("0.1.4+8f3a2b1", "v0.1.5", UpdateCheck.Verdict.UpdateAvailable)]
     [InlineData("0.1.2-beta.1", "v0.1.2", UpdateCheck.Verdict.UpdateAvailable)]
     public void Evaluate_ComparesLocalAgainstRemoteTag(
         string local, string remote, UpdateCheck.Verdict expected)

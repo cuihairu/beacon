@@ -117,6 +117,37 @@ public sealed class SelfUpdatePlanTests
         Assert.Equal("https://dl/ok", map["ok.zip"]);
     }
 
+    [Fact]
+    public void ParseAssets_PrefersApiAssetUrlOverBrowserDownload()
+    {
+        var json = """
+            { "assets": [
+              { "name": "x.zip", "url": "https://api/assets/1", "browser_download_url": "https://dl/x" },
+              { "name": "y.zip", "browser_download_url": "https://dl/y" },
+              { "name": "no-url" }
+            ] }
+            """;
+        var map = SelfUpdatePlan.ParseAssets(json);
+        Assert.Equal(2, map.Count);
+        Assert.Equal("https://api/assets/1", map["x.zip"]);
+        Assert.Equal("https://dl/y", map["y.zip"]);
+    }
+
+    [Fact]
+    public void Choose_UsesApiAssetUrl_WhenPresent()
+    {
+        var json = """
+            { "tag_name": "v0.1.2", "assets": [
+              { "name": "beacon-0.1.2-windows-x86_64-setup-unsigned.exe",
+                "url": "https://api/assets/setup", "browser_download_url": "https://dl/setup.exe" },
+              { "name": "SHA256SUMS", "url": "https://api/assets/sums" }
+            ] }
+            """;
+        var d = SelfUpdatePlan.Choose(json, Sums, SelfUpdatePlan.InstallKind.Setup);
+        Assert.True(d.Ok);
+        Assert.Equal("https://api/assets/setup", d.Chosen!.DownloadUrl);
+    }
+
     [Theory]
     [InlineData("C:\\Program Files\\Beacon", "'C:\\Program Files\\Beacon'")]
     [InlineData("O'Brien", "'O''Brien'")]

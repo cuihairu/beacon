@@ -106,7 +106,9 @@ public static class SelfUpdatePlan
         }
     }
 
-    /// <summary>解析 assets 数组为 name → browser_download_url 映射；任何畸形项跳过。</summary>
+    /// <summary>解析 assets 数组为 name → 下载 URL 映射；任何畸形项跳过。
+    /// 优先 GitHub API 资产端点（url，配 Accept: application/octet-stream 下载），回退
+    /// browser_download_url——前者在国内网络比 github.com/releases/download 重定向更可达。</summary>
     public static Dictionary<string, string> ParseAssets(string json)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -123,14 +125,24 @@ public static class SelfUpdatePlan
             {
                 if (item.ValueKind != JsonValueKind.Object
                     || !item.TryGetProperty("name", out var nameProp)
-                    || nameProp.ValueKind != JsonValueKind.String
-                    || !item.TryGetProperty("browser_download_url", out var urlProp)
-                    || urlProp.ValueKind != JsonValueKind.String)
+                    || nameProp.ValueKind != JsonValueKind.String)
                 {
                     continue;
                 }
                 var name = nameProp.GetString();
-                var url = urlProp.GetString();
+                string? url = null;
+                if (item.TryGetProperty("url", out var apiProp)
+                    && apiProp.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(apiProp.GetString()))
+                {
+                    url = apiProp.GetString();
+                }
+                else if (item.TryGetProperty("browser_download_url", out var browserProp)
+                    && browserProp.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(browserProp.GetString()))
+                {
+                    url = browserProp.GetString();
+                }
                 if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(url))
                 {
                     map[name!] = url!;
