@@ -888,7 +888,7 @@ internal sealed class SampleGalleryWindow : Window
         var previewState = targeted ? _targetState : PreviewState();
         _previewHost.Children.Clear();
         var rendered = ComponentSurfaceRenderer.Render(instance, previewState, _palette);
-        // P2-5：预览根挂稳定锚——几何断言读 BoundingRectangle，圆环模板即此根（30×30 方形）。
+        // P2-5：预览根挂稳定锚——根=模板 row 包装 [ring,text]（面无关恒宽扁），门量根行契约、环本体走 component-ring 锚。
         // 不设 Name：读数类模板的 UIA Name 就是可见百分比，覆盖会破坏既有文本断言。
         AutomationProperties.SetAutomationId(rendered, "style-preview-component");
         // 面板根（圆环/条带等的 Grid）非 Control 无自带 peer，只设 AutomationId 不进 UIA 树

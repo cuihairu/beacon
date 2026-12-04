@@ -1477,6 +1477,30 @@ function Get-UiaRect([System.Windows.Automation.AutomationElement] $element)
     }
     catch { return @(0.0, 0.0, 0.0, 0.0) }
 }
+function Scroll-UiaAncestorToTop([System.Windows.Automation.AutomationElement] $element)
+{
+    # 几何测量前置：目标在 ScrollViewer 内时把滚动位回顶（47253292869 SG 红实证：页面处下滚态、
+    # 页头滚出视口，BoundingRectangle 报空兜底 (0,0,0,0)，与截断挤压不可分）。找不到/失败不动，
+    # 门按原样量（不因修门机制自身引入红）。
+    try
+    {
+        $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+        $node = $walker.GetParent($element)
+        $hops = 0
+        while ($null -ne $node -and $hops -lt 10)
+        {
+            $scroll = $null
+            if ($node.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$scroll))
+            {
+                try { $scroll.SetScrollPercent(-1.0, 0.0); return $true } catch { return $false }
+            }
+            $node = $walker.GetParent($node)
+            $hops++
+        }
+    }
+    catch { }
+    return $false
+}
 
 # P2-5：一组卡等宽断言（历史 bug「主题卡宽度不一」），极差 ≤ 容差默认 2px。
 # 任一矩形为空（离屏/虚拟化不可测）则只告警+截图留档，不判红，避免引入与视觉回归无关的抖动。
@@ -8464,22 +8488,37 @@ try
     }
     Wait-GalleryText $galleryHandles[0] '跟随默认样式|Follows the default style' 10 "row-follow"
     Invoke-StyleItemClick $galleryHandles[0] "style-item-ring" '样式 · 圆环|Style · Ring' 
-    # P2-5（几何基线 b）：圆环预览完整可见——读 UIA BoundingRectangle，宽高 ≥20px 且近方形。
-    # 历史 bug「圆环只剩一小段弧」时预览根退化/矩形为空，此门直接抓几何而非像素 diff。
+    # P2-5（几何基线 b）修（47253292869 两案归因）：预览根=模板 row 包装 [ring,text]（DisplayTemplates
+    # 面无关恒宽扁，row 面 274x30 是设计使然），近方形判据量根必红——根改量行契约（宽 ≥200、高 20..48
+    # 行预算内），环本体改量 component-ring 锚（ComponentSurfaceRenderer.Ring host 恒方）。
+    # 历史 bug「圆环只剩一小段弧」时环本体 bbox 退化/为空，此门仍抓几何而非像素 diff。
     $ringPreview = Find-UiaById $gallery "style-preview-component" 8
     if (!$ringPreview)
     {
         Save-FullScreenshot "SF-FAIL-ring-preview-anchor.png"
         throw "断言失败（场景 SF3 几何门）：圆环预览锚 style-preview-component 未在 UIA 树"
     }
-    $ringRect = Get-UiaRect $ringPreview
+    $rowRect = Get-UiaRect $ringPreview
+    $rowW = [double]$rowRect[0]; $rowH = [double]$rowRect[1]
+    if ($rowW -lt 200 -or $rowH -lt 20 -or $rowH -gt 48)
+    {
+        Save-FullScreenshot "SF-FAIL-ring-preview-row-geometry.png"
+        throw "断言失败（场景 SF3 几何门）：row 面预览 ${rowW}x${rowH}px（期望宽 ≥200、高 20..48 行预算）——row 面渲染退化回归"
+    }
+    $ringNode = Find-UiaById $gallery "component-ring" 8
+    if (!$ringNode)
+    {
+        Save-FullScreenshot "SF-FAIL-ring-node-anchor.png"
+        throw "断言失败（场景 SF3 几何门）：环本体锚 component-ring 未在 UIA 树（渲染器 Ring 挂锚回归）"
+    }
+    $ringRect = Get-UiaRect $ringNode
     $ringW = [double]$ringRect[0]; $ringH = [double]$ringRect[1]
     if ($ringW -lt 20 -or $ringH -lt 20 -or [Math]::Abs($ringW - $ringH) -gt 4)
     {
         Save-FullScreenshot "SF-FAIL-ring-preview-geometry.png"
-        throw "断言失败（场景 SF3 几何门）：圆环预览矩形 ${ringW}x${ringH}px（期望 ≥20x20 且宽高差 ≤4）——圆环只画一小段弧/预览退化回归"
+        throw "断言失败（场景 SF3 几何门）：环本体 ${ringW}x${ringH}px（期望 ≥20x20 且宽高差 ≤4）——圆环只画一小段弧/预览退化回归"
     }
-    Write-Host "场景 SF3 几何门通过：圆环预览 ${ringW}x${ringH}px（近方形且完整可见）"
+    Write-Host "场景 SF3 几何门通过：预览行 ${rowW}x${rowH}px + 环本体 ${ringW}x${ringH}px（近方形且完整可见）"
     Invoke-Uia (Find-UiaById $gallery "style-apply" 8)
     $rowApplied = $false
     $deadline = (Get-Date).AddSeconds(20)
@@ -8739,8 +8778,18 @@ try
         Save-FullScreenshot "SG-FAIL-narrow-no-title.png"
         throw "断言失败（场景 SG 几何门）：窄窗下 page-head-title 锚未在 UIA 树"
     }
+    # 47253292869 实证：测量时页面可处下滚态（截图目录表顶到 pane 顶、页头滚出视口）——滚出视口
+    # 元素 BoundingRectangle 报空，与截断不可分。量前回顶、重取引用再量；空矩形与截断分案报。
+    $null = Scroll-UiaAncestorToTop $sgTitleEl
+    Start-Sleep -Milliseconds 800
+    $sgTitleEl = Find-UiaById $settings "page-head-title" 6
     $sgTitleRect = Get-UiaRect $sgTitleEl
     $sgWindowRect = [WinEnum]::RectOf($sgHwnd)
+    if ([double]$sgTitleRect[0] -le 0 -and [double]$sgTitleRect[3] -le 0)
+    {
+        Save-FullScreenshot "SG-FAIL-narrow-title-empty.png"
+        throw "断言失败（场景 SG 几何门）：窄窗标题矩形空（宽=$($sgTitleRect[0]) 右缘=$($sgTitleRect[3])）——回顶后仍未实化/未在视口（空矩形案，非截断）"
+    }
     if ([double]$sgTitleRect[0] -le 0 -or [double]$sgTitleRect[3] -gt ([double]$sgWindowRect.Right + 1))
     {
         Save-FullScreenshot "SG-FAIL-narrow-title-clipped.png"

@@ -344,6 +344,10 @@ internal static class ComponentSurfaceRenderer
         var thickness = ClampedProp(context, "thickness", 3, 1, size / 4);
         var circumference = Math.PI * (size - thickness);
         var host = new Grid { Width = size, Height = size };
+        // P2-5：圆环节点挂语言无关几何锚（CI SF3 门量环本体）。host 恒 Width=Height=size 方形；
+        // 模板根是 row 包装 [ring,text]（面无关恒宽扁，47253292869 量根 274x30 红实证），环几何
+        // 只有这里锚得住；只挂 Id 不设 Name，读屏不受影响。
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(host, "component-ring");
         host.Children.Add(new Ellipse
         {
             Width = size,
