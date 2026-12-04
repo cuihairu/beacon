@@ -31,7 +31,6 @@ internal sealed partial class SettingsWindow
     private readonly Dictionary<string, TextBlock> _themeChecks = [];
     private UIElement? _appearanceLegacyContent;
 
-    private const double ThemeCardWidth = 150;
     private const double ThemeCardPreviewHeight = 56;
 
     private UIElement BuildAppearancePage()

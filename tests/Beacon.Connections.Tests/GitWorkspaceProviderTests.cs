@@ -1,7 +1,6 @@
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
 using Beacon.Core.Services;
-using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 

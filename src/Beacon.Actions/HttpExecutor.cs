@@ -13,8 +13,6 @@ public sealed class HttpExecutor : IActionExecutor
 {
     public static readonly string DefaultType = "http";
 
-    private static readonly string[] KnownBodyParams = ["url", "method", "body", "timeoutSeconds"];
-
     private readonly HttpClient http;
 
     public HttpExecutor(HttpMessageHandler? handler = null)

@@ -59,7 +59,7 @@ internal sealed class PinTile
     /// SweepDirection/IsLargeArc 方向歧义在 CI 上才会现形（本地 WinUI 不可编译），折线零歧义。
     /// Point 全限定 global::Windows.Foundation.Point：WinUI3 无 Microsoft.UI.Xaml.Point 投影
     /// （8b94469 CS0246 实证）。</summary>
-    internal static Geometry PoolGeometry(double fraction)
+    internal static Geometry? PoolGeometry(double fraction)
     {
         if (fraction >= 0.999)
         {
@@ -102,7 +102,7 @@ internal sealed class PinTile
 
     /// <summary>圆环进度几何：从正上方顺时针扫过 fraction 圈。折线近似与 PoolGeometry 同口径，
     /// 规避 ArcSegment 的 SweepDirection/IsLargeArc 在 CI 上方向歧义。</summary>
-    internal static Geometry RingGeometry(double fraction)
+    internal static Geometry? RingGeometry(double fraction)
     {
         var center = PoolRadius;
         var radius = PoolRadius - 1.5;
@@ -225,11 +225,12 @@ internal sealed class PinTile
     // ③ _progressText「NN%」常驻静态可读量——动画+文字双通道，截图和一眼扫都能拿到状态（用户硬口径）。
     // 池边描边与百分比统一 ThemeColors.Label()（主题令牌对比度最高的前景色，暗亮双主题均 ≥4.5:1）。
     // 三者无字段初始化器、构建主体在 BuildTraditionalContent 赋值——readonly 须去（方法内赋 readonly 是 CS0191）
-    private Ellipse _poolRing;
-    private global::Microsoft.UI.Xaml.Shapes.Path _poolFill;
-    private Ellipse _ringTrack;
-    private global::Microsoft.UI.Xaml.Shapes.Path _ringArc;
-    private Grid _waveHost;
+    // null!：构建主体（BuildTraditionalContent / BuildSlottedContent 二选一）必赋值，编译器无法跨方法证明。
+    private Ellipse _poolRing = null!;
+    private global::Microsoft.UI.Xaml.Shapes.Path _poolFill = null!;
+    private Ellipse _ringTrack = null!;
+    private global::Microsoft.UI.Xaml.Shapes.Path _ringArc = null!;
+    private Grid _waveHost = null!;
     private readonly TextBlock _progressText = new()
     {
         Foreground = new SolidColorBrush(ThemeColors.Label()),
@@ -243,12 +244,12 @@ internal sealed class PinTile
 
     // —— 水族箱件（AQUA-001）——与 pool 件同纪律：无字段初始化器、构建主体 BuildTraditionalContent 赋值
     //（方法内赋 readonly 是 CS0191）；模式恒构建、可见性在 UpdateProgress 按模式与有无进度门。
-    private Grid _aquariumHost;
-    private Rectangle _aquariumTrack;
-    private Rectangle _aquariumWater;
-    private global::Microsoft.UI.Xaml.Shapes.Path _waveBack;
-    private global::Microsoft.UI.Xaml.Shapes.Path _waveFront;
-    private Rectangle _waveGlint; // AQUA-002：1 DIP 水面高光线（6s 间歇扫过，composition 内插）
+    private Grid _aquariumHost = null!;
+    private Rectangle _aquariumTrack = null!;
+    private Rectangle _aquariumWater = null!;
+    private global::Microsoft.UI.Xaml.Shapes.Path _waveBack = null!;
+    private global::Microsoft.UI.Xaml.Shapes.Path _waveFront = null!;
+    private Rectangle _waveGlint = null!; // AQUA-002：1 DIP 水面高光线（6s 间歇扫过，composition 内插）
     private double _frontPeriod = AquariumWave.FrontPeriodDips; // 自适应周期工作值（ApplyAquariumGeometry 按桶宽重算）
     private double _frontAmp = AquariumWave.FrontAmplitudeDips; // 自适应振幅工作值（按桶高重算；StartWaves 漂移行程与之同源）
     private double _glintTravel; // 高光扫过行程=桶高（ApplyAquariumGeometry 实测赋值；0=未测量不启动）

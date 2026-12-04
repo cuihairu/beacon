@@ -544,7 +544,7 @@ public sealed class ArkUsageProviderTests
         // 用户令测试形态：5h 5%、周 100%、月 100%——任一窗 ≥100 走已尽分支（恒定 Error + 满格，周/月皆尽取最外层）
         var usage = ArkUsageProvider.ParseUsage("""
             {"Result":{"QuotaUsage":[{"Level":"session","Percent":5,"ResetTimestamp":1771000000},{"Level":"weekly","Percent":100,"ResetTimestamp":1772000000},{"Level":"monthly","Percent":100,"ResetTimestamp":1771500000}]}}
-            """);
+            """)!;
 
         var state = ArkUsageProvider.ToState(Widget(), Connection(), usage);
 
@@ -561,7 +561,7 @@ public sealed class ArkUsageProviderTests
         // 用户实测形态：5h 5%、周 95%、月 80%——旧码按 5h 判级显绿，修复后周窗驱动 Error
         var usage = ArkUsageProvider.ParseUsage("""
             {"Result":{"QuotaUsage":[{"Level":"session","Percent":5,"ResetTimestamp":1771000000},{"Level":"weekly","Percent":95,"ResetTimestamp":1772000000},{"Level":"monthly","Percent":80,"ResetTimestamp":0}]}}
-            """);
+            """)!;
 
         var state = ArkUsageProvider.ToState(Widget(), Connection(), usage);
 
@@ -578,7 +578,7 @@ public sealed class ArkUsageProviderTests
     {
         var usage = ArkUsageProvider.ParseUsage("""
             {"Result":{"QuotaUsage":[{"Level":"session","Percent":10,"ResetTimestamp":1771000000},{"Level":"weekly","Percent":20,"ResetTimestamp":1772000000},{"Level":"monthly","Percent":30,"ResetTimestamp":0}]}}
-            """);
+            """)!;
 
         var state = ArkUsageProvider.ToState(Widget(), Connection(), usage);
 
@@ -593,7 +593,7 @@ public sealed class ArkUsageProviderTests
     {
         var usage = ArkUsageProvider.ParseUsage("""
             {"Result":{"QuotaUsage":[{"Level":"session","Percent":10,"ResetTimestamp":1771000000},{"Level":"weekly","Percent":20,"ResetTimestamp":1772000000},{"Level":"monthly","Percent":95,"ResetTimestamp":0}]}}
-            """);
+            """)!;
 
         var state = ArkUsageProvider.ToState(Widget(), Connection(), usage);
 

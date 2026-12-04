@@ -32,7 +32,6 @@ public sealed class StatusAggregatorHiddenTests : IDisposable
             ConnectionHealthy = healthy,
         };
 
-    private AggregateStatusChanged? _last;
     /// <summary>unhealthy 集由 ConnectionHealthChanged 填充（WidgetState.ConnectionHealthy 只负责摘除）——
     /// 与生产事件序一致：连接降级先报健康事件，组件状态随后。</summary>
     private void PublishStates(params WidgetState[] states)

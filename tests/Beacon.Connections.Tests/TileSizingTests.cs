@@ -149,11 +149,11 @@ public sealed class TileSizingTests : IDisposable
     }
 
     [Theory]
-    [InlineData("github.actions.runs", "GitHub", 48, 202)]   // 无 hint 键 → 兜底 7 CJK+… = 88
-    [InlineData("http.status", "HTTP", 32, 186)]
-    [InlineData("jenkins.build", "Jenkins", 56, 210)]
-    [InlineData("herald.incidents", "Herald", 48, 202)]
-    public void TileWidth_FallbackTypes_SummaryBound(string type, string _, int labelWidth, int expected)
+    [InlineData("github.actions.runs", "GitHub", 202)]   // 无 hint 键 → 兜底 7 CJK+… = 88
+    [InlineData("http.status", "HTTP", 186)]
+    [InlineData("jenkins.build", "Jenkins", 210)]
+    [InlineData("herald.incidents", "Herald", 202)]
+    public void TileWidth_FallbackTypes_SummaryBound(string type, string _, int expected)
         => Assert.Equal(expected, TileSizing.TileWidthDips(Widget(type)));
 
     [Fact]

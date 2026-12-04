@@ -109,8 +109,6 @@ public sealed class OutageRecoveryIntegrationTests : IDisposable
 
     private sealed class HostFixture : IDisposable
     {
-        private readonly string _dir;
-
         public StubServer Server { get; } = new();
         public JsonConfigurationStore Config { get; }
         public JsonCacheStore Cache { get; }
@@ -122,7 +120,6 @@ public sealed class OutageRecoveryIntegrationTests : IDisposable
 
         public HostFixture(string dir)
         {
-            _dir = dir;
             Cache = new JsonCacheStore(dir);
             Config = new JsonConfigurationStore(dir);
             Config.LoadAll();

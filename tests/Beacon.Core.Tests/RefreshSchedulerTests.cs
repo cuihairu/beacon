@@ -360,7 +360,6 @@ public sealed class RefreshSchedulerTests
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            where TState : notnull
         {
             Interlocked.Increment(ref LogCalls);
             throw new InvalidOperationException("logger fault");

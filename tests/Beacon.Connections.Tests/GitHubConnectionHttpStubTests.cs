@@ -40,14 +40,14 @@ public sealed class GitHubConnectionHttpStubTests
         listener.Start();
         _ = Task.Run(async () =>
         {
-            var context = await listener.GetContextAsync().ConfigureAwait(false);
+            var context = await listener.GetContextAsync();
             context.Response.StatusCode = (int)status;
             var payload = System.Text.Encoding.UTF8.GetBytes("{}");
             context.Response.ContentType = "application/json";
             // 长度前缀而非 chunked：客户端以 ResponseHeadersRead 读流，
             // 无 ContentLength64 的 chunked 收尾会在 CopyToAsync 抛「copying content to a stream」。
             context.Response.ContentLength64 = payload.Length;
-            await context.Response.OutputStream.WriteAsync(payload).ConfigureAwait(false);
+            await context.Response.OutputStream.WriteAsync(payload);
             context.Response.Close();
             listener.Stop();
             listener.Close();
@@ -64,13 +64,13 @@ public sealed class GitHubConnectionHttpStubTests
     public async Task TestConnection_RealHttpStack_200_RendersHealthy()
     {
         var port = FreePort();
-        await ServeOnceAsync(port, HttpStatusCode.OK).ConfigureAwait(false);
+        await ServeOnceAsync(port, HttpStatusCode.OK);
         var connection = Connection(port);
 
         var provider = new GitHubConnectionProvider();
         var result = await provider.TestAsync(
             connection, new ConnectionContext { Secrets = Secrets("pat") }, CancellationToken.None)
-            .ConfigureAwait(false);
+            ;
 
         // 成功渲染路径：Health=Healthy → SettingsWindow 反馈「✓ 连接正常」。
         Assert.Equal(ConnectionHealthState.Healthy, result.Health);
@@ -80,13 +80,13 @@ public sealed class GitHubConnectionHttpStubTests
     public async Task TestConnection_RealHttpStack_401_RendersUnauthorized()
     {
         var port = FreePort();
-        await ServeOnceAsync(port, HttpStatusCode.Unauthorized).ConfigureAwait(false);
+        await ServeOnceAsync(port, HttpStatusCode.Unauthorized);
         var connection = Connection(port);
 
         var provider = new GitHubConnectionProvider();
         var result = await provider.TestAsync(
             connection, new ConnectionContext { Secrets = Secrets("bad-token") }, CancellationToken.None)
-            .ConfigureAwait(false);
+            ;
 
         // 失败渲染路径：Health=Unauthorized → SettingsWindow 反馈「✗ 认证失败，检查 token」。
         Assert.Equal(ConnectionHealthState.Unauthorized, result.Health);

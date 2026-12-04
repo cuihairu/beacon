@@ -696,9 +696,6 @@ internal sealed partial class SettingsWindow
         _rightHost.Content = BuildStylePage();
     }
 
-    /// <summary>兼容旧调用入口：选择即应用（UIA/历史自动化使用）。</summary>
-    private void SaveStyleFromCard(string tag) => ApplySurfaceStyleChoice(tag);
-
     /// <summary>V2-STYLE-3「恢复此处默认」：只清当前位置覆盖键，其余位置/组件级/全局档保留。</summary>
     private void ResetSurfaceStyle()
     {

@@ -3,7 +3,6 @@ using System.Net;
 using Beacon.Core.Abstractions;
 using Beacon.Core.Models;
 using Beacon.Core.Services;
-using Beacon.Core.Services;
 
 namespace Beacon.Connections.Tests;
 
@@ -253,6 +252,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
             """;
         var (provider, _) = Faked(HttpStatusCode.OK, body);
         var state = await provider.GetStateAsync(Widget(), Connection(), Ctx("jwt"), CancellationToken.None);
+        Assert.NotNull(state);
 
         Assert.Equal("通用池 5h 已用88%", state.Payload["value_text"]);
         Assert.Equal("5h", state.Payload["worst_window"]);
@@ -269,6 +269,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
             """;
         var (provider, _) = Faked(HttpStatusCode.OK, body);
         var state = await provider.GetStateAsync(Widget(), Connection(), Ctx("jwt"), CancellationToken.None);
+        Assert.NotNull(state);
 
         Assert.Equal("通用池 7d 已用96%", state.Payload["value_text"]);
         Assert.Equal("7d", state.Payload["worst_window"]);
@@ -282,6 +283,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
         var state = await provider.GetStateAsync(
             Widget(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["label"] = "商汤主号" }),
             Connection(), Ctx("jwt"), CancellationToken.None);
+            Assert.NotNull(state);
 
         Assert.StartsWith("商汤主号 · ", state.Summary);
     }
@@ -293,6 +295,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
         var state = await provider.GetStateAsync(
             Widget(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["error_percent"] = "101" }),
             Connection(), Ctx("jwt"), CancellationToken.None);
+            Assert.NotNull(state);
 
         Assert.Equal(Severity.Warning, state.Severity); // 100 < 101 → 不再 Error
     }
@@ -309,6 +312,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
                 "grant_balance": "1000", "nearest_grant_expiry": "{{soon}}", "nearest_grant_expiring_balance": "900" } ] }
             """);
         var state = await provider.GetStateAsync(Widget(), Connection(), Ctx("jwt"), CancellationToken.None);
+        Assert.NotNull(state);
 
         Assert.Equal(Severity.Warning, state.Severity);
         Assert.Equal("1", state.Payload["grant_expiring_soon"]);
@@ -323,6 +327,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
                 "grant_balance": "1000", "nearest_grant_expiry": "1894474000", "nearest_grant_expiring_balance": "50" } ] }
             """);
         var state = await provider.GetStateAsync(Widget(), Connection(), Ctx("jwt"), CancellationToken.None);
+        Assert.NotNull(state);
 
         Assert.Equal(Severity.Warning, state.Severity);
         Assert.Equal("1", state.Payload["grant_expiring_soon"]);
@@ -338,6 +343,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
             DateTimeOffset.UtcNow.AddDays(90).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
         var (provider, _) = Faked(HttpStatusCode.OK, healthyBody);
         var state = await provider.GetStateAsync(Widget(), Connection(), Ctx("jwt"), CancellationToken.None);
+        Assert.NotNull(state);
 
         Assert.Equal("", state.Payload["grant_expiring_soon"]);
         Assert.Equal(Severity.Error, state.Severity); // 窗口 100% 主导，不被赠额路径改写
@@ -350,6 +356,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
     {
         var (provider, _) = Faked(HttpStatusCode.OK, """{ "pools": [] }""");
         var state = await provider.GetStateAsync(Widget(), Connection(), Ctx("jwt"), CancellationToken.None);
+        Assert.NotNull(state);
 
         Assert.Equal(Severity.Info, state.Severity);
         Assert.Equal(LifecycleState.Unknown, state.Lifecycle);
@@ -362,6 +369,7 @@ public sealed class SenseNovaUsageProviderTests : IDisposable
     {
         var (provider, _) = Faked(HttpStatusCode.OK, """{ "pools": [ { "id": "p1", "name": "池" } ] }""");
         var state = await provider.GetStateAsync(Widget(), Connection(), Ctx("jwt"), CancellationToken.None);
+        Assert.NotNull(state);
 
         Assert.Equal(Severity.Info, state.Severity);
         Assert.Null(state.Progress);

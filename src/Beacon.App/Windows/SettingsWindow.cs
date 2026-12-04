@@ -593,52 +593,6 @@ internal sealed partial class SettingsWindow : Window
         };
     }
 
-    /// <summary>原型 .choice：上方示意图 + 粗体标题 + 小字说明；选中态品牌描边+淡底。</summary>
-    private static Button V2Choice(string automationId, string title, string desc, UIElement preview, bool selected, RoutedEventHandler onClick)
-    {
-        var content = new StackPanel { Spacing = 8 };
-        content.Children.Add(new Border
-        {
-            Height = 56,
-            CornerRadius = DesignTokens.RadiusInner,
-            Background = new SolidColorBrush(ThemeColors.SurfaceCard()),
-            BorderBrush = new SolidColorBrush(ThemeColors.TextTertiary()),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(8),
-            Child = preview,
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = title,
-            FontSize = DesignTokens.FontBody,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap,
-        });
-        content.Children.Add(new TextBlock
-        {
-            Text = desc,
-            FontSize = DesignTokens.FontCaption + 1,
-            Foreground = new SolidColorBrush(ThemeColors.TextSecondary()),
-            TextWrapping = TextWrapping.Wrap,
-        });
-        var card = new Button
-        {
-            Content = content,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            Padding = new Thickness(10),
-            CornerRadius = DesignTokens.RadiusCard,
-            BorderThickness = new Thickness(1), // 选中态换底色+品牌描边，不换边框宽度（内容不位移）
-            BorderBrush = new SolidColorBrush(selected ? ThemeColors.Brand() : ThemeColors.TextTertiary()),
-            Background = SelectedCardBackground(selected),
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(card, automationId);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, title);
-        card.Click += onClick;
-        return card;
-    }
-
     /// <summary>原型 .panel：独立内容面板（详情/连接设置/刷新频率等）。</summary>
     private static Border V2Panel(string title, string? desc, UIElement content)
     {
@@ -669,34 +623,6 @@ internal sealed partial class SettingsWindow : Window
             BorderThickness = new Thickness(1),
             Child = body,
         };
-    }
-
-    /// <summary>原型 .stepbar：三步流程，已完成=绿，当前=品牌色，未开始=灰。</summary>
-    private static UIElement V2StepBar(params (string Label, string State)[] steps)
-    {
-        var grid = new Grid { ColumnSpacing = 8, Margin = new Thickness(0, 8, 0, 0) };
-        for (var i = 0; i < steps.Length; i++)
-        {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
-            var color = steps[i].State switch
-            {
-                "done" => ThemeColors.StatusOk(),
-                "current" => ThemeColors.Brand(),
-                _ => ThemeColors.TextTertiary(),
-            };
-            var cell = new StackPanel { Spacing = 4 };
-            cell.Children.Add(new Border { Height = 2, Background = new SolidColorBrush(color), HorizontalAlignment = HorizontalAlignment.Stretch });
-            cell.Children.Add(new TextBlock
-            {
-                Text = steps[i].Label,
-                FontSize = DesignTokens.FontCaption + 1,
-                Foreground = new SolidColorBrush(steps[i].State == "" ? ThemeColors.TextTertiary() : color),
-                TextWrapping = TextWrapping.Wrap,
-            });
-            Grid.SetColumn(cell, i);
-            grid.Children.Add(cell);
-        }
-        return grid;
     }
 
     /// <summary>原型表格：表头 + 发丝分隔行；列宽由调用方按原型列语义给定。</summary>

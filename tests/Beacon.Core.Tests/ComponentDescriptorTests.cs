@@ -208,7 +208,7 @@ public sealed class ComponentDescriptorTests
             [
                 null!,
                 new ComponentBinding { Field = "   ", Source = new ComponentBindingSource { Kind = "state", Ref = "summary" } },
-                new ComponentBinding { Field = "text", Source = null },
+                new ComponentBinding { Field = "text", Source = null! }, // 故意传 null 测容错，不改语义
                 new ComponentBinding { Field = "status", Source = new ComponentBindingSource { Kind = "unknown", Ref = "summary" } },
                 new ComponentBinding { Field = "title", Source = new ComponentBindingSource { Kind = "state", Ref = "unsupported" } },
                 new ComponentBinding { Field = "payload", Source = new ComponentBindingSource { Kind = "state", Ref = "payload:" } },

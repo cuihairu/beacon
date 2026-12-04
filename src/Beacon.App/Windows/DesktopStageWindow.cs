@@ -21,10 +21,7 @@ internal sealed partial class DesktopStageWindow : Window
     private readonly BeaconRuntime _runtime;
     private readonly StackPanel _body;
     private readonly string? _focusWidgetId; // 从「编辑样式」跳入时带入的组件焦点
-    private string _tab = "desk";
     private readonly Dictionary<string, Button> _tabs = [];
-    private Border? _islandPill;
-    private StackPanel? _islandExpanded;
     private bool _islandOpen;
 
     public DesktopStageWindow(BeaconRuntime runtime, string? focusWidgetId = null)
@@ -99,7 +96,6 @@ internal sealed partial class DesktopStageWindow : Window
     /// <summary>切视图：重建 body（每视图读实时 runtime 数据，不是缓存贴图）。</summary>
     private void SelectTab(string key)
     {
-        _tab = key;
         _body.Children.Clear();
         foreach (var (tabKey, button) in _tabs)
         {
@@ -286,7 +282,6 @@ internal sealed partial class DesktopStageWindow : Window
             {
                 expanded.Children.Add(Hint("上岛列表为空——在「桌面显示 → 组件放在哪里」加入组件。"));
             }
-            _islandExpanded = expanded;
             _body.Children.Add(Card(expanded));
         }
     }

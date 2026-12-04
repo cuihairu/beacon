@@ -48,7 +48,7 @@ public sealed class GitHubPublicApiLiveTests
                 : new GitHubActionsProvider();
             return await provider.GetStateAsync(
                 widget, Connection(), new ConnectionContext { Secrets = new SecretStoreStub() },
-                CancellationToken.None).ConfigureAwait(false);
+                CancellationToken.None);
         }
         finally
         {
@@ -63,7 +63,7 @@ public sealed class GitHubPublicApiLiveTests
 
         var state = await FetchAsync(Widget(
             GitHubWidgetDescriptors.PullRequestsType,
-            new Dictionary<string, string> { ["repo"] = Repo })).ConfigureAwait(false);
+            new Dictionary<string, string> { ["repo"] = Repo }));
 
         Assert.NotNull(state);
         // 公共只读 API 匿名可达：能解析出计数即证明 PR 计数渲染链路不依赖 PAT。
@@ -80,7 +80,7 @@ public sealed class GitHubPublicApiLiveTests
         var state = await FetchAsync(Widget(
             GitHubWidgetDescriptors.ActionsRunsType,
             new Dictionary<string, string> { ["repo"] = Repo, ["workflow"] = "ci.yml" }))
-            .ConfigureAwait(false);
+            ;
 
         Assert.NotNull(state);
         // 公共 API 匿名返回最新 run 的 status/conclusion → provider 映射出 Lifecycle。
@@ -116,11 +116,11 @@ public sealed class GitHubPublicApiLiveTests
             var ctx = new ConnectionContext { Secrets = new SecretStoreStub() };
 
             var running = await provider.GetStateAsync(widget, Connection(), ctx, CancellationToken.None)
-                .ConfigureAwait(false);
+                ;
             Assert.Equal(LifecycleState.Running, running!.Lifecycle); // 运行中渲染
 
             var terminal = await provider.GetStateAsync(widget, Connection(), ctx, CancellationToken.None)
-                .ConfigureAwait(false);
+                ;
             Assert.Equal(LifecycleState.Success, terminal!.Lifecycle); // 终态渲染（翻转全程）
         }
         finally

@@ -2,15 +2,5 @@
 # 每行格式：相对文件路径|符号全名（Roslyn IDE0051/IDE0052 的存量发现）。
 # CI 只拦截【不在本文件中】的新增死代码，因此存量死代码不会让 CI 立刻变红。
 # 刷新前请确认新增项确实是被接受的既有代码，不要把新死代码洗进 baseline。
-# 当前条目数：10
+# 当前条目数：0
 
-src/Beacon.Actions/HttpExecutor.cs|HttpExecutor.KnownBodyParams
-src/Beacon.App/Windows/DesktopStageWindow.cs|DesktopStageWindow._islandExpanded
-src/Beacon.App/Windows/DesktopStageWindow.cs|DesktopStageWindow._islandPill
-src/Beacon.App/Windows/DesktopStageWindow.cs|DesktopStageWindow._tab
-src/Beacon.App/Windows/SettingsWindow.Appearance.cs|SettingsWindow.ThemeCardWidth
-src/Beacon.App/Windows/SettingsWindow.StylesPage.cs|SettingsWindow.SaveStyleFromCard
-src/Beacon.App/Windows/SettingsWindow.cs|SettingsWindow.V2Choice
-src/Beacon.App/Windows/SettingsWindow.cs|SettingsWindow.V2StepBar
-tests/Beacon.Connections.Tests/OutageRecoveryIntegrationTests.cs|OutageRecoveryIntegrationTests.HostFixture._dir
-tests/Beacon.Core.Tests/StatusAggregatorHiddenTests.cs|StatusAggregatorHiddenTests._last
