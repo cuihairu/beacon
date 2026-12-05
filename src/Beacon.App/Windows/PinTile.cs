@@ -257,6 +257,8 @@ internal sealed class PinTile
     private double _frontAmp = AquariumWave.FrontAmplitudeDips; // 自适应振幅工作值（按桶高重算；StartWaves 漂移行程与之同源）
     private double _glintTravel; // 高光扫过行程=已灌宽（ApplyAquariumGeometry 实测赋值；0=未测量不启动）
     private int _waveDiagPasses; // 波窗诊断日志前 3 次几何通过即打（2026-12-05 nightly 浪舌缺席红： ActualSize 全量落日志定缺席层）
+    private bool _bareWave = Environment.GetEnvironmentVariable("BEACON_AQUA_BAREWAVE") == "1"; // AQUA-003 缺席层裁决旁路：波形件跳过 pane+Clip 包装直挂桶身（env 门默认关）
+    private bool _waveDeferredDiagHooked; // 延迟诊断一次性挂钩（第 2 次几何通过后 LayoutUpdated 首触发即打并摘钩）
     private Storyboard? _aquariumStoryboard; // 字段持有：水位推进先 Stop 上段（HoldEnd 动画值压本地新值，bar 同口径）
     private double _aquariumFraction;
     private bool _aquariumMode; // 非只读同 _barMode（构建主体赋值）
@@ -490,7 +492,19 @@ internal sealed class PinTile
         };
         _aquariumHost.Children.Add(_aquariumTrack);
         _aquariumHost.Children.Add(_aquariumWater);
-        _aquariumHost.Children.Add(_wavePane);
+        if (_bareWave)
+        {
+            // 缺席层裁决实验（run 47537611098：pane 几何/数据/可见性全对而子树零像素）：波形件跳过
+            // pane+Clip 包装直挂桶身 Host——裸件能画而包装不能，缺席层钉在包装自身（Clip/子树）；
+            // pane 对象照建不挂树，全部既有引用路径保持安全。
+            _aquariumHost.Children.Add(_waveBack);
+            _aquariumHost.Children.Add(_waveFront);
+            _aquariumHost.Children.Add(_waveGlint); // 最上层：高光压波面
+        }
+        else
+        {
+            _aquariumHost.Children.Add(_wavePane);
+        }
 
         var grid = ComponentLayout.Columns(DesignTokens.Spacing(6, _palette.Density), GridLength.Auto, GridLength.Auto,
             new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto);
@@ -851,6 +865,12 @@ internal sealed class PinTile
         {
             return;
         }
+        if (_bareWave)
+        {
+            // 旁路模式静态：裸件无 Clip 托底，漂移会把波形推出窗宽裸奔进桶身空区（前方空区断言恒红）
+            // ——波形停在布局位（浪舌=窗右缘自然露出段），缺席层裁决不受动效通道干扰。
+            return;
+        }
         _motion.StartRipple(_waveFront, _frontPeriod, forward: false); // 行程=一个自适应周期（X 平移无缝循环）
         _motion.StartRipple(_waveBack, AquariumWave.BackPeriodDips, forward: true); // 反向+异周期=视差活水
         _motion.StartGlint(_waveGlint, _glintTravel); // AQUA-003：高光竖线左→右横扫已灌宽（off 档内部不启动）
@@ -938,6 +958,7 @@ internal sealed class PinTile
         _glintTravel = Math.Max(fillWidth, 0); // AQUA-003：高光竖线横扫行程=已灌宽（空桶 0=不启动）
         _waveGlint.Width = 1; // 竖亮线从左向右扫（旧顶到底轴作废）
         _waveGlint.Height = tankHeight;
+        // 正常路径跨度=窗宽+漂移周期（末点周期对齐，X 平移一周期覆盖+波形同重合=无缝循环）。
         var frontCrest = AquariumWave.Crest(
             waveWindow + _frontPeriod, _frontPeriod, _frontAmp, phaseTurns: 0);
         _waveFront.Width = frontCrest[^1].X; // 跨度=窗宽+周期（末点周期对齐，X 平移一周期覆盖+波形同重合）
@@ -946,6 +967,15 @@ internal sealed class PinTile
         _waveFront.Data = HorizontalWaveFigure(frontCrest, _frontAmp);
         var backCrest = AquariumWave.Crest(
             waveWindow + AquariumWave.BackPeriodDips, AquariumWave.BackPeriodDips, AquariumWave.BackAmplitudeDips, AquariumWave.BackPhaseTurns);
+        if (_bareWave)
+        {
+            // 裸件限幅（无 Clip 托底）：Crest 末点恒周期整倍数、越界最多差一个周期（p60 档越界 21px
+            // 会打进前方空区断言）——直接截掉越界采样点，末点斜坡直切=浪舌右缘硬边，观感换裁决数据。
+            frontCrest = CrestClamped(frontCrest, waveWindow);
+            backCrest = CrestClamped(backCrest, waveWindow);
+            _waveFront.Width = frontCrest[^1].X; // 既有回填行只覆 back 末宽，front 需在此重设
+            _waveFront.Data = HorizontalWaveFigure(frontCrest, _frontAmp);
+        }
         _waveBack.Width = backCrest[^1].X;
         _waveBack.Height = 2 * AquariumWave.BackAmplitudeDips + AquariumWaveSkirtDips;
         _waveBack.Margin = new Thickness(0, 0, 0, 0);
@@ -967,6 +997,70 @@ internal sealed class PinTile
                 _waveGlint.Visibility, _waveGlint.ActualWidth, _waveGlint.ActualHeight,
                 tankWidth, tankHeight, fillWidth, _frontAmp, waveWindow);
         }
+        if (_waveDiagPasses == 2 && !_waveDeferredDiagHooked)
+        {
+            // 延迟诊断（run 47537611098 第二案：几何通过时刻 actual 是上轮布局残影，落位真值缺位）
+            // ——第 2 次几何通过后挂一次性 LayoutUpdated，首触发（新设定已过实排）即打 pane 落位
+            // 真值+链式偏移并摘钩，铺量恒 1 行。
+            _waveDeferredDiagHooked = true;
+            _waveFront.LayoutUpdated += OnWaveDeferredDiag;
+        }
+    }
+
+    /// <summary>波窗延迟诊断（一次性）：触发时本轮设定已过实排，ActualWidth/ActualOffset 是落位真值
+    /// ——配合链式偏移和（VisualTreeHelper 逐级 GetOffset 求和，封顶 8 级）给出波形件相对窗内容根的
+    /// 真实落点，「pane 挪位 / 未实排 / 被裁」三类缺席层在此定谳。</summary>
+    private void OnWaveDeferredDiag(object sender, object e)
+    {
+        _waveFront.LayoutUpdated -= OnWaveDeferredDiag;
+        double cx = 0, cy = 0, hx = 0, hy = 0;
+        var hostSeen = false;
+        object node = _waveFront;
+        for (var depth = 0; depth < 8 && node is global::Microsoft.UI.Xaml.UIElement el; depth++)
+        {
+            var off = global::Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOffset(el);
+            cx += off.X;
+            cy += off.Y;
+            if (!hostSeen && ReferenceEquals(el, _aquariumHost))
+            {
+                hx = cx;
+                hy = cy;
+                hostSeen = true;
+            }
+            var parent = global::Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(el);
+            if (parent is null)
+            {
+                break;
+            }
+            node = parent;
+        }
+        DispatcherQueueGuard.Logger?.LogInformation(
+            "鱼缸波窗延迟诊断: bare={Bare} pane act=({AW}x{AH}) vis={V} clip=({CX},{CY},{CW},{CH}); host off=({HX},{HY}) chain=({SX},{SY}); front act=({FAW}x{FAH}) off=({FOX},{FOY}); back act=({BAW}x{BAH}); glint act=({GAW}x{GAH})",
+            _bareWave, _wavePane.ActualWidth, _wavePane.ActualHeight, _wavePane.Visibility,
+            _wavePane.Clip?.Rect.X ?? -1, _wavePane.Clip?.Rect.Y ?? -1,
+            _wavePane.Clip?.Rect.Width ?? -1, _wavePane.Clip?.Rect.Height ?? -1,
+            hx, hy, cx, cy,
+            _waveFront.ActualWidth, _waveFront.ActualHeight, _waveFront.ActualOffset.X, _waveFront.ActualOffset.Y,
+            _waveBack.ActualWidth, _waveBack.ActualHeight,
+            _waveGlint.ActualWidth, _waveGlint.ActualHeight);
+    }
+
+    /// <summary>裸件旁路限幅：丢弃 X 越过窗宽的采样点（Crest 末点恒 ≥1 个采样步且首点 X=0，
+    /// 保底非空；全保留/全越界都回原样交由既有口径兜底）。</summary>
+    private static (double X, double Y)[] CrestClamped((double X, double Y)[] crest, double windowDips)
+    {
+        var kept = 0;
+        while (kept < crest.Length && crest[kept].X <= windowDips)
+        {
+            kept++;
+        }
+        if (kept == 0 || kept == crest.Length)
+        {
+            return crest;
+        }
+        var result = new (double X, double Y)[kept];
+        Array.Copy(crest, result, kept);
+        return result;
     }
 
     /// <summary>横贯水面波形 PathGeometry（AQUA-003：Core AquariumWave 折线直接落 XAML 几何不再轴交换，

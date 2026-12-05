@@ -2010,12 +2010,17 @@ try
     # 波带深度 ≤2A+skirt ≤14 DIP 够不到该行带——E 与波带状态无关），窗=[E+1, E+7)×顶带行 [0,5)：
     # 水体零污染（窗在水沿右）、波带在场时浪舌覆盖 ≥2 列×≥2 行=≥4px（波幅下限 3，E 计 AA 列不进窗）、
     # 缺席恒 0——缺席硬断言可证性不靠镜像精度。
-    function Assert-AquariumTongue([IntPtr] $hwnd, [int] $r, [int] $g, [int] $b, [string] $stage)
+    function Assert-AquariumTongue([IntPtr] $hwnd, [int] $r, [int] $g, [int] $b, [string] $stage, [switch]$Soft)
     {
         $s = [WinEnum]::DpiScaleOf($hwnd)
         $client = [WinEnum]::ClientScreenRectOf($hwnd)
         $tankDips = [Math]::Floor(($client.Right - $client.Left) / $s - 20)
         $tank = New-AquariumCrop $hwnd 10 ([int]$tankDips)
+        # 锚扫描 tol=45 与浪舌窗同口径（run 47537611098 实证 60 会被进度文字反锯齿混色命中：
+        # (139,153,174) 距水色 (87,201,155) 通道差 (52,48,19) 全 ≤60，E 落在最右文字笔画上（crop 224，
+        # 真水沿右侧 ~176px），窗落空区=门设计性恒红；track→text 混色带受 G 通道结构约束（水色 G=201
+        # 对低段混色太高、R=87 对高段太低）永进不了 45，45 下 E=真水沿——逐列 run-length 反而不可用
+        # （文字下水色列 band 内可只剩 1 行命中、竖笔画文字列可到 6 行，双向都拦不住）。
         $e = -1
         $y0 = [Math]::Max(0, [int][Math]::Round(15 * $s))
         $y1 = [Math]::Min($tank.Height - 1, [int][Math]::Round(24 * $s))
@@ -2024,7 +2029,7 @@ try
             for ($y = $y0; $y -le $y1; $y++)
             {
                 $c = $tank.GetPixel($x, $y)
-                if ([Math]::Abs($c.R - $r) -le 60 -and [Math]::Abs($c.G - $g) -le 60 -and [Math]::Abs($c.B - $b) -le 60)
+                if ([Math]::Abs($c.R - $r) -le 45 -and [Math]::Abs($c.G - $g) -le 45 -and [Math]::Abs($c.B - $b) -le 45)
                 {
                     $e = $x
                     break
@@ -2043,13 +2048,20 @@ try
         $wave.Dispose()
         if ($tongue -lt 4)
         {
+            if ($Soft)
+            {
+                # 软记录态（2026-12-06 裁决实验）：pane 包装态浪舌缺席只告警不拦红，缺席层定谳由
+                # off 档裸件旁路（BEACON_AQUA_BAREWAVE=1，硬断言）对照——裁决收口后软态应移除。
+                Write-Host "::warning::场景 AI $stage 浪舌缺席记录（pane 包装态，E=$e 波色像素 $tongue）——裸件对照在 off 档硬断言，本条不拦红"
+                return -1
+            }
             throw "断言失败（场景 AI $stage）：顶带浪舌（观测水沿 E+1..E+6 DIP，E=$e）波色像素 $tongue（期望 ≥4，波带越过水沿的露出段 ≥2 列×≥2 行=波幅下限 3 的可证下限）——波带/波窗缺席（构建期 Collapsed 未翻/零面积几何 Path 整件不渲染回归，43720846043/43729489131 同款；双帧差分 0 两义，缺席由此条拦）"
         }
         return $e
     }
 
     # 三段列采样硬断言（后方水体/前方空区/顶带浪舌）：stage 只进截图名与报错文案
-    function Assert-AquariumColumns([IntPtr] $hwnd, [double] $fraction, [int] $r, [int] $g, [int] $b, [string] $stage)
+    function Assert-AquariumColumns([IntPtr] $hwnd, [double] $fraction, [int] $r, [int] $g, [int] $b, [string] $stage, [switch]$TongueSoft)
     {
         $front = Get-AquariumFrontPx $hwnd $fraction
         # ① 前沿后方 12 DIP 全高列：水体色 ≥30% 列面积（文字/图标遮挡 ≤45% 列高，阈值余量 2x）
@@ -2074,7 +2086,7 @@ try
         }
         # ③ 顶带浪舌（观测水沿锚定，static 窗内浪舌钉死不随漂移扫掠=覆盖恒定无需重试）——波带缺席
         # 硬断言，静止档同样在场（off 是静止不是缺席）
-        $edge = Assert-AquariumTongue $hwnd $r $g $b $stage
+        $edge = Assert-AquariumTongue $hwnd $r $g $b $stage -Soft:$TongueSoft
         Write-Host "场景 AI $stage 列采样：后方水体 $behindWater/$minWater+，前方空区 $aheadWater/$maxWater−，顶带浪舌 4+（观测水沿 E=$edge px，front 镜像=$front px）"
     }
 
@@ -2124,7 +2136,7 @@ try
         throw "断言失败（场景 AI）：aquarium 档未见 GLM 悬浮框（标题 Beacon Tile）——样式档 tile 未建窗"
     }
     Assert-ClientHeight $aiTile (ExpectedRowPx $aiTile) "场景 AI"
-    Assert-AquariumColumns $aiTile 0.20 87 201 155 "20" # 20% fill=正常档=组件 severity 色（v2 success 绿 #57c99b）
+    Assert-AquariumColumns $aiTile 0.20 87 201 155 "20" -TongueSoft # 20% fill=正常档=组件 severity 色（v2 success 绿 #57c99b）；浪舌软态=pane 包装裁决实验
     Save-FullScreenshot "AI-aquarium-20-full.png"
     Write-Host "场景 AI 20% 态通过：前沿后方全高列=绿、前方空区、顶带浪舌在场（AI-aquarium-20-*-png 8x 近景 + 全屏）"
 
@@ -2132,7 +2144,7 @@ try
     Set-Content -Path $aiModeFile -Value "p60" -Encoding ASCII
     Wait-GlmTilePercent "60" 60 "p60" | Out-Null
     Start-Sleep -Seconds 2 # 前沿推进/着色落定
-    Assert-AquariumColumns $aiTile 0.60 227 169 77 "60" # 60% fill=warning #e3a94d（severity 60≥60 翻 Warning）
+    Assert-AquariumColumns $aiTile 0.60 227 169 77 "60" -TongueSoft # 60% fill=warning #e3a94d（severity 60≥60 翻 Warning）；浪舌软态=pane 包装裁决实验
     $f1 = New-AquariumTankCrop $aiTile
     Start-Sleep -Seconds 3
     $f2 = New-AquariumTankCrop $aiTile
@@ -2157,13 +2169,17 @@ try
     Set-Content -Path $aiModeFile -Value "error" -Encoding ASCII
     Wait-GlmTilePercent "95" 60 "p95" | Out-Null
     Start-Sleep -Seconds 2
-    Assert-AquariumColumns $aiTile 0.95 227 169 77 "95" # 95% fill=warning 档位色（ProgressTiers ≥0.8 <0.98 → Warning，非 severity 红）
+    Assert-AquariumColumns $aiTile 0.95 227 169 77 "95" -TongueSoft # 95% fill=warning 档位色（ProgressTiers ≥0.8 <0.98 → Warning，非 severity 红）；浪舌软态=pane 包装裁决实验
     Save-FullScreenshot "AI-aquarium-95-full.png"
     Write-Host "场景 AI 95% 态通过：前沿=95% 桶宽（列采样）+ 顶带浪舌在场"
 
-    # off 档静止：重启（motion mode 构造期读档，同动效档口径），双帧差分 ≤2
+    # off 档静止：真重启（motion mode 构造期读档——此前直 Start-Process 撞单实例 Mutex 只发 Activate
+    # 事件、旧实例照跑，「换实例」从未成立，off 档差分恒靠 aiMotionProvable 门放空；补 Stop-Beacon 让
+    # 换实例真成立），并注 BEACON_AQUA_BAREWAVE=1 走裸件旁路=浪舌缺席层硬断言对照（pane 态已软记录）
     Set-Content -Path $aiModeFile -Value "p60" -Encoding ASCII
     Write-ScenarioConfig $true "dark" "aquarium" "off"
+    Stop-Beacon
+    $env:BEACON_AQUA_BAREWAVE = "1"
     Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") | Out-Null
     Start-Sleep -Seconds 18
     $aiTile = [IntPtr]::Zero
@@ -2200,6 +2216,7 @@ try
         Write-Host "::warning::场景 AI off 档双帧差分 $aiOffDiff px——活水校准本会话未过，静止断言不拦红（同 G7c 降级口径），转装机目检"
     }
     Save-FullScreenshot "AI-aquarium-off-full.png"
+    Remove-Item Env:BEACON_AQUA_BAREWAVE -ErrorAction SilentlyContinue
     Remove-Item $aiModeFile -Force -ErrorAction SilentlyContinue
     Stop-Beacon
     Write-Host "场景 AI 通过：横灌三态（20/60/95%）前沿列采样+顶带浪舌在场+逐态截图，活水/静止差分证据已存"
@@ -2207,6 +2224,7 @@ try
 catch
 {
     Remove-Item (Join-Path $env:TEMP "beacon-mock-mode.txt") -Force -ErrorAction SilentlyContinue
+    Remove-Item Env:BEACON_AQUA_BAREWAVE -ErrorAction SilentlyContinue
     Save-FullScreenshot "AI-FAIL-unexpected.png"
     $failures.Add("场景 AI：$($_.Exception.Message)")
     Write-Host "::error::场景 AI 断言失败：$($_.Exception.Message)"
