@@ -7,6 +7,7 @@ using Beacon.Core.Events;
 using Beacon.Core.Models;
 using Beacon.Core.Selectors;
 using Beacon.Core.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -254,7 +255,8 @@ internal sealed class PinTile
     private Grid _wavePane = null!; // AQUA-003：波层静态裁剪窗（宽=已灌宽+波幅）——浪舌钉在前沿+波幅处，漂移两端全裁=覆盖无缝
     private double _frontPeriod = AquariumWave.FrontPeriodDips; // 自适应周期工作值（ApplyAquariumGeometry 按桶宽重算）
     private double _frontAmp = AquariumWave.FrontAmplitudeDips; // 自适应振幅工作值（按桶高重算；StartWaves 漂移行程与之同源）
-    private double _glintTravel; // 高光扫过行程=桶高（ApplyAquariumGeometry 实测赋值；0=未测量不启动）
+    private double _glintTravel; // 高光扫过行程=已灌宽（ApplyAquariumGeometry 实测赋值；0=未测量不启动）
+    private int _waveDiagPasses; // 波窗诊断日志前 3 次几何通过即打（2026-12-05 nightly 浪舌缺席红： ActualSize 全量落日志定缺席层）
     private Storyboard? _aquariumStoryboard; // 字段持有：水位推进先 Stop 上段（HoldEnd 动画值压本地新值，bar 同口径）
     private double _aquariumFraction;
     private bool _aquariumMode; // 非只读同 _barMode（构建主体赋值）
@@ -948,6 +950,23 @@ internal sealed class PinTile
         _waveBack.Height = 2 * AquariumWave.BackAmplitudeDips + AquariumWaveSkirtDips;
         _waveBack.Margin = new Thickness(0, 0, 0, 0);
         _waveBack.Data = HorizontalWaveFigure(backCrest, AquariumWave.BackAmplitudeDips);
+
+        // 波窗诊断（2026-12-05 nightly 浪舌缺席红：静态核对全对而零像素，ActualSize/Offset 全量落
+        // 日志定缺席层——布局没实化（actual 0）还是渲染层吞件（actual 正常仍不显）由工件日志裁决；
+        // 前 3 次几何通过即打，铺量可控）
+        if (_waveDiagPasses < 3)
+        {
+            _waveDiagPasses++;
+            DispatcherQueueGuard.Logger?.LogInformation(
+                "鱼缸波窗诊断#{Pass}: pane vis={PaneVis} set=({PaneW}x{PaneH}) actual=({PaneAW}x{PaneAH}) clip={ClipW}x{ClipH}; front vis={FrontVis} data={FrontData} set=({FrontW}x{FrontH}) actual=({FrontAW}x{FrontAH}) offset=({FrontOX},{FrontOY}); back data={BackData} actual=({BackAW}x{BackAH}); glint vis={GlintVis} actual=({GlintAW}x{GlintAH}); tank=({TankW}x{TankH}) fill={Fill} amp={Amp} win={Win}",
+                _waveDiagPasses, _wavePane.Visibility, waveWindow, tankHeight, _wavePane.ActualWidth, _wavePane.ActualHeight,
+                _wavePane.Clip?.Rect.Width ?? -1, _wavePane.Clip?.Rect.Height ?? -1,
+                _waveFront.Visibility, _waveFront.Data is null ? "null" : "set", _waveFront.Width, _waveFront.Height,
+                _waveFront.ActualWidth, _waveFront.ActualHeight, _waveFront.ActualOffset.X, _waveFront.ActualOffset.Y,
+                _waveBack.Data is null ? "null" : "set", _waveBack.ActualWidth, _waveBack.ActualHeight,
+                _waveGlint.Visibility, _waveGlint.ActualWidth, _waveGlint.ActualHeight,
+                tankWidth, tankHeight, fillWidth, _frontAmp, waveWindow);
+        }
     }
 
     /// <summary>横贯水面波形 PathGeometry（AQUA-003：Core AquariumWave 折线直接落 XAML 几何不再轴交换，

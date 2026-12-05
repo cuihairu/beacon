@@ -18,6 +18,10 @@ internal static class DispatcherQueueGuard
 {
     private static volatile ILogger? _logger;
 
+    /// <summary>无注入通道的组件（PinTile 波窗诊断等）借用读口：App.Startup 注入后可用，
+    /// null = 日志面未就绪（调用方 ?. 静默跳过，不构成行为差异）。</summary>
+    internal static ILogger? Logger => _logger;
+
     /// <summary>App.Startup 注入应用日志（DI 管线就绪后调用）；此前 CrashLog 独立可用。</summary>
     public static void SetLogger(ILogger logger)
     {

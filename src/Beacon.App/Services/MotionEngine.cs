@@ -1,6 +1,7 @@
 using Beacon.Core.Models;
 using Beacon.Core.Services;
 using Beacon.Storage;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
@@ -77,9 +78,11 @@ internal sealed class MotionEngine
             drift.Duration = TimeSpan.FromMilliseconds((forward ? AquariumWave.BackDriftMilliseconds : AquariumWave.FrontDriftMilliseconds) * Intensity);
             visual.StartAnimation("Offset.X", drift); // AQUA-003 横贯流：波带横向平移一个周期无缝循环
         }
-        catch
+        catch (Exception ex)
         {
-            // 动效不可用（无 Composition 支持）：水面静止，波形仍显示
+            // 动效不可用（无 Composition 支持）：水面静止，波形仍显示——异常留痕（缺席红诊断口径：
+            // 静默吞掉会让「波带没动」与「波带没渲染」无法区分）
+            DispatcherQueueGuard.Logger?.LogWarning(ex, "波纹动效启动失败（静止降级）");
         }
     }
 
@@ -113,9 +116,10 @@ internal sealed class MotionEngine
             fade.IterationBehavior = AnimationIterationBehavior.Forever;
             visual.StartAnimation("Opacity", fade);
         }
-        catch
+        catch (Exception ex)
         {
-            // 动效不可用：高光静默缺席（水面与波形不受影响）
+            // 动效不可用：高光静默缺席（水面与波形不受影响）——异常留痕同 StartRipple 口径
+            DispatcherQueueGuard.Logger?.LogWarning(ex, "高光动效启动失败（缺席降级）");
         }
     }
 

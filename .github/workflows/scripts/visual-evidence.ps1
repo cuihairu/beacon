@@ -1957,8 +1957,9 @@ catch
 #    + 前沿后方 12 DIP 全高列水体色 ≥30% 列面积（水体缺席只剩桶壁回归在此现形，43720846043 同类）
 #    + 前沿前方 8 DIP 全高列水体色 ≤2%（前沿没推进=竖直水位线钉错位置/方向的横向化回归；浪舌右缘
 #    =frontX+波幅 ≤frontX+6 DIP，8 DIP 起的全高列恒净，无需避让顶带）
-#    + 顶带浪舌条 [front+2,+7) 波色 ≥4px（波窗右缘≥front+3 保证 [front+2,+3) 恒在全色——波带缺席
-#    硬断言，差分 0 两义降级不洗白缺席回归；43729489131 零面积几何 Path 整件不渲染同类）
+#    + 顶带浪舌（观测水沿锚定）≥4px：E=桶身行 15..24 最右绿列（镜像 ±2px 不进窗，47492504288 实证
+#    镜像窗与实测水沿只叠 0.5 列），窗=[E+1,E+7)×顶带行 [0,5) 水体零污染——波带缺席硬断言，差分 0
+#    两义降级不洗白缺席回归；43729489131 零面积几何 Path 整件不渲染同类）
 #    + 全屏截图 + 后方列/浪舌条 8x 近景（acceptance-evidence 取证源）；
 # ② 活水校准：reduced 档双帧差分 ≥50（G7c 呼吸灯同阈值口径）=「帧差分测量本会话可证」；测不出=
 #    Composition 属性动画本 CI 会话不可证（G7c 同款裁决）→ 降级 warning 转装机目检，不拦红；
@@ -1968,11 +1969,11 @@ try
     # 桶身相对 DIP 裁剪（横灌版）：xDip/widthDip 自客户区左缘起算（root 左 Padding=10 DIP，桶身占
     # [10, 客户宽−10]），高=客户区全高——顶带浪舌与全高列断言都吃全高裁剪（浪舌在顶 16 DIP 内、
     # 「前沿+8 无水」门吃全高列=浪舌越界同样现形）
-    function New-AquariumCrop([IntPtr] $hwnd, [int] $xDip, [int] $widthDip)
+    function New-AquariumCrop([IntPtr] $hwnd, [int] $xDip, [int] $widthDip, [int] $topDip = 0)
     {
         $s = [WinEnum]::DpiScaleOf($hwnd)
         $client = [WinEnum]::ClientScreenRectOf($hwnd)
-        $h = $client.Bottom - $client.Top
+        if ($topDip -gt 0) { $h = [Math]::Max(1, [int][Math]::Round($topDip * $s)) } else { $h = $client.Bottom - $client.Top }
         $x = [int][Math]::Round($xDip * $s)
         $w = [Math]::Max(1, [int][Math]::Round($widthDip * $s))
         $crop = New-Object System.Drawing.Bitmap $w, $h
@@ -2002,7 +2003,52 @@ try
         return New-AquariumCrop $hwnd 10 ([int]$tankDips)
     }
 
-    # 三段列采样硬断言（后方水体/前方空区/前沿波峰）：stage 只进截图名与报错文案
+    # 三段列采样硬断言（后方水体/前方空区/顶带浪舌）：stage 只进截图名与报错文案。
+    # ③ 浪舌=波带越过水沿的露出段（只在顶带行有绿，水体全高够不到水沿右侧）——2026-12-05 nightly
+    # 47492504288 实证镜像锚定窗 [front+2,+7) 与实测水沿（镜像偏右 ~1.5px+AA）只叠 0.5-1 列，
+    # 渲染在场的过门也是掷硬币：改锚**观测水沿**（桶身行 15..24 DIP 的最右绿列=水体全高必然在场、
+    # 波带深度 ≤2A+skirt ≤14 DIP 够不到该行带——E 与波带状态无关），窗=[E+1, E+7)×顶带行 [0,5)：
+    # 水体零污染（窗在水沿右）、波带在场时浪舌覆盖 ≥2 列×≥2 行=≥4px（波幅下限 3，E 计 AA 列不进窗）、
+    # 缺席恒 0——缺席硬断言可证性不靠镜像精度。
+    function Assert-AquariumTongue([IntPtr] $hwnd, [int] $r, [int] $g, [int] $b, [string] $stage)
+    {
+        $s = [WinEnum]::DpiScaleOf($hwnd)
+        $client = [WinEnum]::ClientScreenRectOf($hwnd)
+        $tankDips = [Math]::Floor(($client.Right - $client.Left) / $s - 20)
+        $tank = New-AquariumCrop $hwnd 10 ([int]$tankDips)
+        $e = -1
+        $y0 = [Math]::Max(0, [int][Math]::Round(15 * $s))
+        $y1 = [Math]::Min($tank.Height - 1, [int][Math]::Round(24 * $s))
+        for ($x = $tank.Width - 1; $x -ge 0 -and $e -lt 0; $x--)
+        {
+            for ($y = $y0; $y -le $y1; $y++)
+            {
+                $c = $tank.GetPixel($x, $y)
+                if ([Math]::Abs($c.R - $r) -le 60 -and [Math]::Abs($c.G - $g) -le 60 -and [Math]::Abs($c.B - $b) -le 60)
+                {
+                    $e = $x
+                    break
+                }
+            }
+        }
+        $tank.Dispose()
+        if ($e -lt 0)
+        {
+            throw "断言失败（场景 AI $stage）：浪舌门无法定位观测水沿（桶身行 15..24 零水体色，①后方列应已先拦）——水体与波带双双缺席"
+        }
+        # 浪舌窗=[E+1, E+7)×顶带行 [0,5)（E 为 crop 内物理列，s=1 runner 物理列≡DIP，①②同口径）
+        $wave = New-AquariumCrop $hwnd (10 + $e + 1) 6 5
+        $tongue = Count-ColorPixels $wave $r $g $b 45
+        Save-Zoom $wave "AI-aquarium-$stage-front.png" 8
+        $wave.Dispose()
+        if ($tongue -lt 4)
+        {
+            throw "断言失败（场景 AI $stage）：顶带浪舌（观测水沿 E+1..E+6 DIP，E=$e）波色像素 $tongue（期望 ≥4，波带越过水沿的露出段 ≥2 列×≥2 行=波幅下限 3 的可证下限）——波带/波窗缺席（构建期 Collapsed 未翻/零面积几何 Path 整件不渲染回归，43720846043/43729489131 同款；双帧差分 0 两义，缺席由此条拦）"
+        }
+        return $e
+    }
+
+    # 三段列采样硬断言（后方水体/前方空区/顶带浪舌）：stage 只进截图名与报错文案
     function Assert-AquariumColumns([IntPtr] $hwnd, [double] $fraction, [int] $r, [int] $g, [int] $b, [string] $stage)
     {
         $front = Get-AquariumFrontPx $hwnd $fraction
@@ -2026,18 +2072,10 @@ try
         {
             throw "断言失败（场景 AI $stage）：前沿前方（front+8 DIP）全高列水体色像素 $aheadWater（期望 ≤$maxWater）——水漫过前沿（横灌方向/钳位回归，frontX 应=floor(桶宽×$fraction)）"
         }
-        # ③ 顶带浪舌条 [front+2, front+7)：波窗（右缘=frontX+波幅≥front+3）盖住 [front+2,+3) 的全色
-        # 像素带（AQUA-003 横贯流：浪舌钉死不随漂移扫掠，覆盖恒定无需重试）——波带缺席硬断言，静止档
-        # 同样在场（off 是静止不是缺席）
-        $wave = New-AquariumCrop $hwnd ($front + 2) 5
-        $waveWater = Count-ColorPixels $wave $r $g $b 45
-        Save-Zoom $wave "AI-aquarium-$stage-front.png" 8
-        $wave.Dispose()
-        if ($waveWater -lt 4)
-        {
-            throw "断言失败（场景 AI $stage）：顶带浪舌条（front+2..+7 DIP）波色像素 $waveWater（期望 ≥4，波窗右缘 front+波幅 领先沿全色下限）——波带/波窗缺席（构建期 Collapsed 未翻/零面积几何 Path 整件不渲染回归，43720846043/43729489131 同款；双帧差分 0 两义，缺席由此条拦）"
-        }
-        Write-Host "场景 AI $stage 列采样：后方水体 $behindWater/$minWater+，前方空区 $aheadWater/$maxWater−，顶带浪舌 $waveWater/4+（front=$front px）"
+        # ③ 顶带浪舌（观测水沿锚定，static 窗内浪舌钉死不随漂移扫掠=覆盖恒定无需重试）——波带缺席
+        # 硬断言，静止档同样在场（off 是静止不是缺席）
+        $edge = Assert-AquariumTongue $hwnd $r $g $b $stage
+        Write-Host "场景 AI $stage 列采样：后方水体 $behindWater/$minWater+，前方空区 $aheadWater/$maxWater−，顶带浪舌 4+（观测水沿 E=$edge px，front 镜像=$front px）"
     }
 
     # 摘要「已用 NN%」打头（主窗=最高窗，mock 形状同 38 链）——轮询等模式档被下一个 ci tick 拾取
