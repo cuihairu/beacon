@@ -30,7 +30,9 @@ public static class TimelineSeverity
         return value >= warnPercent ? Models.Severity.Warning : Models.Severity.Success;
     }
 
-    internal static double? PercentOf(IReadOnlyDictionary<string, string> payload)
+    /// <summary>Percent used at event time (public since 2026-12-05: the App-side gradient
+    /// renderer reads the same single source; tests cover it via InternalsVisibleTo).</summary>
+    public static double? PercentOf(IReadOnlyDictionary<string, string> payload)
     {
         if (payload.TryGetValue("percent", out var main)
             && double.TryParse(main, System.Globalization.CultureInfo.InvariantCulture, out var value))

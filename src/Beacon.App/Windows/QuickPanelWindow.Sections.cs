@@ -300,13 +300,42 @@ public sealed partial class QuickPanelWindow
         TimelineFilterEmptyHint.Visibility = Visibility.Collapsed; // 文案并入标题行，按钮作出口
     }
 
+    /// <summary>
+    /// Board row dot color (2026-12-05 user request): quota rows interpolate between the three
+    /// severity anchor colors (Success → Warning → Error) at the percent captured at event time
+    /// (entry.Gradient, computed by Core TimelineGradient), so history shades continuously instead
+    /// of snapping between three buckets. All anchors go through the regular SeverityColor chain
+    /// (theme palette + user config overrides + widget ColorOverride), so custom palettes and
+    /// themes keep working. Non-quota rows (Gradient == null) keep the plain severity color.
+    /// </summary>
+    private global::Windows.UI.Color BoardRowColor(BoardTimelineEntry entry)
+    {
+        var resolve = (Severity severity) => _palette.SeverityColor(severity,
+            widgetOverride: _runtime.Config.FindWidget(entry.WidgetId)?.ColorOverride);
+        if (entry.Gradient is not { } progress)
+        {
+            return resolve(entry.Severity);
+        }
+
+        var (okR, okG, okB) = ToRgb(resolve(Severity.Success));
+        var (warnR, warnG, warnB) = ToRgb(resolve(Severity.Warning));
+        var (errR, errG, errB) = ToRgb(resolve(Severity.Error));
+        var from = progress < 0.5 ? (okR, okG, okB) : (warnR, warnG, warnB);
+        var to = progress < 0.5 ? (warnR, warnG, warnB) : (errR, errG, errB);
+        var t = progress < 0.5 ? progress * 2 : (progress - 0.5) * 2;
+        var (r, g, b) = TimelineGradient.LerpRgb(from, to, t);
+        return SeverityPalette.Rgb(255, r, g, b);
+    }
+
+    /// <summary>Tuple projection helper for TimelineGradient.LerpRgb (alpha is preserved as 255 upstream).</summary>
+    private static (byte R, byte G, byte B) ToRgb(global::Windows.UI.Color color) => (color.R, color.G, color.B);
+
     /// <summary>时间线行（看板主区，方案 A② rail 时间轴）：时刻（右对齐，跨日带日期）+ rail 竖线节点
-     /// （首行线自节点起、末行线止于节点）+ 来源 chip + 摘要；摘要换行不吃横向无限 offer（BUG-2 同根因）。
-     /// 行字号 13/12 大板面重排。单击进 L3，右键 Pin（B-702 口径）。</summary>
+    /// （首行线自节点起、末行线止于节点）+ 来源 chip + 摘要；摘要换行不吃横向无限 offer（BUG-2 同根因）。
+    /// 行字号 13/12 大板面重排。单击进 L3，右键 Pin（B-702 口径）。节点色走 BoardRowColor 渐变口径。</summary>
     private ListViewItem MakeTimelineRow(BoardTimelineEntry entry, bool isFirst = false, bool isLast = false)
     {
-        var severityColor = _palette.SeverityColor(entry.Severity,
-            widgetOverride: _runtime.Config.FindWidget(entry.WidgetId)?.ColorOverride);
+        var severityColor = BoardRowColor(entry);
         var time = new TextBlock
         {
             Text = entry.Time,
