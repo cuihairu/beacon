@@ -2,10 +2,11 @@
 #   场景 A 数量悬浮窗开：GLM 悬浮框必须在桌面（可见 "Beacon Tile" 窗）——全屏 + 6x 近景 +
 #     进度条像素硬断言（底部 4 DIP 条带，2026-10-11 重设计后 bar 为默认）+「NN%」UIA 文本硬断言
 #     （zhipu 连接指 mock /api/monitor/usage/quota/limit → 38% 健康链，不再赌公网/凭据）。
-#   场景 AI 横灌注水桶（AQUA-001 2026-11-15 立、2026-11-17 横向改版）：progressStyle=aquarium 整个
-#     tile=横放水桶，水从左往右灌满全高桶身（水位前沿=竖直线 frontX=进度×桶宽）——
+#   场景 AI 横灌注水桶（AQUA-001 2026-11-15 立、2026-12-05 AQUA-003 横贯流改版）：progressStyle=aquarium 整个
+#     tile=横放水桶，水从左往右灌满全高桶身（水位前沿=竖直线 frontX=进度×桶宽），桶顶横贯正弦波带
+#     composition 横向漂移（经典水面波，浪舌钉在 frontX+波幅）——
 #     三态（20/60/95% ↔ mock p20/p60/error）全高列采样：前沿后方水体 ≥30% 列面积 / 前方空区 ≤2% /
-#     前沿条波峰 ≥4px（振幅 3 DIP 全色下限）+ 逐态全屏/8x 近景截图；
+#     顶带浪舌条 ≥4px（波幅 3 DIP 全色下限）+ 逐态全屏/8x 近景截图；
 #     活水=reduced 档双帧差分 ≥50 校准（G7c 口径，CI 会话不可证则降级 warning 转装机目检）；
 #     off 档静止=双帧差分 ≤2（只在活水可证时拦红，防测量瞎掉的 vacuous 通过）。
 #   场景 B 数量悬浮窗关：桌面零残留窗——硬断言无可见 "Beacon Tile" / "Beacon Pinned"。
@@ -1947,24 +1948,26 @@ catch
     Write-Host "::error::场景 A 断言失败：$($_.Exception.Message)"
 }
 
-# —— 场景 AI：横灌注水桶（AQUA-001 横向改版，2026-11-17 用户令「我说的注水桶应该是横着的」「就是整个就是注水桶」）——
+# —— 场景 AI：横灌注水桶（AQUA-001 横向改版，2026-12-05 AQUA-003 横贯流改版：用户令波层改横向流动）——
 # progressStyle=aquarium：整个 tile=横放水桶，水（档位配色）从左往右灌满全高桶身，水位前沿=竖直线
-# （frontX=进度×桶宽，PinTile.ApplyAquariumGeometry 钳位口径）、前沿双层正弦波（振幅 3 DIP）
-# composition 纵向漂移。旧「12 DIP 底带」断言全废（带已不存在），改全高列采样硬断言链：
+# （frontX=进度×桶宽，PinTile.ApplyAquariumGeometry 钳位口径）、桶顶横贯双层正弦波带（振幅 3-6 DIP，
+# composition 横向漂移=经典水面波；浪舌钉在 frontX+波幅=静态裁剪窗，不随漂移扫掠）。断言链：
 # ① 三态（20/60/95% ↔ mock p20/p60/error 档）逐态：
 #    客户区 32px 高不变（桶不加高 tile）
 #    + 前沿后方 12 DIP 全高列水体色 ≥30% 列面积（水体缺席只剩桶壁回归在此现形，43720846043 同类）
-#    + 前沿前方 8 DIP 全高列水体色 ≤2%（前沿没推进=竖直水位线钉错位置/方向的横向化回归）
-#    + 前沿条 [front+2,+7) 波峰色 ≥4px（领先幅 3 DIP 才有全色像素——波层缺席硬断言，差分 0 两义
-#    降级不洗白缺席回归；43729489131 负 Y 几何 Path 整件不渲染同类）
-#    + 全屏截图 + 后方列/前沿条 8x 近景（acceptance-evidence 取证源）；
+#    + 前沿前方 8 DIP 全高列水体色 ≤2%（前沿没推进=竖直水位线钉错位置/方向的横向化回归；浪舌右缘
+#    =frontX+波幅 ≤frontX+6 DIP，8 DIP 起的全高列恒净，无需避让顶带）
+#    + 顶带浪舌条 [front+2,+7) 波色 ≥4px（波窗右缘≥front+3 保证 [front+2,+3) 恒在全色——波带缺席
+#    硬断言，差分 0 两义降级不洗白缺席回归；43729489131 零面积几何 Path 整件不渲染同类）
+#    + 全屏截图 + 后方列/浪舌条 8x 近景（acceptance-evidence 取证源）；
 # ② 活水校准：reduced 档双帧差分 ≥50（G7c 呼吸灯同阈值口径）=「帧差分测量本会话可证」；测不出=
 #    Composition 属性动画本 CI 会话不可证（G7c 同款裁决）→ 降级 warning 转装机目检，不拦红；
 # ③ off 档静止：双帧差分 ≤2——只在②可证时才硬断言（测量校准失败时 0 差分无从归因，防 vacuous 通过）。
 try
 {
     # 桶身相对 DIP 裁剪（横灌版）：xDip/widthDip 自客户区左缘起算（root 左 Padding=10 DIP，桶身占
-    # [10, 客户宽−10]），高=客户区全高——竖直前沿使「带」失去意义，断言全走全高列/桶身板采样
+    # [10, 客户宽−10]），高=客户区全高——顶带浪舌与全高列断言都吃全高裁剪（浪舌在顶 16 DIP 内、
+    # 「前沿+8 无水」门吃全高列=浪舌越界同样现形）
     function New-AquariumCrop([IntPtr] $hwnd, [int] $xDip, [int] $widthDip)
     {
         $s = [WinEnum]::DpiScaleOf($hwnd)
@@ -2013,8 +2016,8 @@ try
         {
             throw "断言失败（场景 AI $stage）：前沿后方（front−12 DIP）全高列水体色像素 $behindWater（期望 ≥$minWater）——水体缺席只剩桶壁（run 43720846043 逐行采样实证的同款回归：water/wave 构建期 Collapsed 未翻开）"
         }
-        # ② 前沿前方 8 DIP 全高列：水体色 ≤2% 列面积（水体矩形右缘=frontX、波峰领先幅 3 DIP 都够不到；
-        # 列内若被越过=水位线钉错位置/方向的横向化回归）。文字/读数非档位色不干扰
+        # ② 前沿前方 8 DIP 全高列：水体色 ≤2% 列面积（水体矩形右缘=frontX、浪舌右缘=frontX+波幅≤6 DIP
+        # 都够不到 +8 起；列内若被越过=水位线/浪舌钉错位置/方向的横向化回归）。文字/读数非档位色不干扰
         $ahead = New-AquariumCrop $hwnd ($front + 8) 3
         $aheadWater = Count-ColorPixels $ahead $r $g $b 45
         $maxWater = [Math]::Floor($ahead.Width * $ahead.Height * 0.02)
@@ -2023,17 +2026,18 @@ try
         {
             throw "断言失败（场景 AI $stage）：前沿前方（front+8 DIP）全高列水体色像素 $aheadWater（期望 ≤$maxWater）——水漫过前沿（横灌方向/钳位回归，frontX 应=floor(桶宽×$fraction)）"
         }
-        # ③ 前沿条 [front+2, front+7)：波峰领先幅 3 DIP 的全色像素带（镜像 ±1px 与水体矩形右缘
-        # ≤front+1 都够不到 +2 起）——波层缺席硬断言，静止档同样在场（off 是静止不是缺席）
+        # ③ 顶带浪舌条 [front+2, front+7)：波窗（右缘=frontX+波幅≥front+3）盖住 [front+2,+3) 的全色
+        # 像素带（AQUA-003 横贯流：浪舌钉死不随漂移扫掠，覆盖恒定无需重试）——波带缺席硬断言，静止档
+        # 同样在场（off 是静止不是缺席）
         $wave = New-AquariumCrop $hwnd ($front + 2) 5
         $waveWater = Count-ColorPixels $wave $r $g $b 45
         Save-Zoom $wave "AI-aquarium-$stage-front.png" 8
         $wave.Dispose()
         if ($waveWater -lt 4)
         {
-            throw "断言失败（场景 AI $stage）：前沿条（front+2..+7 DIP）波峰色像素 $waveWater（期望 ≥4，振幅 3 DIP 领先沿全色下限）——波层缺席（负 Y/负 X 几何 Path 整件不渲染回归，43729489131 同款；双帧差分 0 两义，缺席由此条拦）"
+            throw "断言失败（场景 AI $stage）：顶带浪舌条（front+2..+7 DIP）波色像素 $waveWater（期望 ≥4，波窗右缘 front+波幅 领先沿全色下限）——波带/波窗缺席（构建期 Collapsed 未翻/零面积几何 Path 整件不渲染回归，43720846043/43729489131 同款；双帧差分 0 两义，缺席由此条拦）"
         }
-        Write-Host "场景 AI $stage 列采样：后方水体 $behindWater/$minWater+，前方空区 $aheadWater/$maxWater−，前沿波峰 $waveWater/4+（front=$front px）"
+        Write-Host "场景 AI $stage 列采样：后方水体 $behindWater/$minWater+，前方空区 $aheadWater/$maxWater−，顶带浪舌 $waveWater/4+（front=$front px）"
     }
 
     # 摘要「已用 NN%」打头（主窗=最高窗，mock 形状同 38 链）——轮询等模式档被下一个 ci tick 拾取
@@ -2084,7 +2088,7 @@ try
     Assert-ClientHeight $aiTile (ExpectedRowPx $aiTile) "场景 AI"
     Assert-AquariumColumns $aiTile 0.20 87 201 155 "20" # 20% fill=正常档=组件 severity 色（v2 success 绿 #57c99b）
     Save-FullScreenshot "AI-aquarium-20-full.png"
-    Write-Host "场景 AI 20% 态通过：前沿后方全高列=绿、前方空区、波峰在场（AI-aquarium-20-*-png 8x 近景 + 全屏）"
+    Write-Host "场景 AI 20% 态通过：前沿后方全高列=绿、前方空区、顶带浪舌在场（AI-aquarium-20-*-png 8x 近景 + 全屏）"
 
     # 60% 中位档 + 活水校准（双帧差分，G7c 呼吸灯口径）
     Set-Content -Path $aiModeFile -Value "p60" -Encoding ASCII
@@ -2102,14 +2106,14 @@ try
     if ($aiMotionDiff -ge 50)
     {
         $aiMotionProvable = $true
-        Write-Host "场景 AI 活水断言通过：reduced 档双帧差分 $aiMotionDiff px（≥50，波纹纵向漂移可见）"
+        Write-Host "场景 AI 活水断言通过：reduced 档双帧差分 $aiMotionDiff px（≥50，波带横贯漂移可见）"
     }
     else
     {
         Write-Host "::warning::场景 AI reduced 档双帧差分仅 $aiMotionDiff px——Composition 属性动画本 CI 会话不可证（G7c 呼吸灯同款裁决），活水观感转装机目检；波层在场已由列采样硬断言，off 档静止硬断言随之失效（测量校准失败）"
     }
     Save-FullScreenshot "AI-aquarium-60-full.png"
-    Write-Host "场景 AI 60% 态通过：前沿=60% 桶宽（列采样）+ 波峰在场"
+    Write-Host "场景 AI 60% 态通过：前沿=60% 桶宽（列采样）+ 顶带浪舌在场"
 
     # 95% 高位档（复用 error 链，BarFillColor ≥98 才翻红——95% 仍是 warning 档位色，观感见截图）
     Set-Content -Path $aiModeFile -Value "error" -Encoding ASCII
@@ -2117,7 +2121,7 @@ try
     Start-Sleep -Seconds 2
     Assert-AquariumColumns $aiTile 0.95 227 169 77 "95" # 95% fill=warning 档位色（ProgressTiers ≥0.8 <0.98 → Warning，非 severity 红）
     Save-FullScreenshot "AI-aquarium-95-full.png"
-    Write-Host "场景 AI 95% 态通过：前沿=95% 桶宽（列采样）+ 波峰在场"
+    Write-Host "场景 AI 95% 态通过：前沿=95% 桶宽（列采样）+ 顶带浪舌在场"
 
     # off 档静止：重启（motion mode 构造期读档，同动效档口径），双帧差分 ≤2
     Set-Content -Path $aiModeFile -Value "p60" -Encoding ASCII
@@ -2160,7 +2164,7 @@ try
     Save-FullScreenshot "AI-aquarium-off-full.png"
     Remove-Item $aiModeFile -Force -ErrorAction SilentlyContinue
     Stop-Beacon
-    Write-Host "场景 AI 通过：横灌三态（20/60/95%）前沿列采样+波峰在场+逐态截图，活水/静止差分证据已存"
+    Write-Host "场景 AI 通过：横灌三态（20/60/95%）前沿列采样+顶带浪舌在场+逐态截图，活水/静止差分证据已存"
 }
 catch
 {

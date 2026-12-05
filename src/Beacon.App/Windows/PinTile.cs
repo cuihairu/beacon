@@ -40,9 +40,10 @@ internal sealed class PinTile
 
     // —— 横灌注水桶（AQUA-001 横向改版，2026-11-17 用户令「我说的注水桶应该是横着的」「就是整个就是注水桶」）——
     // 整个 tile 本身=横放的水桶：水（档位配色）从左往右灌满全高桶身，水位前沿=竖直线（frontX=进度×桶宽），
-    // 前沿双层正弦波（Core AquariumWave 折线轴交换）composition 纵向漂移出活水感。波幅按桶高度自适应
+    // 桶顶横贯双层正弦波带（Core AquariumWave 折线直落几何，AQUA-003 经典水面波）composition 横向漂移出
+    // 活水感。波幅按桶高度自适应
     // clamp(桶高/8, 3, 6) DIP（下限 3=CI 列采样波峰可证下限）、周期按桶宽自适应 clamp(桶宽/3, 28, 56)
-    // DIP，漂移 2.2s/3.4s 一周期（AQUA-002 提速），另加 1 DIP 高光线 6s 间歇扫过；motion off 档全静止
+    // DIP，漂移 2.2s/3.4s 一周期（AQUA-002 提速），另加 1 DIP 高光竖线 6s 间歇左→右扫过；motion off 档全静止
     // （B-707 纪律，Core WavesAnimate 门）。
     private const double AquariumWaveSkirtDips = 4; // 波形裙边（没入水体侧，盖住与水体的接缝，trough 1.6 DIP 内无漏缝）
 
@@ -250,6 +251,7 @@ internal sealed class PinTile
     private global::Microsoft.UI.Xaml.Shapes.Path _waveBack = null!;
     private global::Microsoft.UI.Xaml.Shapes.Path _waveFront = null!;
     private Rectangle _waveGlint = null!; // AQUA-002：1 DIP 水面高光线（6s 间歇扫过，composition 内插）
+    private Grid _wavePane = null!; // AQUA-003：波层静态裁剪窗（宽=已灌宽+波幅）——浪舌钉在前沿+波幅处，漂移两端全裁=覆盖无缝
     private double _frontPeriod = AquariumWave.FrontPeriodDips; // 自适应周期工作值（ApplyAquariumGeometry 按桶宽重算）
     private double _frontAmp = AquariumWave.FrontAmplitudeDips; // 自适应振幅工作值（按桶高重算；StartWaves 漂移行程与之同源）
     private double _glintTravel; // 高光扫过行程=桶高（ApplyAquariumGeometry 实测赋值；0=未测量不启动）
@@ -442,31 +444,43 @@ internal sealed class PinTile
             Visibility = Visibility.Collapsed,
         };
         // 波层（pool Path 同款已证形态：显式宽高 + 全非负几何 + 零变换——负 Y 几何/无 Height 的 Path
-        // 在 CI 实证整件不渲染，43729489131）。位置烘进几何（前沿随 fraction 重建即到）；漂移只走
-        // composition Offset.Y（off 档不启动=静止；CI 会话不可证时波形静止在场，观感转装机目检）。
+        // 在 CI 实证整件不渲染，43729489131）。AQUA-003 横贯流：波带=横贯条骑桶顶（经典水面波），带形
+        // 随已灌宽/fraction 重建即到；漂移只走 composition Offset.X（off 档不启动=静止；CI 会话不可证时
+        // 波形静止在场，观感转装机目检）。可见性单点门在 _wavePane（子件恒 Visible，窗收=整组随隐——
+        // 43720846043 同课：只翻外层不翻子件=桶里只剩桶壁，故门收在唯一外层、子件不再各自收）。
         _waveBack = new global::Microsoft.UI.Xaml.Shapes.Path
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             Opacity = 0.45,
-            Visibility = Visibility.Collapsed,
         };
         _waveFront = new global::Microsoft.UI.Xaml.Shapes.Path
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Visibility = Visibility.Collapsed,
         };
-        // AQUA-002 水面高光：1 DIP 横亮线骑在水面上，随波纵向扫过、6s 间歇（其余时间 Opacity 0 隐没）。
-        // 宽度=水体已灌宽（ApplyAquariumGeometry 同步），白色低透明不抢进度色。构建期 Collapsed 同波层。
+        // AQUA-003 水面高光：1 DIP 竖亮线骑在已灌宽内从左向右扫过、6s 间歇（其余时间 Opacity 0 隐没）。
+        // 高度=桶全高（ApplyAquariumGeometry 同步），白色低透明不抢进度色（可见性同随波窗门）。
         _waveGlint = new Rectangle
         {
-            Height = 1,
+            Width = 1,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             Fill = new SolidColorBrush(SeverityPalette.Rgb(150, 255, 255, 255)),
+        };
+        // AQUA-003 波层裁剪窗：波带横贯漂移（跨度=窗宽+周期），浪舌（带右缘越过前沿的露出段）必须钉在
+        // 前沿+波幅处——裁剪窗是静态面，composition Offset 动的是窗内子件、窗不动，漂移两端（整整一个
+        // 周期）全落在窗外=覆盖恒满、循环点无回跳（带右缘裸奔会在循环点瞬移一个周期；竖版两端靠桶身
+        // Host 裁同理，43963531775）。WinUI Clip 只收 RectangleGeometry（8b94469 同口径）。
+        _wavePane = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
             Visibility = Visibility.Collapsed,
         };
+        _wavePane.Children.Add(_waveBack);
+        _wavePane.Children.Add(_waveFront);
+        _wavePane.Children.Add(_waveGlint); // 最上层：高光压波面
         _aquariumHost = new Grid
         {
             IsHitTestVisible = false, // 纯装饰层：不吃输入（tile 点击面归主行）
@@ -474,9 +488,7 @@ internal sealed class PinTile
         };
         _aquariumHost.Children.Add(_aquariumTrack);
         _aquariumHost.Children.Add(_aquariumWater);
-        _aquariumHost.Children.Add(_waveBack);
-        _aquariumHost.Children.Add(_waveFront);
-        _aquariumHost.Children.Add(_waveGlint); // 最上层：高光压波面
+        _aquariumHost.Children.Add(_wavePane);
 
         var grid = ComponentLayout.Columns(DesignTokens.Spacing(6, _palette.Density), GridLength.Auto, GridLength.Auto,
             new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto);
@@ -726,7 +738,7 @@ internal sealed class PinTile
     ///   （≥80% warning、≥98% error 红——用户「满了就变成另一颜色」），推进平滑过渡；
     /// ② pool（可选，显式选择）——16DIP 圆池水位=进度（Path 圆弓形=水位线以下整块），满格变 severity 色；
     /// ③ aquarium（可选，显式选择）——整个 tile=横放水桶：水从左往右灌满全高桶身，水位前沿=竖直线
-    ///   （frontX=进度×桶宽）、前沿双层正弦波活水（composition 纵向漂移，off 档静止），档位配色同 bar；
+    ///   （frontX=进度×桶宽）、桶顶横贯双层正弦波带活水（AQUA-003 composition 横向漂移，off 档静止），档位配色同 bar；
     /// ④ percent——「NN%」静态文本常驻（动画+文字双通道，截图/肉眼硬口径，永远可读）。
     /// 无进度语义的类型全收（value 已带可读量）。</summary>
     private void UpdateProgress(WidgetState state, global::Windows.UI.Color color)
@@ -761,8 +773,8 @@ internal sealed class PinTile
         }
         else if (_aquariumMode)
         {
-            // ③ aquarium 路径（AQUA-001 横向版）：桶身显形，水从左往右灌（frontX=进度×桶宽，
-            // 档位配色 BarFillColor 同 bar 合流），波纹纵向漂移（off 档 StartWaves 内部直接不启动=静止）；池收
+            // ③ aquarium 路径（AQUA-003 横贯流版）：桶身显形，水从左往右灌（frontX=进度×桶宽，
+            // 档位配色 BarFillColor 同 bar 合流），波带横向漂移（off 档 StartWaves 内部直接不启动=静止）；池收
             CollapseBar();
             _waveHost.Visibility = Visibility.Collapsed;
             var fill = BarFillColor(fraction, color);
@@ -770,12 +782,10 @@ internal sealed class PinTile
             _waveFront.Fill = new SolidColorBrush(fill);
             _waveBack.Fill = new SolidColorBrush(fill);
             _aquariumTrack.Visibility = Visibility.Visible;
-            // 水体与双层波逐件翻开（构建期 Collapsed，只翻 host/track=桶里只剩桶壁——run 43720846043
+            // 水体与波窗逐件翻开（构建期 Collapsed，只翻 host/track=桶里只剩桶壁——run 43720846043
             // 三态带像素逐行采样实证：12 行全 (62,72,91) 零水体。host 收时子件随隐，显形须逐件翻）
             _aquariumWater.Visibility = Visibility.Visible;
-            _waveBack.Visibility = Visibility.Visible;
-            _waveFront.Visibility = Visibility.Visible;
-            _waveGlint.Visibility = Visibility.Visible;
+            _wavePane.Visibility = Visibility.Visible;
             _aquariumHost.Visibility = Visibility.Visible;
             _aquariumFraction = fraction;
             ApplyAquariumGeometry(
@@ -830,17 +840,18 @@ internal sealed class PinTile
         }
     }
 
-    /// <summary>波纹漂移起停（AQUA-001 横向版，漂移轴=纵向沿前沿流动）：off 档 StartRipple 内部直接
-    /// 不启动（静止）；运行标记幂等，SuspendMotion（收起态省电）与 CollapseAquarium 走同一 Stop。</summary>
+    /// <summary>波纹漂移起停（AQUA-003 横贯流，漂移轴=横向 Offset.X，经典水面波沿桶顶行进）：off 档
+    /// StartRipple 内部直接不启动（静止）；运行标记幂等，SuspendMotion（收起态省电）与 CollapseAquarium
+    /// 走同一 Stop。</summary>
     private void StartWaves()
     {
         if (_aquariumWavesRunning)
         {
             return;
         }
-        _motion.StartRipple(_waveFront, _frontPeriod, forward: false, vertical: true); // 行程=一个自适应周期（无缝循环）
-        _motion.StartRipple(_waveBack, AquariumWave.BackPeriodDips, forward: true, vertical: true); // 反向+异周期=视差活水
-        _motion.StartGlint(_waveGlint, _glintTravel); // AQUA-002：高光随波轴间歇扫过（off 档内部不启动）
+        _motion.StartRipple(_waveFront, _frontPeriod, forward: false); // 行程=一个自适应周期（X 平移无缝循环）
+        _motion.StartRipple(_waveBack, AquariumWave.BackPeriodDips, forward: true); // 反向+异周期=视差活水
+        _motion.StartGlint(_waveGlint, _glintTravel); // AQUA-003：高光竖线左→右横扫已灌宽（off 档内部不启动）
         _aquariumWavesRunning = true;
     }
 
@@ -850,19 +861,18 @@ internal sealed class PinTile
         {
             return;
         }
-        _motion.StopRipple(_waveFront, vertical: true);
-        _motion.StopRipple(_waveBack, vertical: true);
+        _motion.StopRipple(_waveFront);
+        _motion.StopRipple(_waveBack);
         _motion.StopGlint(_waveGlint);
         _aquariumWavesRunning = false;
     }
 
-    /// <summary>注水桶几何（AQUA-001 横向版，bar 同口径防抖）：桶身=容器实测全高全宽，水从左往右灌
+    /// <summary>注水桶几何（AQUA-003 横贯流版，bar 同口径防抖）：桶身=容器实测全高全宽，水从左往右灌
     /// ——已灌宽=fraction×桶宽（≥2 DIP 保底可辨，Storyboard 平滑过渡 off 档瞬时），水位前沿=竖直线
-    /// frontX=已灌宽。波层=竖直前沿条：路径局部 X=位移（+A+skirt 平移进非负域），局部 Y=前沿纵向
-    /// 位置（Core Crest 以跨度=桶高+漂移周期采样，轴交换在 VerticalWaveFigure）；Margin=
-    /// (frontX−A−skirt, 0)——领先沿绝对位=frontX+位移恰绕前沿线振荡（43738359562 教训同源：定位烘进
-    /// 几何会把整条波淹没进同色水体）。Host 裁到桶身矩形——波层纵向行程与横向领先幅全裁
-    /// （RectangleGeometry 唯一合法 Clip）。</summary>
+    /// frontX=已灌宽。波层=横贯水面带（经典水面波）：上缘贴桶顶（skirt 融入水体盖 AA 缝），下缘=
+    /// 正弦波沿（Core Crest 直接落几何不轴交换），局部 Y=位移+A+skirt 全非负且波谷不触顶；波带装在
+    /// 静态裁剪窗（宽=已灌宽+波幅，浪舌钉死 frontX+波幅、不随漂移扫掠），跨度=窗宽+漂移周期（X 平移
+    /// 一周期波形与覆盖同重合=无缝循环无回跳）。Host 裁到桶身矩形（RectangleGeometry 唯一合法 Clip）。</summary>
     private void ApplyAquariumGeometry(double innerWidth, double innerHeight)
     {
         if (_aquariumHost is null || _aquariumHost.Visibility != Visibility.Visible
@@ -904,52 +914,64 @@ internal sealed class PinTile
             storyboard.Begin();
         }
 
-        // 波形重建（点数 ~40，重建廉价；前沿/桶高随 SizeChanged/fraction 重放同到）：Core 周期对齐
-        // 采样（末点落周期整倍数且 ≥跨度=桶高+周期）→ 纵向平移一周期波形自重合=无缝循环。几何局部
-        // X=位移+A+skirt 全非负（pool「显式宽高+非负几何」同口径），前沿定位走 Margin=frontX−A−skirt
-        // ——领先沿绝对位=frontX+位移恰绕前沿线振荡。漂移=composition Offset.Y 平移 [0,−P]（前层）/
-        // [−P,0]（后层反向）全程覆盖前沿纵向。
-        // AQUA-002 自适应：波幅 clamp(桶高/8, 3, 6)、周期 clamp(桶宽/3, 28, 56)——桶度量驱动波感，
-        // 下限 3 守 CI 列采样可证性。工作值落字段：StartWaves 漂移行程必须与本几何同周期（无缝循环）。
+        // 波窗与波形重建（AQUA-003 横贯流；已灌宽/桶度量随 SizeChanged/fraction 重放同到，重建廉价）：
+        // 裁剪窗=已灌宽+波幅（空桶 0=整窗关死无水无浪），浪舌右缘钉死在 frontX+波幅（静态 Clip 不随波
+        // 动；波幅=波峰领先沿物理上限，「前沿+8 DIP 无水」门与顶带浪舌条断言都以此定位）。
+        // 波带跨度=窗宽+漂移周期（Core 周期对齐采样，末点落周期整倍数）→ 平移一周期波形与覆盖同时
+        // 自重合=无缝循环（窗两端把行程余量全裁掉，循环点无回跳）。几何局部 Y=位移+A+skirt 全非负
+        // （pool「显式宽高+非负几何」同口径），波带骑桶顶走 Margin=(0,0)；漂移=composition Offset.X
+        // 平移 [0,−P]（前层）/[−P,0]（后层），反向+异周期=视差活水。
+        // AQUA-002 自适应沿用：波幅 clamp(桶高/8, 3, 6)、周期 clamp(桶宽/3, 28, 56)——桶度量驱动波感，
+        // 下限 3 守 CI 顶带采样可证性（窗右缘≥front+3 → 浪舌条 [front+2,+3) 恒有全色列）。
+        // 工作值落字段：StartWaves 漂移行程必须与本几何同周期（无缝循环）。
         _frontAmp = AquariumWave.AdaptiveAmplitudeDips(tankHeight);
         _frontPeriod = AquariumWave.AdaptivePeriodDips(tankWidth);
-        _glintTravel = tankHeight;
-        _waveGlint.Width = Math.Max(fillWidth, 0); // 高光骑在已灌水面上（空桶宽 0=不可见）
+        var waveWindow = fillWidth <= 0 ? 0 : fillWidth + _frontAmp; // 裁剪窗宽（浪舌=波幅，空桶=0 关死）
+        _wavePane.Width = waveWindow;
+        _wavePane.Height = tankHeight;
+        _wavePane.Clip = new RectangleGeometry
+        {
+            Rect = new global::Windows.Foundation.Rect(0, 0, waveWindow, tankHeight),
+        };
+        _glintTravel = Math.Max(fillWidth, 0); // AQUA-003：高光竖线横扫行程=已灌宽（空桶 0=不启动）
+        _waveGlint.Width = 1; // 竖亮线从左向右扫（旧顶到底轴作废）
+        _waveGlint.Height = tankHeight;
         var frontCrest = AquariumWave.Crest(
-            tankHeight + _frontPeriod, _frontPeriod, _frontAmp, phaseTurns: 0);
-        _waveFront.Width = 2 * _frontAmp + AquariumWaveSkirtDips;
-        _waveFront.Height = frontCrest[^1].X; // 轴交换：crest 的 X（前沿纵向位置）落路径局部 Y 域
-        _waveFront.Margin = new Thickness(frontX - _frontAmp - AquariumWaveSkirtDips, 0, 0, 0);
-        _waveFront.Data = VerticalWaveFigure(frontCrest, _frontAmp);
+            waveWindow + _frontPeriod, _frontPeriod, _frontAmp, phaseTurns: 0);
+        _waveFront.Width = frontCrest[^1].X; // 跨度=窗宽+周期（末点周期对齐，X 平移一周期覆盖+波形同重合）
+        _waveFront.Height = 2 * _frontAmp + AquariumWaveSkirtDips;
+        _waveFront.Margin = new Thickness(0, 0, 0, 0);
+        _waveFront.Data = HorizontalWaveFigure(frontCrest, _frontAmp);
         var backCrest = AquariumWave.Crest(
-            tankHeight + AquariumWave.BackPeriodDips, AquariumWave.BackPeriodDips, AquariumWave.BackAmplitudeDips, AquariumWave.BackPhaseTurns);
-        _waveBack.Width = 2 * AquariumWave.BackAmplitudeDips + AquariumWaveSkirtDips;
-        _waveBack.Height = backCrest[^1].X;
-        _waveBack.Margin = new Thickness(frontX - AquariumWave.BackAmplitudeDips - AquariumWaveSkirtDips, 0, 0, 0);
-        _waveBack.Data = VerticalWaveFigure(backCrest, AquariumWave.BackAmplitudeDips);
+            waveWindow + AquariumWave.BackPeriodDips, AquariumWave.BackPeriodDips, AquariumWave.BackAmplitudeDips, AquariumWave.BackPhaseTurns);
+        _waveBack.Width = backCrest[^1].X;
+        _waveBack.Height = 2 * AquariumWave.BackAmplitudeDips + AquariumWaveSkirtDips;
+        _waveBack.Margin = new Thickness(0, 0, 0, 0);
+        _waveBack.Data = HorizontalWaveFigure(backCrest, AquariumWave.BackAmplitudeDips);
     }
 
-    /// <summary>竖直前沿波形 PathGeometry（Core AquariumWave 折线轴交换 → XAML 几何，PoolGeometry 同
-    /// 纪律：折线零歧义）。crest 的 X=前沿纵向位置 → 路径局部 Y；crest 的 Y=位移 → 局部 X+amplitudeDips
-    /// +skirt 平移进非负域（负 X 几何配 Pool 已证形态风险不做）。右缘=正弦前沿（领先沿），左缘=前沿线
-    /// 左 skirt 深度直线（没入水体侧，盖住与水体的接缝）；纵向两端落在漂移行程带外（Clip 裁掉）。</summary>
-    private static Geometry VerticalWaveFigure((double X, double Y)[] crest, double amplitudeDips)
+    /// <summary>横贯水面波形 PathGeometry（AQUA-003：Core AquariumWave 折线直接落 XAML 几何不再轴交换，
+    /// PoolGeometry 同纪律：折线零歧义）。crest 的 X=横向位置 → 路径局部 X；crest 的 Y=位移 → 局部
+    /// Y+amplitudeDips+skirt 平移进非负域（波谷仍留 skirt 深度不触顶）。下缘=正弦波沿（经典水面波），
+    /// 上缘=桶顶直线（skirt 深度融入水体侧，盖住波形与水体的 AA 接缝）；横向两端落在漂移行程带外
+    /// （Clip 裁掉）。</summary>
+    private static Geometry HorizontalWaveFigure((double X, double Y)[] crest, double amplitudeDips)
     {
-        double LocalX(double displacement) => displacement + amplitudeDips + AquariumWaveSkirtDips;
+        double LocalY(double displacement) => displacement + amplitudeDips + AquariumWaveSkirtDips;
         var figure = new PathFigure
         {
-            StartPoint = new global::Windows.Foundation.Point(LocalX(crest[0].Y), crest[0].X),
+            StartPoint = new global::Windows.Foundation.Point(crest[0].X, LocalY(crest[0].Y)),
             IsClosed = true,
         };
         for (var i = 1; i < crest.Length; i++)
         {
-            figure.Segments.Add(new LineSegment { Point = new global::Windows.Foundation.Point(LocalX(crest[i].Y), crest[i].X) });
+            figure.Segments.Add(new LineSegment { Point = new global::Windows.Foundation.Point(crest[i].X, LocalY(crest[i].Y)) });
         }
+        // 上缘：波沿末端直上桶顶、沿桶顶直线折回起点——填充域盖住波形与水体的 AA 接缝（skirt 侧）
         var last = crest[^1];
         var first = crest[0];
-        // 裙边：前沿线左移 skirt 深度（水体侧）沿纵向两端直落——填充域盖住 crest 与水体的接缝
-        figure.Segments.Add(new LineSegment { Point = new global::Windows.Foundation.Point(0, last.X) });
-        figure.Segments.Add(new LineSegment { Point = new global::Windows.Foundation.Point(0, first.X) });
+        figure.Segments.Add(new LineSegment { Point = new global::Windows.Foundation.Point(last.X, 0) });
+        figure.Segments.Add(new LineSegment { Point = new global::Windows.Foundation.Point(first.X, 0) });
         var geometry = new PathGeometry();
         geometry.Figures.Add(figure);
         return geometry;

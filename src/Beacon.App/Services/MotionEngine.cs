@@ -54,12 +54,11 @@ internal sealed class MotionEngine
     /// <summary>装饰性循环动画放行门（水族箱波纹用）：motion 显式 off=静止（B-707 纪律），其余放行。</summary>
     public bool WavesAllowed => ProgressStyles.WavesAnimate(_config.App.Appearance.Motion.Mode);
 
-    /// <summary>水族箱波纹漂移（AQUA-001）：波形路径长=行程跨度+travelDips（一个周期），匀速平移整周期即
-    /// 无缝循环。composition 线程驱动（不占 UI 线程帧预算），时长随 intensity（慢频率，用户令「不抢眼」），
-    /// off 档直接不启动（静止——Core WavesAnimate 门）。horizontal 档平移 Offset.X（水面横漂，rightward
-    /// 定向）；vertical 档平移 Offset.Y（竖直前沿波沿前沿纵向流动，forward=向下）——2026-11-17 横灌改版
-    /// （用户令「整个就是注水桶」）后波层走竖直前沿。</summary>
-    public void StartRipple(UIElement element, double travelDips, bool forward, bool vertical = false)
+    /// <summary>水族箱波纹漂移（AQUA-001，AQUA-003 改横贯流）：波形路径宽=行程跨度+travelDips（一个周期），
+    /// 匀速平移整周期即无缝循环。composition 线程驱动（不占 UI 线程帧预算），时长随 intensity（慢频率，
+    /// 用户令「不抢眼」），off 档直接不启动（静止——Core WavesAnimate 门）。平移轴=Offset.X（经典水面波：
+    /// 波沿贴桶顶横向行进，forward=反向漂移造视差；2026-11-17 竖直前沿的 Offset.Y 轴随横贯流改版退役）。</summary>
+    public void StartRipple(UIElement element, double travelDips, bool forward)
     {
         if (!WavesAllowed || travelDips <= 0)
         {
@@ -76,7 +75,7 @@ internal sealed class MotionEngine
             // AQUA-002: durations live in Core AquariumWave single source (front 2200 / back 3400;
             // forward=后层反向), speed-up from 3800/5400 for a livelier water feel
             drift.Duration = TimeSpan.FromMilliseconds((forward ? AquariumWave.BackDriftMilliseconds : AquariumWave.FrontDriftMilliseconds) * Intensity);
-            visual.StartAnimation(vertical ? "Offset.Y" : "Offset.X", drift);
+            visual.StartAnimation("Offset.X", drift); // AQUA-003 横贯流：波带横向平移一个周期无缝循环
         }
         catch
         {
@@ -84,9 +83,9 @@ internal sealed class MotionEngine
         }
     }
 
-    /// <summary>水面高光扫过（BEACON-AQUA-002）：1 DIP 亮线随波漂移轴扫过水面，6s 间歇循环——
-    /// 扫过只占周期前段，其余时间 Opacity 归 0 隐没。composition 标量关键帧线性内插；时长随 intensity，
-    /// off 档不启动=静止（同 StartRipple 门）。动画失败静默降级（高光不出现，水面照常）。</summary>
+    /// <summary>水面高光扫过（BEACON-AQUA-002，AQUA-003 改横扫）：1 DIP 竖亮线骑在已灌宽上从左向右扫过
+    /// 水面，6s 间歇循环——扫过只占周期前段，其余时间 Opacity 归 0 隐没。composition 标量关键帧线性内插；
+    /// 时长随 intensity，off 档不启动=静止（同 StartRipple 门）。动画失败静默降级（高光不出现，水面照常）。</summary>
     public void StartGlint(UIElement element, double travelDips)
     {
         if (!WavesAllowed || travelDips <= 0)
@@ -100,11 +99,11 @@ internal sealed class MotionEngine
             var cycle = TimeSpan.FromMilliseconds(AquariumWave.HighlightCycleMilliseconds * Intensity);
             var sweep = compositor.CreateScalarKeyFrameAnimation();
             sweep.InsertKeyFrame(0.0f, 0f);
-            sweep.InsertKeyFrame(0.22f, (float)travelDips); // 前段完成一次扫过（顶→底，其余时间停在带外）
+            sweep.InsertKeyFrame(0.22f, (float)travelDips); // 前段完成一次扫过（左→右横扫，其余时间停在带外）
             sweep.InsertKeyFrame(1.0f, (float)travelDips);
             sweep.Duration = cycle;
             sweep.IterationBehavior = AnimationIterationBehavior.Forever;
-            visual.StartAnimation("Offset.Y", sweep); // 波沿纵向流动，高光同轴掠过水面
+            visual.StartAnimation("Offset.X", sweep); // AQUA-003：高光竖线与水体推进同向（左→右）掠过水面
             var fade = compositor.CreateScalarKeyFrameAnimation();
             fade.InsertKeyFrame(0.0f, 0f);
             fade.InsertKeyFrame(0.05f, 0.8f); // 快速浮现
@@ -126,7 +125,7 @@ internal sealed class MotionEngine
         try
         {
             var visual = ElementCompositionPreview.GetElementVisual(element);
-            visual.StopAnimation("Offset.Y");
+            visual.StopAnimation("Offset.X");
             visual.StopAnimation("Opacity");
             visual.Opacity = 0f;
         }
@@ -136,13 +135,13 @@ internal sealed class MotionEngine
         }
     }
 
-    /// <summary>停波纹漂移（收起态/切档/无进度）：Offset 归布局值（HorizontalAlignment=Left → 0），波形定格。</summary>
-    public void StopRipple(UIElement element, bool vertical = false)
+    /// <summary>停波纹漂移（收起态/切档/无进度）：Offset.X 归布局值（HorizontalAlignment=Left → 0），波形定格。</summary>
+    public void StopRipple(UIElement element)
     {
         try
         {
             var visual = ElementCompositionPreview.GetElementVisual(element);
-            visual.StopAnimation(vertical ? "Offset.Y" : "Offset.X");
+            visual.StopAnimation("Offset.X");
         }
         catch
         {

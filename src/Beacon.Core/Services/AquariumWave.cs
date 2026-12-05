@@ -1,10 +1,11 @@
 namespace Beacon.Core.Services;
 
 /// <summary>
-/// 水族箱波纹几何（AQUA-001）：水面 = 正弦折线（PoolGeometry 同纪律——贝塞尔方向歧义在 CI 才现形，
-/// 折线零歧义且 Linux 可单测）。两层波相位错开叠加出活水感；波形以周期 P 平移后与原波形重合，
-/// 所以路径宽 = 通栏宽 + P、动画只漂移 −P 即无缝循环（App 侧消费本函数生成 XAML PathGeometry）。
-/// Y 向下为正（XAML 同向）；y = A·sin(2πx/P + 2π·phase)。
+/// 水族箱波纹几何（AQUA-001，AQUA-003 改横贯流）：水面 = 正弦折线（PoolGeometry 同纪律——贝塞尔方向
+/// 歧义在 CI 才现形，折线零歧义且 Linux 可单测）。两层波相位错开叠加出活水感；波形以周期 P 平移后与
+/// 原波形重合，所以路径宽 = 水面宽 + P、动画只漂移 −P 即无缝循环（App 侧消费本函数生成 XAML
+/// PathGeometry）。坐标系与 XAML 直接同向（横贯流后不再轴交换）：X=横向位置、Y=竖直位移向下为正；
+/// y = A·sin(2πx/P + 2π·phase)。
 /// </summary>
 public static class AquariumWave
 {
@@ -52,12 +53,13 @@ public static class AquariumWave
 
     /// <summary>自适应振幅（DIP）：amp = clamp(tileH/8, 3, 6)——桶越高波幅越大、上限封顶不抢眼，
     /// 下限 3 守 CI 列采样可证性（BEACON-AQUA-002；spec 原值 2 被可证性要求抬到 3）。
-    /// tileH 取波形所在桶的纵向跨度（横灌后波沿纵向起伏）。</summary>
+    /// tileH 取水面带所在桶的竖直跨度（AQUA-003 横贯流：波幅=波沿竖直起伏深度）。</summary>
     public static double AdaptiveAmplitudeDips(double tileHeightDips)
         => Math.Clamp(tileHeightDips / 8.0, AmplitudeFloorDips, AmplitudeCeilingDips);
 
     /// <summary>自适应周期（DIP）：P = clamp(tileW/3, 28, 56)——桶越宽周期越长（波峰更疏朗），
-    /// 钳位保证小桶不挤成锯齿、大桶不摊平成直线（BEACON-AQUA-002）。tileW 取桶身横向跨度。</summary>
+    /// 钳位保证小桶不挤成锯齿、大桶不摊平成直线（BEACON-AQUA-002）。tileW 取桶身横向跨度；
+    /// AQUA-003 横贯流下周期同时是 Offset.X 漂移行程（平移一周期无缝循环）。</summary>
     public static double AdaptivePeriodDips(double tileWidthDips)
         => Math.Clamp(tileWidthDips / 3.0, PeriodFloorDips, PeriodCeilingDips);
 
