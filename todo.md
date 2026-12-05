@@ -534,6 +534,7 @@
   - 验收硬门槛：CI 编译门绿（已过）+ imac 真机底角像素复测（弧外零 255 纯白+肩形通道，待屏醒）+ **用户装机亲验通过才闭项**（岛面问题第六单，从严；形状以 BrimDeck 为唯一参照，用户已两轮否决 agent 自创口径）。
 
 
+  - **2026-12-05 看门狗巡检标 blocked**：修复与翻案全落地（14c9fff+9a60066，CI 编译门+imac API 级断言均绿），残项=岛屏亮屏像素门取证与用户亲验——watcher `beacon-island-pixelgate` 每 15m 自动探屏点火（亮即跑，无需人工派单），当前暗屏+imac 离线（No route to host），agent 侧无可做项，待设备/用户。
 ## 岛边缘 AA 四边统一 + 收起态三数据病灶（2026-11-28 编排方派单 BEACON-ISLAND-AA-1——岛窗口面问题第七单：形状对齐后用户仍报「感觉没有人家的自然」，编排方像素扫描定位边缘软硬不对称+收起态双数字/假进度/横幅分离；修复必须走到用户亲验为止；1 项 = 0 勾 / 1 未勾）
 
 - [ ] ISLAND-AA-1【2026-11-28 用户报障链，巡检单 ~/.hermes/cache/scratch/tasks/BEACON-ISLAND-AA-1.md】岛边缘软硬不对称（顶缘 4px 软、侧缘 1px、底缘 ≈0——region 硬裁裸边；BrimDeck 四边均匀 2-3px 矢量 AA）+ 收起态三病灶：双数字重复（徽标裸计数+环内计数同画两遍）、无数据假进度（total==0 时 OkShare 兜底 1.0 画满环/满条）、Offline 横幅掉岛外（独立圆角卡片+冻结时间戳无重试反馈）。
@@ -546,6 +547,7 @@
   - 验收硬门槛：CI Windows 编译门绿（已过 46085314411）+ nightly 绿含既有 AH 门（展开态/经典胶囊不得回归）+ imac 像素扫描四边 2-4px 均匀/双数字消失/无数据空轨道（构建已部署，待屏醒）+ **用户装机亲验通过才闭项（硬门，agent 自评无效）**；OAuth 向导（GitHub Device Flow/MiMo Cookie 录制）不在本单已另立排队。
   - 病灶 B3 实现已被 BEACON-PROTO-001 超集替代（2026-11-28 用户实机截图定案「岛底一层透明的东西」=离线标注仍是一层独立面，用户令「按原型做」）：岛体第二行副卡与经典独立横幅双双退役，离线降级收敛为主卡行单一内联元素 OfflineSuffix，（重试中）语义与 Core 单源文案原样平移（见 PROTO-001 行）。
 
+  - **2026-12-05 看门狗巡检标 blocked**：三病灶+边带渐变全落地（5205313+96f4b1a），imac 已两轮跑通 trace 断言（跨构建/跨 DPI 复现），残项=岛屏亮屏像素门+用户亲验——同走 watcher `beacon-island-pixelgate` 自动点火（当前暗屏+imac 离线），agent 侧无可做项，待设备/用户。
 ## 岛对齐 BrimDeck 原型（2026-11-28 用户实机截图定案派单 BEACON-PROTO-001：岛底「一层透明的东西」=离线横幅/副卡偏离原型单卡片结构，用户令「按原型做」；BrimDeck 为唯一参照不拷素材不改其源码；1 项 = 1 勾 / 0 未勾）
 
 - [x] PROTO-001 删离线横幅（OfflineBanner 独立卡片与岛体第二行 IslandOfflineRow 两面齐退）改主卡行内联小字「 · Last update HH:mm」（BrimDeck「 · 缓存」后缀同式：字号=主数字 0.6 倍、TextSecondary 色、同行不换卡片，离线态岛仍单卡片，在线态零变化）+ 徽章去重（badge 数值与行内任一主文本同值时不渲染徽标，数值法兜底 AA-1 B1 位置法，旧装机「文本 78+红徽章 78」实害不复发）+ Core 文案单源改名 OfflineInlineSuffix（重试中语义平移，Core 本地 1430/1430 绿）+ RFC §6.2.6 契约双语先行改（离线降级=行内联非独立横幅）+ CI Q3 门翻行内联口径（`^\s*·\s*Last update`，F2 tile 面通配不受影响）。落地 c609786（11 文件，push main）；imac 真机编译 0 错误（git pull c609786 + dotnet build src/Beacon.App，18 存量 CS86xx 告警全在 PinTile 等非本轮文件）；真机截图取证 docs/acceptance-evidence/proto-001/（PrintWindow flag2，岛屏 DPMS 暗屏 CopyFromScreen 死通道改道）：before（datasrc 旧版，UIA=84/Beacon/独立行 Last update 00:00，窗 484x111 两层卡）→ after（c609786，UIA=86/Beacon/「 · Last update 00:00」内联后缀，窗 568x70 单卡）——副卡层几何退场 111→70、单卡片+同行内联小字达标；装机亲验闭项待用户。
