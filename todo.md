@@ -153,6 +153,7 @@
   - **怎么验证** CI 硬门两条（visual-evidence 场景 D）：① 12 个带开关模块行开关右缘极差 ≤1px（方差=0 面）且每行开关右缘 ≤ 行右缘−7（完整可见，长副标题不挤开关）；② 6 个连接行开关右缘极差 ≤1px 且不出设置窗右缘。新增锚点 module-toggle-*（ToggleSwitch 自带 peer，AutomationId 即可达，与 pin-toggle-*/conn-toggle-* 同口径）。
   - **红线** 只改行布局，不碰配色/间距 token/其他页；本机编不了 App（NETSDK1100），Core 全绿 + CI 编译/断言绿为门；视觉项待用户装机亲验才闭项（重复报障单，从严）。
   - **证据** 2227955：模块行（Navigation.cs:416）与连接行（Connections.cs:461）容器改 Grid，开关 VerticalAlignment=Center + Margin(8,0,0,0) + MinWidth=40，文字 CharacterEllipsis + NoWrap；锚点 module-toggle-*/conn-toggle-*；nightly run 45536879866 场景 D 双门全绿（12 模块开关右缘极差 0px 全 510、6 连接行极差 0px 全 816），与病根「长副标题挤开关/右缘漂移」正面对撞；imac 真机复核 2026-11-26（session 1 UIA）：module-toggle-github/jenkins/herald 右缘全 733 极差 0px，真机布局同 CI 口径；装机走查步骤入 acceptance-checklist 2.12b（2026-11-27，见 SET-UX-12 证据行），装机亲验待用户目检
+  - **2026-12-05 自动续派巡检标 blocked**：v2 改版（a376665）后修复仍完好（Navigation.cs:543 module-toggle-* 锚在树 + Grid.SetColumn(toggle,2) 右贴列），current head ad95ffa nightly 47442209976 双门复绿（12 模块开关右缘极差 0px 全 926 / 6 连接行极差 0px 全 747）；残项=装机视觉走查 2.12b，待用户，无 agent 可做项不凑数勾选。
 
 - [ ] **SET-UX-ROW-2 [P1] 画廊模板按所选应用面过滤或标注适用面（2026-11-25 用户报）**
   - **问题** 用户原话「切换不同的显示方式，对应的设置项也需要对应改变，有些根本不是对应显示方式选项」。病灶=组件中心定向模式里应用位置（桌面/看板状态行/详情）切换只改按钮文案与继承行说明，模板清单不跟着变：清单由数据能力一次生成（SampleGalleryWindow.cs:318 WidgetStyleAdvice.List 只吃 dataKinds+targetState，无面维度），选「看板状态行」时列出的仍是桌面 tile 向模板（圆环/数字卡/圆形水位等），部分模板对该位置根本不适用，且无任何适用面标注。
@@ -160,6 +161,7 @@
   - **怎么验证** UIA：同一夹具切三档应用面断言 style-item-* 可用集合随之变化、置灰行原因可读；选 tile 专属模板在 row 面断言不可应用；装机亲验各面行高与裁切。
   - **红线** 只动过滤与标注，不改模板树生成与渲染语义；本机编不了 App，Core 全绿 + CI 编译/断言绿为门；视觉项待装机亲验闭项。
   - **证据** 2cc66a2：DisplayTemplates 增面高度预算 RowSurfaceHeightBudgetDips=40（口径取 CI 实证：单行族 32-34DIP 行内可承载、48/60DIP 多行结构塞不下）；WidgetStyleAdvice.List 增 surface 参按「数据能力+当前面」双过滤；SampleGalleryWindow.PopulateStyleCatalog 七行全建、IsEnabled=advice.Ok（面外超预算置灰带原因）、面切换 RefreshStyleCatalog 重选首可用；UIA 锚 style-item-* 不变；Core 测试 1418/1418 全绿；场景 SF3 断言「row 面 number 条目置灰+圆环可用」；imac 真机复核 2026-11-26（session 1 UIA，http-a.status 组件）：应用文案随面变「应用到桌面」↔「应用到看板状态行」，row 面清单随面重建且 statusline 可用、其余 6 项置灰带原因（ROW2-gallery-row.png），面过滤与置灰标注真机同 CI 口径；装机走查步骤入 acceptance-checklist 2.12c（2026-11-27），各面行高与裁切待装机亲验。
+  - **2026-12-05 自动续派巡检标 blocked**：SF3 内嵌面适用断言（visual-evidence.ps1:8472「row 面数字卡置灰+圆环可用」）随 nightly 47442209976（head ad95ffa）场景 SF3 通过而复绿；残项=装机视觉走查 2.12c，待用户。
 
 - [ ] **SET-UX-ROW-3 [P1] 桌面显示页按状态条选档联动显隐（2026-11-25 用户报）**
   - **问题** 桌面显示页状态条三选一切到「关闭」或「右下角胶囊」后，「窗口与看板」区仍五项全显：桌面组件布局/数值悬浮框/面板贴边收起是悬浮岛（面板与独立窗）家族专属（PinnedHostWindow/FloatingHostWindow 消费），窗口不透明度作用于悬浮面与胶囊（App.xaml.cs:316 四宿主同值）——选「关闭」时这些项与当前形态无关，选「胶囊」时岛家族项也不适用（原型静态稿本身未做显隐，属用户新提出的交互要求）。
@@ -167,6 +169,7 @@
   - **怎么验证** UIA 三档各断言可见控件集合（关闭档 desktop-layout-box/numeric-floating-toggle/edge-collapse-toggle/desktop-opacity-slider 不在 UIA 树；胶囊档仅岛家族三项不在；岛档全在）且切回原档全显恢复；CI 场景 D 增补断言或单开场景。
   - **红线** 只动显隐与页重建，不改各设置项自身语义与保存链；本机编不了 App，Core 全绿 + CI 编译/断言绿为门；视觉项待装机亲验闭项。
   - **证据** 1ab67ae：BuildDesktopPage 三档条件渲染（关闭=只留 board-toggle + 隐藏原因 Hint；胶囊=隐藏岛家族三项、不透明度+看板仍留；岛=五项全显）、未建控件显式置 null；SaveStatusBarMode 延后一拍重建本页并还原滚动位/焦点；CI 场景 W4 种子关闭档断言四项在树外+看板在树、切岛档回树；SU2 三档显隐集合逐档断言+切档后重取失效 radio；SU3 先切岛档再走四件；SG 种子播岛档保三路字段跳转锚点；Core 1418/1418 + ParseFile 0 错；imac 真机复核 2026-11-26（session 1 UIA 三档切遍）：关闭档在树仅 board-toggle、胶囊档加 desktop-opacity-slider、岛档五项全显（ROW3-off/capsule/island.png 三图目检同 CI 断言集合），切回岛档复位；装机走查步骤入 acceptance-checklist 2.12d（2026-11-27），视觉观感待装机亲验。
+  - **2026-12-05 自动续派巡检标 blocked**：W4 关闭档四项树外+切岛档回树、SU 三档显隐集合随 nightly 47442209976（head ad95ffa）复绿；残项=装机视觉走查 2.12d，待用户。
 - [x] **WIZARD-3STEP-1 [P1] 组件向导三步信息架构（2026-11-30 用户令：每个组件分三步或两步——①设置数据源 ②按数据源类型选展示组件 ③有对应动作则设置动作组件）**
   - **问题** Provider 页现状是「连接编辑器 → 组件列表 → 组件向导 → 组件树」纵向堆叠，三步内容都在但没有编号/分节/状态指示，用户感知不到流程；步骤③「动作」在独立 Actions 页与组件割裂，同一组件的数据与动作要跨两页配。
   - **怎么做** Provider 页重组为显式步骤条（StepIndicator 三节点：数据源/展示/动作）：步骤①=现有连接编辑器+测试（SET-UX-09 推荐区保留）；步骤②=组件向导按已就绪连接过滤可选类型（数据源类型→组件类型映射表，ModuleDescriptors(connectionType) 已有）；步骤③=该组件类型有 Actions 能力时才显示（GitHub workflow dispatch/rerun/cancel、webhook、local command），直接内嵌动作编辑器（Actions 页逻辑复用），无动作能力的类型显示「此组件无可用动作」而非隐藏整步。已建组件行点开回填三步状态。两步组件=步骤③折叠。
