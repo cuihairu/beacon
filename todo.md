@@ -476,6 +476,7 @@
   - CI 验收面：AH5e 展开→收起迁移后 band 几何 ±1px 硬门 + 岛底条带全宽零外来墨已落（c6fbdb3），仅在 nightly 的 Visual evidence 跑；nightly run 45670616849（head d8b52e8）实跑取证全绿——其间两轮假红修复（c538262 AE 缓存 combo peer 改逐次重取 + SI 一次取不到改 15s 轮询门；d8b52e8 条带门改行持续双门：单点 414 采样=CI 桌面 DWM 投影亚像素污染非真残留，复证 run 45649709511）。
   - imac 真机取证（2026-11-26，deployed 2026.11.25+d8b52e8）：顶窗枚举仅岛主窗+描边带+桌面 tile 三窗，**未透明化空壳窗不再出现**（_hasFrame 门生效，空白胶囊条不复现）；展开态底缘黑→背景干净过渡（一行 AA 灰即背景），收起态同口径干净；证据 docs/acceptance-evidence/island-flank-verify/。
   - 验收硬门槛：CI 像素断言新增「白条区域透出壁纸色」+ 底部月牙采样全覆盖；**用户装机亲验通过才闭项**，agent 自评无效（重复报障单，从严）。
+  - **2026-12-05 自动续派巡检标 blocked**：验收硬门 CI 半随 current head ad95ffa nightly 47442209976 复绿——AH5e「展开→收起迁移后 band 几何 ±1px + 岛底条带 [5,20]px 行持久零残留」（02:07:08Z）；imac 取证半 2026-11-26 已存（空壳窗不复现）；残项=用户装机亲验，待用户。
 
 ## 展开态白色底板（2026-11-25 用户真机截图报——岛窗口面问题第四单：灰底→EDGE-1 锯齿→BOTTOM 空白条→本条，修复必须走到用户亲验为止）
 
@@ -486,6 +487,7 @@
   - imac 真机取证（2026-11-26，deployed 2026.11.25+d8b52e8，主屏 5120×2880 @200%）：程序化首展（BEACON_DEBUG_ISLAND_PREVIEW=1，与 CI 场景 AH 同钩子同 ShowPreview 渲染路径）展开窗 482×192，band=clientRect±4px 精确吻合；翼板采样（窗缘内 4/16 DIP 半高）左右四点全 (0,0,0) 和 0——**无白色侧板**；药丸 x 322..800 vs 窗框 320..802 直边压窗缘全宽（ShoulderDips=0 生效）；框内白色像素 1.3%（内容文字）；证据 docs/acceptance-evidence/island-flank-verify/（展开/收起/整屏三件+README）；真机 SendInput 绝对坐标在三混合 DPI 屏虚拟桌面映射落点偏移，悬停往返未在真机复跑（交互链 CI AH1a-c 已门，本单病灶是几何非交互）。
   - 超集注记（2026-11-28）：本行「修：ShoulderDips 16→0」与 CI 翼板近黑断言被 9a60066（用户令恢复 BrimDeck 肩 16：透明侧通道=刘海形态本体，11-25「白板」实为叠层缺陷）与 AH1d 双判据改写（通道==同高窗外参照≤24、肩下主体近黑<90）作废；imac 取证（d8b52e8 无肩构建）结论对现构建同样成立——通道现走桌面底色同口径，翼板点采样不变。用户亲验仍是闭项硬门。
   - 验收硬门槛：CI 像素断言绿 + imac 真机截屏（展开态左右无白板）+ **用户 vision 亲验通过才闭项**（岛面问题第四单，从严）。
+  - **2026-12-05 自动续派巡检标 blocked**：CI 半随 current head ad95ffa nightly 47442209976 复绿——AH5d-B 新双判据（通道==同高窗外参照≤24、肩下主体近黑<90，「肩下通道出」）通过 02:06:55Z；imac 取证半 2026-11-26 已存（翼板四点全黑、药丸直边压窗缘）；9a60066 超集（用户令恢复肩 16）已按注记生效；残项=用户 vision 亲验，待用户。
 
 ## 岛几何对齐 BrimDeck + 设置页排版 + 配置即生效（2026-11-26 用户真机报——岛窗口面问题第五单：灰底、EDGE-1 锯齿、BOTTOM 空白条、FLANK 白板之后又报「上角不是直的」「下方两角白色外围」「图标和文字都贴在一起」，修复必须走到用户亲验为止）
 
@@ -498,6 +500,7 @@
   - CI 门脚本三连修（89c829f+a4c1ba3+dfeb789，门脚本自身缺陷非产品缺陷）：① AH5d-B 的 region 四件套 P/Invoke 写错 DLL（CreateRectRgn/DeleteObject/GetRgnBox/PtInRegion 是 GDI32 导出，写 user32 找不到入口→EntryPointNotFoundException，全加 ExactSpelling=true 无后缀导出精确匹配，CI 45726231918 实证）；② SG 窄窗门搜索词写「透明度」但模块过滤只数模块名命中（头行恒 0/N）→换「看板」（桌面显示模块+看板入口双命中，头行 N/M 且行滤除，CI 45740410733 实证）；③ SH tier-box 锚在 Provider 页组件向导，「查看去向」跳组件中心后锚离树→门挪到跳页之前（CI 45740410733 实证）。nightly run 45754679256（head dfeb789）三道门全绿：AH5d-B「四角全出 region 顶缘 Top=3 贴顶铁律」/ SG 病灶 C「10px（≥9）」/ SG 窄窗档 / SH 病灶 D「220px（≥218）」；nightly 资产 06:02 UTC 发布。
   - 验收硬门槛：CI 三新门绿 + imac 真机截屏（顶角圆弧/底角无白外围/设置页间距列宽按钮位）+ **用户装机亲验通过才闭项**（岛面问题第五单，从严）。
   - imac 启动崩溃根因（2026-11-26）：新 nightly 与改动前源码（d67ef48）同样起落 `0xC000027B`；WinDbg `!analyze -v` 实证 stowed exception `0x80070057` 落在 `Microsoft.UI.Xaml!RefreshRateInfo::RegisterForPowerNotification`（RefreshRateInfo.cpp:174），崩在 Application.Start 原生初始化、托管代码零执行；故障属 **WinUI 不支持 ssh session 0**（官方 microsoft-ui-xaml#10163 结论），非代码回归。修正通道：scheduled task `IMAC\cui` Interactive 落 console session 1 启动稳定存活；此前「session 1 全崩」结论系 principal 写 `CUI\cui` 启动失败误判。崩溃史 11-25 04:57 起同 offset 0x9125；WER 与「ALIVE」交叉核对（12s 窗口假阳性）。留档 docs/acceptance-evidence/beacon-fix-1126-verify/（README+cdb-analyze+crash-history+display-config+imac-realmachine/）。
+  - **2026-12-05 自动续派巡检标 blocked**：CI 三新门随 current head ad95ffa nightly 47442209976 全复绿——AH5d-B region 直读（02:06:55Z）/ SG 病灶 C「图标-文字间距 10 px（≥9）」（02:10:28Z）/ SH 病灶 D「刷新档下拉宽 220 px（≥218）」（02:14:04Z）+ SET-UX-ROW-1 双门同轮绿（病灶 F）；几何病灶 B 已按行内注记由 ISLAND-DWM-1 超集口径接管（其像素门=岛屏亮度，watcher 12:43 verdict DARK 续等）；残项=用户装机亲验（顶角圆弧/底角无白外围/设置页间距），待用户。
   - imac 真机已核（2026-11-26，session 1 截图）：`imac-realmachine/settings-scr-1.png` 常规页图标-文字有间隙、侧栏四入口+搜索框完整；`imac-realmachine/source-page.png` 数据来源页连接行状态 chip 与开关列居右不挤压文字、保存/取消两按钮在表单底部右下、组件向导「刷新档」表头完整；`fullscreen.png` 主屏全形。岛态副屏分层窗抓白，改临时切主屏（DISPLAY1）截图 `imac-realmachine/island-primary.png`/`-zoom.png` 98KB 有效：顶两角逐行斜边（约 12px）非直角硬切、底两角圆弧收口且岛框内近白像素 0（白字除外）——病灶 A/B 真机通过；取证已恢复用户原 config/shell-state。用户装机亲验仍是闭项硬门，保持未勾。
 
 ## 岛窗口 DWM 白边 + 外凸底角（2026-11-28 用户真机报——岛窗口面问题第六单：灰底、EDGE-1 锯齿、BOTTOM 空白条、FLANK 白板、FIX-1126 顶角之后又报「顶部的角不是圆角」「圆角还是有白边」「底部的是外向的圆角」，修复必须走到用户亲验为止）
@@ -562,6 +565,7 @@
   - 依赖：imac 开机（真机截图取证）；本单不做盲改（无截图不动代码——岛面五单的教训）。
   - CI 取证半已落（2026-11-27，docs/acceptance-evidence/ui-spacing-1127/）：nightly 45948548406 工件五窗现状截图归档（设置常规页/桌面显示页/画廊/看板/岛收起行，100% DPI）——CI 有通道的全部窗口 icon-text 间距无「贴死」病灶（设置侧栏 17c5772 收编后无回归、看板来源卡品牌图标-文字有间隙、岛行徽标-文字清晰）；病灶面缩小=用户报障落点只能是旧包（17c5772 于 2026-11-26 才进 nightly）或 CI 无通道面（详情窗字段区/连接向导/岛展开态 200% 真机）；候补收编点记录：QuickPanel 来源卡 Row(6) 图标-文字 6 DIP 低于 IconTextGap=10（board.png 实测可读不贴死，是否上调待用户指认拍板）、DetailWindow 已等值 10
 - imac 200% 真机取证半已落（2026-11-27，8eded06，docs/acceptance-evidence/ui-spacing-1127/imac-200/）：session 1 UIA + PrintWindow 五面截图（设置常规页/数据来源页/连接向导/看板/详情窗，包 c0215aa）——侧栏 icon→文字 UIA 直读 20px=10 DIP×2 与 IconTextGap 一致；连接向导表单、看板来源卡、详情窗时间线 icon-text 间距清晰无贴死；**独立发现**：详情窗 DETAILS 区 status/endpoint 两行 200% 下文字纵向重叠（属文字行重叠非 icon 空隙，不在本单改码，另立条目待裁定——2026-11-28 已立案 DETAIL-TABLE-1128，看图修正定性=键值同格叠印非纵向行重叠）；岛面补取（2a3b79e）：按 ISLAND-FLANK-1 口径钉 DISPLAY1+上岛三组件，UIA island-face-* 树拿到，面徽标→文字 26px=13 DIP @200%（非贴死）；展开态本轮预览钩子+悬停均未触发（收起档 134px），沿用 ISLAND-FLANK-1 归档展开态 200% 截图；用户报障「文字和 icon 之间空隙都没了」在 agent 侧全部可截图面（设置/连接向导/看板/详情窗/岛面）均未复现，闭项仍待用户指认最差窗口+逐窗亲验（红线无截图不动代码，治理②③④不盲改）
+  - **2026-12-05 自动续派巡检标 blocked**：CI 取证半（45948548406 五窗工件）+ imac 200% 取证半（8eded06 五面截图）均已落档、可截图面零复现；治理②③④红线「无截图不动代码」+ 用户指认最差窗口是前置输入，agent 无可做项，待用户。
 
 ## 详情窗 DETAILS 表键值同格叠印（2026-11-28 agent 侧立案：ui-spacing-1127 取证独立发现的落账，此前只在证据行里写着「另立条目待裁定」一直没立）
 
@@ -571,6 +575,7 @@
   - 修（本轮）：Header/Body 值位补 `Grid.SetColumn(valueText, 1)`（注释带双案例指向）；CI 场景 U2 挂键值分离硬门——run_id/12345 元素 BoundingRectangle 断 `value 左缘 ≥ key 右缘`，矩形 NaN/空显式硬红不得静默放行（SG 行门成例口径）。
   - 验收硬门槛：ci 编译门绿（46081438008 绿，2m38s，ComponentTable.cs+U2 门过 Windows 编译）+ nightly U2 键值分离门绿（c8e2d59 首验 220≥214）+ imac 重截 detail 面 + **用户亲验通过才闭项**。
   - imac 重截已落（2026-11-28，docs/acceptance-evidence/detail-table-1128/）：HEAD 含 SetColumn 修复部署 imac（beacon-app-datasrc 包），快速面板→Deploy 行 Invoke→详情窗 UIA 矩形全量转储+PrintWindow——status key 右缘 303 < value 315、endpoint key 右缘 333 < value 345 两行各分离 12px（修前同 x=245 同格叠印），像素图 imac-200-detail-fixed.png 键灰值白两列清晰，与 CI U2 门同口径真机复证通过；取证后已恢复用户 config（bak1128）。
+  - **2026-12-05 自动续派巡检标 blocked**：U2 键值分离门随 current head ad95ffa nightly 47442209976 复绿（「value 左缘 220 ≥ key 右缘 214」01:10:45Z）；三验收腿（ci 编译门/nightly U2/imac 重截）全过，残项=用户亲验，待用户。
 
 ## 设置侧栏文字截断+对比度（2026-11-28 编排方派单 BEACON-DATASRC-001 巡检单：数据来源页 6 条目标题副标题全部省略号截断+副标题中灰配纯黑不可读，用户两次报障，修复必须走到用户装机亲验）
 
