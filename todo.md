@@ -575,7 +575,7 @@
   - 修（本轮）：模块行与连接行开关 MinWidth 一并钳 44（9b454dc 上一条 fix commit，见证据行）；副标题对比度转 ThemeColors.TextSecondary()（dark #94A3B8 6.6:1）+字号 +1sp（d333d29，浅主题字节级零回归）；同族排查：Connections 行同病同源一并修，Widgets 钉选行横向 StackPanel 自然排布无挤压不动。
   - 证据：fix commit 9b454dc（MinWidth 钳 44）+ d333d29（对比度/字号）+ docs/acceptance-evidence/datasrc-1/（sidebar-before/-before-pin/-after.png 三态对照 + measurements.txt 列级前后数：name-github 68px→282px、toggle 88px=44 DIP 精确且右缘 929=行右 945−padding16）；imac 200% 真机 UIA+PrintWindow 双通道取证，GitHub/Jenkins/本机/Herald/智谱 GLM/火山方舟标题全部完整，本机/Herald 超长副标题尾部 TextTrimming 保留（任务书允许）；本机编不了 App，csc 语法门绿（每 commit），像素门=真机截图非 CI。
 
-## Daily Build 五门复验与窄窗右栏内容契约（2026-12-04，2 项 = 1 勾 / 1 未勾）
+## Daily Build 五门复验与窄窗右栏内容契约（2026-12-04，2 项 = 2 勾 / 0 未勾）
 
 - [x] NIGHTLY-GATES-1204【47233938052 五门修复（5abf5cb）复验轮 red 收尾】D/G4/SH 三门本轮转绿（修复验证成功）；SF3/SG 两门仍红，归因均=门测量语境错非 app 截断回归。
   - **问题** SF3 门在 row 面态量预览容器并断近方形——ring 模板根=Group("row",[ring 30x30, text summary]) 面无关（DisplayTemplates.cs:168），row 面渲染 274x30 整宽行是设计使然（app 注释「30x30 方形」只描述环本体非模板根，5abf5cb 误写契约）；工件截图证环完整画全（直径 30 正圆内联行首，无「只剩一小段弧」）。SG 门在页面下滚态量 page-head-title——截图证目录卡表顶到 pane 顶、页头滚出视口，滚出视口元素 BoundingRectangle 报空，Get-UiaRect 兜底 (0,0,0,0)（宽=0 且右缘=0=空矩形兜底口径，非截断挤压）。
@@ -586,9 +586,12 @@
   - **轮2 根因（代码定谳非回归）**：非 Control 面板（Ring host Grid）只设 AutomationId 不建 UIA peer、不进 UIA 树——本仓已有成例注释在案（SampleGalleryWindow.cs 预览根锚：peer 由 SetName 强制创建，CI 47233938052 实证；同 settings-left-splitter 先例）。渲染器锚 Id-only 即踩同坑，非「渲染器回归」。
   - **轮2 怎么做**：渲染器不动（实机岛 UIA 树不受扰），gallery 预览子树补锚 peer——RefreshPreviewAndJson 落盘后遍历可视树，有 Id 无 Name 的非 TextBlock 子件补 a11y Name 强制建 peer（peer 携带已设 Id，门按 Id 命中），仅预览面生效。
   - **轮2 收口（47284323024，head 40b3c0f，success 06:59→08:45Z）**：「场景 SF3 几何门通过：预览行 274x30px + 环本体 30x30px（近方形且完整可见）」两段断言全绿；「场景 SG 几何门通过：窄窗标题宽 126px，右缘未越窗框」；场景 SF3 全链通过（SET-UX-06）。工件 artifact visual-evidence id 15823796936。
-- [ ] NARROW-PANE-1204【600 地板窗右栏内容无窄宽契约（SG 工件截图发现的 app 真缺陷）】窄窗下组件中心页卡表逐字符换行（卡列宽约 30px 竖排单词）、分区头标题截成「Data c…」（Star MinWidth=0 列被 Auto 注记列饿死）、页头滚出视口，600 地板右栏基本不可用，违反 SET-UX-08 意图。
+- [x] NARROW-PANE-1204【600 地板窗右栏内容无窄宽契约（SG 工件截图发现的 app 真缺陷）】窄窗下组件中心页卡表逐字符换行（卡列宽约 30px 竖排单词）、分区头标题截成「Data c…」（Star MinWidth=0 列被 Auto 注记列饿死）、页头滚出视口，600 地板右栏基本不可用，违反 SET-UX-08 意图。
   - **修法 v1 已废（9307014 → nightly 47306004565 编译红）**：V2Table 挂 MinimumTrackingSize 撞 WinUI 无此成员（error CS0117: 'Border' does not contain a definition for 'MinimumTrackingSize'）；chip 折行用 WrapPanel 撞 WinUI3 无此类（error CS0246）。同批的「右栏 HorizontalScrollBarVisibility Disabled→Auto」也否——横滚视口以无限宽测量内容，会把右栏所有星号列（含注记右对齐列）压成内容宽、全页右对齐失效，故已回退 Disabled。
   - **修法 v2（e6364dd）**：V2SectionHead/V2PageHead 标题列 MinWidth=200 + 标题 Wrap + 注记列 Auto→Star 参与收缩（说明本就 Wrap 右对齐，宽窗观感不变）+ 标题挂锚 section-head-title；表格窄档（窗宽 ≤760 DIP）改纵向「表头：值」卡（V2TableNarrow，空值单元跳过不造占位标签，三处表同口径），阈值跨越才重建右栏（拖动不打掉编辑焦点）；chip 折行走自写 WrapRowPanel（Components/，MeasureOverride/ArrangeOverride 自排，Gap 同原横排 Spacing=6）。
   - **怎么做** v2 页内窄宽契约：卡表/能力卡在窄宽退化为纵向堆叠或横向滚动（内容 MinWidth + ScrollViewer），V2PageHead/V2SectionHead 标题列设 MinWidth 保标题可读（动作/注记列换行或收缩让位）。
   - **怎么验证** 窄窗档（600px）组件中心页截图人工核 + SG 门扩展断言（标题宽下限）；imac 真机 600 地板复核。
   - **证据** 工件 SG-FAIL-narrow-title-clipped.png（run 47253292869）：右 pane 约 343px 下卡表逐字符换行 +「Data c…」截断 + 页头不可见；左栏预算（ApplyLeftColumnBudget）已生效（左栏实测收窄）证明 pane 宽健康、病灶在页内布局。
+  - **v2 裁决轮红（47311408559，head defb402，1m21s 即红=编译步）**：`WrapRowPanel.cs(12,36): error CS0246: The type or namespace name 'Panel' could not be found`。两错：① 基类 `Panel` 在 `Microsoft.UI.Xaml.Controls`，文件只 using 了 `Microsoft.UI.Xaml`；② 基类型解析失败时 Roslyn 把方法体成员访问全按 error type 静默（同一文件再藏一个错——`var desired = child.Measure(...)`，WinUI3 的 `UIElement.Measure` 返回 void，须 `Measure(...)` 后读 `DesiredSize`（本仓成例 CapsuleWindow.Positioning.cs:37-38））——**编译红只显一个错，修基类型后第二个才现形**。本地 csc 语法门无 WinUI 投影引用，两错都拦不住。
+  - **收口（supersession：上游 6e7c90f 已修同一签名，不写码不重复推）**：fix 6e7c90f（+`using Microsoft.UI.Xaml.Controls;` 与 `Measure` 后读 `DesiredSize`）已是 main 祖先且逐行命中上述两错；后续三连绿 nightly 覆盖——首绿 47343048187（head 6e7c90f，success）→ 47402897867（7b21dcf，success）→ 47442209976（ad95ffa，job 145422559934，success 02:54Z 起）。最新绿 run 门行原文：「场景 SG 窄窗组件中心门通过：分区头标题宽 200px 未截断且右缘未越窗框」「场景 SG 窄窗档通过：600px 窗搜索/过滤/清词全链照常 + 尺寸已恢复」，SG 场景整段通过（含几何门「窄窗标题宽 200px，右缘未越窗框」）。工件 visual-evidence id 15910291244。
+  - **真机腿（待用户）** imac 600 地板窗组件中心页/能力卡 chip 折行人工复核——窄档视觉降级为纵向「表头：值」卡 + chip 折行，CI 只证未截断/未越框。
