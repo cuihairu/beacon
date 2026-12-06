@@ -1008,38 +1008,48 @@ internal sealed class PinTile
     }
 
     /// <summary>波窗延迟诊断（一次性）：触发时本轮设定已过实排，ActualWidth/ActualOffset 是落位真值
-    /// ——配合链式偏移和（VisualTreeHelper 逐级 GetOffset 求和，封顶 8 级）给出波形件相对窗内容根的
-    /// 真实落点，「pane 挪位 / 未实排 / 被裁」三类缺席层在此定谳。</summary>
+    /// ——配合 TransformToVisual 相对宿主/窗内容根的偏移给出波形件的真实落点
+    /// （WinUI3 无 VisualTreeHelper.GetOffset——WPF 专属，CS0117 实证），
+    /// 「pane 挪位 / 未实排 / 被裁」三类缺席层在此定谳。</summary>
     private void OnWaveDeferredDiag(object sender, object e)
     {
         _waveFront.LayoutUpdated -= OnWaveDeferredDiag;
-        double cx = 0, cy = 0, hx = 0, hy = 0;
-        var hostSeen = false;
-        object node = _waveFront;
-        for (var depth = 0; depth < 8 && node is global::Microsoft.UI.Xaml.UIElement el; depth++)
+        global::Microsoft.UI.Xaml.UIElement? root = null;
+        var node = (global::Microsoft.UI.Xaml.DependencyObject)_aquariumHost;
+        while (true)
         {
-            var off = global::Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOffset(el);
-            cx += off.X;
-            cy += off.Y;
-            if (!hostSeen && ReferenceEquals(el, _aquariumHost))
-            {
-                hx = cx;
-                hy = cy;
-                hostSeen = true;
-            }
-            var parent = global::Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(el);
+            var parent = global::Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
             if (parent is null)
             {
                 break;
             }
+            if (parent is global::Microsoft.UI.Xaml.UIElement ui)
+            {
+                root = ui;
+            }
             node = parent;
         }
+        string chainText;
+        try
+        {
+            var chainTarget = root ?? _aquariumHost;
+            var chain = _aquariumHost.TransformToVisual(chainTarget).TransformPoint(new global::Windows.Foundation.Point(0, 0));
+            var rel = _waveFront.TransformToVisual(_aquariumHost).TransformPoint(new global::Windows.Foundation.Point(0, 0));
+            chainText = string.Format(
+                global::System.Globalization.CultureInfo.InvariantCulture,
+                "host-root=({0},{1}) front-host=({2},{3}) front-root=({4},{5})",
+                chain.X, chain.Y, rel.X, rel.Y, chain.X + rel.X, chain.Y + rel.Y);
+        }
+        catch (global::System.Exception ex)
+        {
+            chainText = "unavailable " + ex.GetType().Name + ": " + ex.Message;
+        }
         DispatcherQueueGuard.Logger?.LogInformation(
-            "鱼缸波窗延迟诊断: bare={Bare} pane act=({AW}x{AH}) vis={V} clip=({CX},{CY},{CW},{CH}); host off=({HX},{HY}) chain=({SX},{SY}); front act=({FAW}x{FAH}) off=({FOX},{FOY}); back act=({BAW}x{BAH}); glint act=({GAW}x{GAH})",
+            "鱼缸波窗延迟诊断: bare={Bare} pane act=({AW}x{AH}) vis={V} clip=({CX},{CY},{CW},{CH}); chain={CHAIN}; front act=({FAW}x{FAH}) off=({FOX},{FOY}); back act=({BAW}x{BAH}); glint act=({GAW}x{GAH})",
             _bareWave, _wavePane.ActualWidth, _wavePane.ActualHeight, _wavePane.Visibility,
             _wavePane.Clip?.Rect.X ?? -1, _wavePane.Clip?.Rect.Y ?? -1,
             _wavePane.Clip?.Rect.Width ?? -1, _wavePane.Clip?.Rect.Height ?? -1,
-            hx, hy, cx, cy,
+            chainText,
             _waveFront.ActualWidth, _waveFront.ActualHeight, _waveFront.ActualOffset.X, _waveFront.ActualOffset.Y,
             _waveBack.ActualWidth, _waveBack.ActualHeight,
             _waveGlint.ActualWidth, _waveGlint.ActualHeight);
