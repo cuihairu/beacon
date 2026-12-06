@@ -482,9 +482,6 @@ internal sealed class PinTile
             VerticalAlignment = VerticalAlignment.Top,
             Visibility = Visibility.Collapsed,
         };
-        _wavePane.Children.Add(_waveBack);
-        _wavePane.Children.Add(_waveFront);
-        _wavePane.Children.Add(_waveGlint); // 最上层：高光压波面
         _aquariumHost = new Grid
         {
             IsHitTestVisible = false, // 纯装饰层：不吃输入（tile 点击面归主行）
@@ -503,6 +500,9 @@ internal sealed class PinTile
         }
         else
         {
+            _wavePane.Children.Add(_waveBack);
+            _wavePane.Children.Add(_waveFront);
+            _wavePane.Children.Add(_waveGlint); // 最上层：高光压波面
             _aquariumHost.Children.Add(_wavePane);
         }
 
