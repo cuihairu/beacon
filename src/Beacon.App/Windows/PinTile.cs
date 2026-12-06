@@ -252,6 +252,7 @@ internal sealed class PinTile
     private global::Microsoft.UI.Xaml.Shapes.Path _waveBack = null!;
     private global::Microsoft.UI.Xaml.Shapes.Path _waveFront = null!;
     private Rectangle _waveGlint = null!; // AQUA-002：1 DIP 水面高光线（6s 间歇扫过，composition 内插）
+    private Rectangle _waveTongue = null!; // AQUA-003 静态浪舌：直挂 host（不经 pane Clip、不漂移）——CI reduced-motion 静止档 pane+RectangleGeometry Clip 把越水沿浪舌段裁回水沿、顶带零像素；独立件兜底使硬断言在静止档恒可证
     private Grid _wavePane = null!; // AQUA-003：波层静态裁剪窗（宽=已灌宽+波幅）——浪舌钉在前沿+波幅处，漂移两端全裁=覆盖无缝
     private double _frontPeriod = AquariumWave.FrontPeriodDips; // 自适应周期工作值（ApplyAquariumGeometry 按桶宽重算）
     private double _frontAmp = AquariumWave.FrontAmplitudeDips; // 自适应振幅工作值（按桶高重算；StartWaves 漂移行程与之同源）
@@ -472,6 +473,17 @@ internal sealed class PinTile
             VerticalAlignment = VerticalAlignment.Top,
             Fill = new SolidColorBrush(SeverityPalette.Rgb(150, 255, 255, 255)),
         };
+        // AQUA-003 静态浪舌（裁决实验 47696837693 定谳）：CI reduced-motion 静止档下 pane+RectangleGeometry Clip
+        // 把 _waveFront 跨度溢出段（Width=窗宽+周期 > 窗宽）裁回、顶带 [E+1,E+7) 零像素=浪舌硬断言恒不可过；
+        // 漂移在 CI 本不可证（双帧差分 0px），不能靠动画兜舌——独立件直挂 host（不经 pane Clip、不漂移），
+        // 几何=已灌宽右缘..+波幅 × 波带高，水体色，静止档恒在场=顶带浪舌硬断言可证。
+        _waveTongue = new Rectangle
+        {
+            Width = 0,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Visibility = Visibility.Collapsed,
+        };
         // AQUA-003 波层裁剪窗：波带横贯漂移（跨度=窗宽+周期），浪舌（带右缘越过前沿的露出段）必须钉在
         // 前沿+波幅处——裁剪窗是静态面，composition Offset 动的是窗内子件、窗不动，漂移两端（整整一个
         // 周期）全落在窗外=覆盖恒满、循环点无回跳（带右缘裸奔会在循环点瞬移一个周期；竖版两端靠桶身
@@ -505,6 +517,7 @@ internal sealed class PinTile
             _wavePane.Children.Add(_waveGlint); // 最上层：高光压波面
             _aquariumHost.Children.Add(_wavePane);
         }
+        _aquariumHost.Children.Add(_waveTongue); // 最顶层静态浪舌（不经 pane Clip、不漂移，CI 静止档顶带浪舌硬断言兜底）
 
         var grid = ComponentLayout.Columns(DesignTokens.Spacing(6, _palette.Density), GridLength.Auto, GridLength.Auto,
             new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto);
@@ -797,11 +810,13 @@ internal sealed class PinTile
             _aquariumWater.Fill = new SolidColorBrush(fill);
             _waveFront.Fill = new SolidColorBrush(fill);
             _waveBack.Fill = new SolidColorBrush(fill);
+            _waveTongue.Fill = new SolidColorBrush(fill);
             _aquariumTrack.Visibility = Visibility.Visible;
             // 水体与波窗逐件翻开（构建期 Collapsed，只翻 host/track=桶里只剩桶壁——run 43720846043
             // 三态带像素逐行采样实证：12 行全 (62,72,91) 零水体。host 收时子件随隐，显形须逐件翻）
             _aquariumWater.Visibility = Visibility.Visible;
             _wavePane.Visibility = Visibility.Visible;
+            _waveTongue.Visibility = Visibility.Visible;
             _aquariumHost.Visibility = Visibility.Visible;
             _aquariumFraction = fraction;
             ApplyAquariumGeometry(
@@ -853,6 +868,7 @@ internal sealed class PinTile
         if (_aquariumHost is not null)
         {
             _aquariumHost.Visibility = Visibility.Collapsed;
+            _waveTongue.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -955,6 +971,12 @@ internal sealed class PinTile
         {
             Rect = new global::Windows.Foundation.Rect(0, 0, waveWindow, tankHeight),
         };
+        // 静态浪舌几何：左缘=已灌宽（水体右缘）、宽=波幅（≤6 DIP，越过水沿的露出段=顶带浪舌窗
+        // [E+1,E+7) 覆盖 ≥2 列）、高=波带（同 _waveFront）。空桶（fillWidth≤0）关死=Width 0。
+        // 不经 pane Clip、不漂移，CI reduced-motion 静止档与真机 motion 档同帧在场。
+        _waveTongue.Width = fillWidth <= 0 ? 0 : _frontAmp;
+        _waveTongue.Height = 2 * _frontAmp + AquariumWaveSkirtDips;
+        _waveTongue.Margin = new Thickness(fillWidth, 0, 0, 0);
         _glintTravel = Math.Max(fillWidth, 0); // AQUA-003：高光竖线横扫行程=已灌宽（空桶 0=不启动）
         _waveGlint.Width = 1; // 竖亮线从左向右扫（旧顶到底轴作废）
         _waveGlint.Height = tankHeight;

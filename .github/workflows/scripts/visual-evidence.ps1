@@ -2136,7 +2136,7 @@ try
         throw "断言失败（场景 AI）：aquarium 档未见 GLM 悬浮框（标题 Beacon Tile）——样式档 tile 未建窗"
     }
     Assert-ClientHeight $aiTile (ExpectedRowPx $aiTile) "场景 AI"
-    Assert-AquariumColumns $aiTile 0.20 87 201 155 "20" -TongueSoft # 20% fill=正常档=组件 severity 色（v2 success 绿 #57c99b）；浪舌软态=pane 包装裁决实验
+    Assert-AquariumColumns $aiTile 0.20 87 201 155 "20" # 20% fill=正常档=组件 severity 色（v2 success 绿 #57c99b）；浪舌硬断言（静态舌兜底，run 47696837693 定谳 pane+Clip 裁回越水沿舌段）
     Save-FullScreenshot "AI-aquarium-20-full.png"
     Write-Host "场景 AI 20% 态通过：前沿后方全高列=绿、前方空区、顶带浪舌在场（AI-aquarium-20-*-png 8x 近景 + 全屏）"
 
@@ -2144,7 +2144,7 @@ try
     Set-Content -Path $aiModeFile -Value "p60" -Encoding ASCII
     Wait-GlmTilePercent "60" 60 "p60" | Out-Null
     Start-Sleep -Seconds 2 # 前沿推进/着色落定
-    Assert-AquariumColumns $aiTile 0.60 227 169 77 "60" -TongueSoft # 60% fill=warning #e3a94d（severity 60≥60 翻 Warning）；浪舌软态=pane 包装裁决实验
+    Assert-AquariumColumns $aiTile 0.60 227 169 77 "60" # 60% fill=warning #e3a94d（severity 60≥60 翻 Warning）；浪舌硬断言（静态舌兜底）
     $f1 = New-AquariumTankCrop $aiTile
     Start-Sleep -Seconds 3
     $f2 = New-AquariumTankCrop $aiTile
@@ -2169,7 +2169,7 @@ try
     Set-Content -Path $aiModeFile -Value "error" -Encoding ASCII
     Wait-GlmTilePercent "95" 60 "p95" | Out-Null
     Start-Sleep -Seconds 2
-    Assert-AquariumColumns $aiTile 0.95 227 169 77 "95" -TongueSoft # 95% fill=warning 档位色（ProgressTiers ≥0.8 <0.98 → Warning，非 severity 红）；浪舌软态=pane 包装裁决实验
+    Assert-AquariumColumns $aiTile 0.95 227 169 77 "95" # 95% fill=warning 档位色（ProgressTiers ≥0.8 <0.98 → Warning，非 severity 红）；浪舌硬断言（静态舌兜底）
     Save-FullScreenshot "AI-aquarium-95-full.png"
     Write-Host "场景 AI 95% 态通过：前沿=95% 桶宽（列采样）+ 顶带浪舌在场"
 
