@@ -1,0 +1,288 @@
+# imac real-machine island trace 2026-12-07
+# source: imac C:/Users/cui/AppData/Roaming/Beacon/logs/island-trace.txt (fetched 22:2x local)
+# process: user-installed nightly Beacon.App.exe prod=2026.12.5+ad95ffa (AppData\Local\Beacon), pid 33868, started 22:05:42
+# island code ad95ffa..HEAD = zero diff (git log -- CapsuleWindow.IslandChrome.cs CapsuleWindow.cs) -> evidence stands for HEAD
+# island window: 22:05:44 (dwm chrome island=True) .. 22:07:51 (collapse, capsuleIsland=false persisted)
+# pixel gate deferred again: BIslandProbe1128 22:23:41 island-screen mean=0 ISLAND-SCREEN-DARK
+# NOTE: line 'dwm chrome island=False hr=...,0x80070057' = DWMWA_BORDER_COLOR=DWMWA_COLOR_DEFAULT rejected E_INVALIDARG on this OS build (trace-only by design, CapsuleWindow.IslandChrome.cs:737)
+
+22:05:44.200 dwm chrome island=True hr=0x00000000,0x00000000,0x00000000
+22:05:44.212 region deferred collapse pending chrome=26x71 offset=13,58
+22:05:44.220 outline 1907x990 segs=10 row=0x0 pill=0x0 stack=0 margin=30,0,30,0 brand=Collapsed/0 count=Visible progress=Collapsed/0 align=Center root=0x0
+22:05:44.233 dwm chrome island=True hr=0x00000000,0x00000000,0x00000000
+22:05:44.234 region deferred collapse pending chrome=26x71 offset=13,58
+22:05:44.235 outline 192x32 segs=10 row=0x0 pill=0x0 stack=0 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/0 align=Center root=0x0
+22:05:44.244 dwm chrome island=True hr=0x00000000,0x00000000,0x00000000
+22:05:44.247 region deferred collapse pending chrome=22x56 offset=11,45
+22:05:44.248 outline 190.66666666666666x30 segs=10 row=0x0 pill=0x0 stack=0 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/0 align=Center root=0x0
+22:05:44.279 dwm chrome island=True hr=0x00000000,0x00000000,0x00000000
+22:05:44.282 region deferred collapse pending chrome=22x56 offset=11,45
+22:05:44.283 outline 192x32 segs=10 row=0x0 pill=0x0 stack=0 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/0 align=Center root=0x0
+22:05:44.289 status ok=0 warn=0 err=0 ratio=1.00 unread=0 ring=#227251 faces=Visible/0
+22:05:44.312 dwm chrome island=True hr=0x00000000,0x00000000,0x00000000
+22:05:44.314 region deferred collapse pending chrome=22x56 offset=11,45
+22:05:44.315 outline 251.33333333333334x32 segs=10 row=0x0 pill=0x0 stack=0 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/0 align=Center root=0x0
+22:05:44.484 status ok=0 warn=0 err=0 ratio=1.00 unread=10 ring=#227251 faces=Visible/0
+22:05:44.547 dwm chrome island=True hr=0x00000000,0x00000000,0x00000000
+22:05:44.550 region deferred collapse pending chrome=22x56 offset=11,45
+22:05:44.550 outline 249.33333333333334x32 segs=10 row=0x0 pill=0x0 stack=0 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/0 align=Center root=0x0
+22:05:44.556 status ok=1 warn=0 err=0 ratio=1.00 unread=11 ring=#227251 faces=Visible/0
+22:05:44.626 dwm chrome island=True hr=0x00000000,0x00000000,0x00000000
+22:05:44.627 region deferred collapse pending chrome=22x56 offset=11,45
+22:05:44.628 outline 249.33333333333334x32 segs=10 row=188.6666717529297x22 pill=189.3333282470703x32 stack=189.3333282470703 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/140.6666717529297 align=Center root=249.3333282470703x32
+22:05:44.749 region ok points=149 client=249.3x32 offset=3,3 rgnbox=16,3-364,51
+22:05:44.750 topmost reasserted exStyle=0x8000188
+22:05:44.758 edge band path bounds=4,4 374x48 step=1.5x3passes
+22:05:44.765 edge band ink count=5481 maxA=239 of 21392
+22:05:44.772 edge band ok bmp=382x56 dst=5764,-46 scale=1.5 segs=11
+22:05:44.773 outline 249.33333333333334x32 segs=10 row=188.6666717529297x22 pill=189.3333282470703x32 stack=189.3333282470703 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/140.6666717529297 align=Center root=249.3333282470703x32
+22:05:44.775 edge band path bounds=4,4 374x48 step=1.5x3passes
+22:05:44.776 edge band ink count=5481 maxA=239 of 21392
+22:05:44.779 edge band ok bmp=382x56 dst=5772,-4 scale=1.5 segs=11
+22:05:44.781 outline 249.33333333333334x32 segs=10 row=188.6666717529297x22 pill=189.3333282470703x32 stack=189.3333282470703 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/140.6666717529297 align=Center root=249.3333282470703x32
+22:05:44.782 OnLoaded OK
+22:05:44.867 region ok points=149 client=323.3x32 offset=3,3 rgnbox=16,3-475,51
+22:05:44.869 topmost reasserted exStyle=0x8000188
+22:05:44.869 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:44.871 edge band ink count=7035 maxA=239 of 27608
+22:05:44.874 edge band ok bmp=493x56 dst=5772,-4 scale=1.5 segs=11
+22:05:44.874 outline 323.3333333333333x32 segs=10 row=188.6666717529297x22 pill=189.3333282470703x32 stack=189.3333282470703 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/140.6666717529297 align=Center root=249.3333282470703x32
+22:05:44.876 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:44.878 edge band ink count=7035 maxA=239 of 27608
+22:05:44.880 edge band ok bmp=493x56 dst=5716,-4 scale=1.5 segs=11
+22:05:44.934 outline 323.3333333333333x32 segs=10 row=262.6666564941406x22 pill=263.3333435058594x32 stack=263.3333435058594 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/214.6666717529297 align=Center root=323.3333435058594x32
+22:05:46.454 region ok points=149 client=323.3x64 offset=3,3 rgnbox=16,3-475,99
+22:05:46.455 topmost reasserted exStyle=0x8000188
+22:05:46.456 edge band path bounds=4,4 485x96 step=1.5x3passes
+22:05:46.458 edge band ink count=7707 maxA=239 of 51272
+22:05:46.462 edge band ok bmp=493x104 dst=5716,-4 scale=1.5 segs=11
+22:05:46.463 outline 323.3333333333333x64 segs=10 row=262.6666564941406x22 pill=263.3333435058594x32 stack=263.3333435058594 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/214.6666717529297 align=Center root=323.3333435058594x32
+22:05:46.467 outline 323.3333333333333x64 segs=10 row=262.6666564941406x22 pill=263.3333435058594x32 stack=263.3333435058594 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/214.6666717529297 align=Center root=323.3333435058594x64
+22:05:47.211 region ok points=149 client=323.3x32 offset=3,3 rgnbox=16,3-475,51
+22:05:47.212 topmost reasserted exStyle=0x8000188
+22:05:47.213 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.214 edge band ink count=7035 maxA=239 of 27608
+22:05:47.217 edge band ok bmp=493x56 dst=5716,-4 scale=1.5 segs=11
+22:05:47.217 outline 323.3333333333333x32 segs=10 row=262.6666564941406x22 pill=263.3333435058594x32 stack=263.3333435058594 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/214.6666717529297 align=Center root=323.3333435058594x64
+22:05:47.220 outline 323.3333333333333x32 segs=10 row=262.6666564941406x22 pill=263.3333435058594x32 stack=263.3333435058594 margin=30,0,30,0 brand=Visible/39.697265625 count=Collapsed progress=Visible/214.6666717529297 align=Center root=323.3333435058594x32
+22:05:47.298 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.300 edge band ink count=7035 maxA=239 of 27608
+22:05:47.302 edge band ok bmp=493x56 dst=5717,-4 scale=1.5 segs=11
+22:05:47.304 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.306 edge band ink count=7035 maxA=239 of 27608
+22:05:47.308 edge band ok bmp=493x56 dst=5720,-4 scale=1.5 segs=11
+22:05:47.309 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.311 edge band ink count=7035 maxA=239 of 27608
+22:05:47.313 edge band ok bmp=493x56 dst=5722,-4 scale=1.5 segs=11
+22:05:47.314 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.316 edge band ink count=7035 maxA=239 of 27608
+22:05:47.318 edge band ok bmp=493x56 dst=5725,-4 scale=1.5 segs=11
+22:05:47.320 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.322 edge band ink count=7035 maxA=239 of 27608
+22:05:47.324 edge band ok bmp=493x56 dst=5728,-4 scale=1.5 segs=11
+22:05:47.325 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.327 edge band ink count=7035 maxA=239 of 27608
+22:05:47.329 edge band ok bmp=493x56 dst=5732,-4 scale=1.5 segs=11
+22:05:47.331 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.332 edge band ink count=7035 maxA=239 of 27608
+22:05:47.334 edge band ok bmp=493x56 dst=5735,-4 scale=1.5 segs=11
+22:05:47.336 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.338 edge band ink count=7035 maxA=239 of 27608
+22:05:47.340 edge band ok bmp=493x56 dst=5740,-4 scale=1.5 segs=11
+22:05:47.342 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.351 edge band ink count=7035 maxA=239 of 27608
+22:05:47.353 edge band ok bmp=493x56 dst=5746,-4 scale=1.5 segs=11
+22:05:47.356 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.358 edge band ink count=7035 maxA=239 of 27608
+22:05:47.360 edge band ok bmp=493x56 dst=5760,-4 scale=1.5 segs=11
+22:05:47.362 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.363 edge band ink count=7035 maxA=239 of 27608
+22:05:47.365 edge band ok bmp=493x56 dst=5766,-4 scale=1.5 segs=11
+22:05:47.367 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.369 edge band ink count=7035 maxA=239 of 27608
+22:05:47.371 edge band ok bmp=493x56 dst=5771,-4 scale=1.5 segs=11
+22:05:47.373 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.374 edge band ink count=7035 maxA=239 of 27608
+22:05:47.376 edge band ok bmp=493x56 dst=5778,-4 scale=1.5 segs=11
+22:05:47.378 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.380 edge band ink count=7035 maxA=239 of 27608
+22:05:47.382 edge band ok bmp=493x56 dst=5784,-4 scale=1.5 segs=11
+22:05:47.384 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.386 edge band ink count=7035 maxA=239 of 27608
+22:05:47.388 edge band ok bmp=493x56 dst=5790,-4 scale=1.5 segs=11
+22:05:47.391 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.392 edge band ink count=7035 maxA=239 of 27608
+22:05:47.394 edge band ok bmp=493x56 dst=5797,-4 scale=1.5 segs=11
+22:05:47.396 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.398 edge band ink count=7035 maxA=239 of 27608
+22:05:47.400 edge band ok bmp=493x56 dst=5803,-4 scale=1.5 segs=11
+22:05:47.402 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.403 edge band ink count=7035 maxA=239 of 27608
+22:05:47.406 edge band ok bmp=493x56 dst=5810,-4 scale=1.5 segs=11
+22:05:47.407 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.409 edge band ink count=7035 maxA=239 of 27608
+22:05:47.411 edge band ok bmp=493x56 dst=5813,-4 scale=1.5 segs=11
+22:05:47.412 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.414 edge band ink count=7035 maxA=239 of 27608
+22:05:47.416 edge band ok bmp=493x56 dst=5819,-4 scale=1.5 segs=11
+22:05:47.417 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.419 edge band ink count=7035 maxA=239 of 27608
+22:05:47.421 edge band ok bmp=493x56 dst=5822,-4 scale=1.5 segs=11
+22:05:47.423 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.424 edge band ink count=7035 maxA=239 of 27608
+22:05:47.426 edge band ok bmp=493x56 dst=5826,-4 scale=1.5 segs=11
+22:05:47.428 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.430 edge band ink count=7035 maxA=239 of 27608
+22:05:47.438 edge band ok bmp=493x56 dst=5832,-4 scale=1.5 segs=11
+22:05:47.440 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.442 edge band ink count=7035 maxA=239 of 27608
+22:05:47.444 edge band ok bmp=493x56 dst=5840,-4 scale=1.5 segs=11
+22:05:47.445 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.447 edge band ink count=7035 maxA=239 of 27608
+22:05:47.449 edge band ok bmp=493x56 dst=5841,-4 scale=1.5 segs=11
+22:05:47.451 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.452 edge band ink count=7035 maxA=239 of 27608
+22:05:47.455 edge band ok bmp=493x56 dst=5842,-4 scale=1.5 segs=11
+22:05:47.457 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.459 edge band ink count=7035 maxA=239 of 27608
+22:05:47.461 edge band ok bmp=493x56 dst=5845,-4 scale=1.5 segs=11
+22:05:47.462 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.464 edge band ink count=7035 maxA=239 of 27608
+22:05:47.466 edge band ok bmp=493x56 dst=5848,-4 scale=1.5 segs=11
+22:05:47.467 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.469 edge band ink count=7035 maxA=239 of 27608
+22:05:47.471 edge band ok bmp=493x56 dst=5849,-4 scale=1.5 segs=11
+22:05:47.473 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.475 edge band ink count=7035 maxA=239 of 27608
+22:05:47.477 edge band ok bmp=493x56 dst=5852,-4 scale=1.5 segs=11
+22:05:47.478 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.480 edge band ink count=7035 maxA=239 of 27608
+22:05:47.482 edge band ok bmp=493x56 dst=5854,-4 scale=1.5 segs=11
+22:05:47.483 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.485 edge band ink count=7035 maxA=239 of 27608
+22:05:47.487 edge band ok bmp=493x56 dst=5855,-4 scale=1.5 segs=11
+22:05:47.490 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.491 edge band ink count=7035 maxA=239 of 27608
+22:05:47.493 edge band ok bmp=493x56 dst=5856,-4 scale=1.5 segs=11
+22:05:47.495 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.497 edge band ink count=7035 maxA=239 of 27608
+22:05:47.499 edge band ok bmp=493x56 dst=5858,-4 scale=1.5 segs=11
+22:05:47.500 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.502 edge band ink count=7035 maxA=239 of 27608
+22:05:47.504 edge band ok bmp=493x56 dst=5859,-4 scale=1.5 segs=11
+22:05:47.506 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.507 edge band ink count=7035 maxA=239 of 27608
+22:05:47.509 edge band ok bmp=493x56 dst=5860,-4 scale=1.5 segs=11
+22:05:47.511 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.512 edge band ink count=7035 maxA=239 of 27608
+22:05:47.514 edge band ok bmp=493x56 dst=5861,-4 scale=1.5 segs=11
+22:05:47.516 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.524 edge band ink count=7035 maxA=239 of 27608
+22:05:47.526 edge band ok bmp=493x56 dst=5862,-4 scale=1.5 segs=11
+22:05:47.528 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.530 edge band ink count=7035 maxA=239 of 27608
+22:05:47.531 edge band ok bmp=493x56 dst=5863,-4 scale=1.5 segs=11
+22:05:47.538 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.540 edge band ink count=7035 maxA=239 of 27608
+22:05:47.541 edge band ok bmp=493x56 dst=5864,-4 scale=1.5 segs=11
+22:05:47.548 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.549 edge band ink count=7035 maxA=239 of 27608
+22:05:47.551 edge band ok bmp=493x56 dst=5865,-4 scale=1.5 segs=11
+22:05:47.560 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.561 edge band ink count=7035 maxA=239 of 27608
+22:05:47.563 edge band ok bmp=493x56 dst=5866,-4 scale=1.5 segs=11
+22:05:47.574 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.576 edge band ink count=7035 maxA=239 of 27608
+22:05:47.578 edge band ok bmp=493x56 dst=5867,-4 scale=1.5 segs=11
+22:05:47.588 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.590 edge band ink count=7035 maxA=239 of 27608
+22:05:47.592 edge band ok bmp=493x56 dst=5868,-4 scale=1.5 segs=11
+22:05:47.632 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.634 edge band ink count=7035 maxA=239 of 27608
+22:05:47.636 edge band ok bmp=493x56 dst=5869,-4 scale=1.5 segs=11
+22:05:47.652 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.655 edge band ink count=7035 maxA=239 of 27608
+22:05:47.657 edge band ok bmp=493x56 dst=5870,-4 scale=1.5 segs=11
+22:05:47.978 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.981 edge band ink count=7035 maxA=239 of 27608
+22:05:47.986 edge band ok bmp=493x56 dst=5871,-4 scale=1.5 segs=11
+22:05:47.988 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.990 edge band ink count=7035 maxA=239 of 27608
+22:05:47.992 edge band ok bmp=493x56 dst=5874,-4 scale=1.5 segs=11
+22:05:47.993 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:47.995 edge band ink count=7035 maxA=239 of 27608
+22:05:47.997 edge band ok bmp=493x56 dst=5875,-4 scale=1.5 segs=11
+22:05:47.998 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.000 edge band ink count=7035 maxA=239 of 27608
+22:05:48.002 edge band ok bmp=493x56 dst=5879,-4 scale=1.5 segs=11
+22:05:48.005 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.006 edge band ink count=7035 maxA=239 of 27608
+22:05:48.008 edge band ok bmp=493x56 dst=5884,-4 scale=1.5 segs=11
+22:05:48.010 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.012 edge band ink count=7035 maxA=239 of 27608
+22:05:48.019 edge band ok bmp=493x56 dst=5889,-4 scale=1.5 segs=11
+22:05:48.021 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.023 edge band ink count=7035 maxA=239 of 27608
+22:05:48.024 edge band ok bmp=493x56 dst=5899,-4 scale=1.5 segs=11
+22:05:48.026 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.028 edge band ink count=7035 maxA=239 of 27608
+22:05:48.030 edge band ok bmp=493x56 dst=5904,-4 scale=1.5 segs=11
+22:05:48.031 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.033 edge band ink count=7035 maxA=239 of 27608
+22:05:48.035 edge band ok bmp=493x56 dst=5909,-4 scale=1.5 segs=11
+22:05:48.037 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.039 edge band ink count=7035 maxA=239 of 27608
+22:05:48.041 edge band ok bmp=493x56 dst=5913,-4 scale=1.5 segs=11
+22:05:48.042 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.044 edge band ink count=7035 maxA=239 of 27608
+22:05:48.046 edge band ok bmp=493x56 dst=5920,-4 scale=1.5 segs=11
+22:05:48.048 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.049 edge band ink count=7035 maxA=239 of 27608
+22:05:48.052 edge band ok bmp=493x56 dst=5926,-4 scale=1.5 segs=11
+22:05:48.054 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.056 edge band ink count=7035 maxA=239 of 27608
+22:05:48.058 edge band ok bmp=493x56 dst=5932,-4 scale=1.5 segs=11
+22:05:48.059 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.061 edge band ink count=7035 maxA=239 of 27608
+22:05:48.063 edge band ok bmp=493x56 dst=5937,-4 scale=1.5 segs=11
+22:05:48.065 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.067 edge band ink count=7035 maxA=239 of 27608
+22:05:48.069 edge band ok bmp=493x56 dst=5941,-4 scale=1.5 segs=11
+22:05:48.071 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.072 edge band ink count=7035 maxA=239 of 27608
+22:05:48.074 edge band ok bmp=493x56 dst=5947,-4 scale=1.5 segs=11
+22:05:48.076 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.078 edge band ink count=7035 maxA=239 of 27608
+22:05:48.080 edge band ok bmp=493x56 dst=5950,-4 scale=1.5 segs=11
+22:05:48.082 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.083 edge band ink count=7035 maxA=239 of 27608
+22:05:48.086 edge band ok bmp=493x56 dst=5955,-4 scale=1.5 segs=11
+22:05:48.088 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.089 edge band ink count=7035 maxA=239 of 27608
+22:05:48.091 edge band ok bmp=493x56 dst=5958,-4 scale=1.5 segs=11
+22:05:48.093 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.094 edge band ink count=7035 maxA=239 of 27608
+22:05:48.097 edge band ok bmp=493x56 dst=5960,-4 scale=1.5 segs=11
+22:05:48.098 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.106 edge band ink count=7035 maxA=239 of 27608
+22:05:48.109 edge band ok bmp=493x56 dst=5963,-4 scale=1.5 segs=11
+22:05:48.111 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.113 edge band ink count=7035 maxA=239 of 27608
+22:05:48.115 edge band ok bmp=493x56 dst=5967,-4 scale=1.5 segs=11
+22:05:48.116 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.118 edge band ink count=7035 maxA=239 of 27608
+22:05:48.120 edge band ok bmp=493x56 dst=5969,-4 scale=1.5 segs=11
+22:05:48.122 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.123 edge band ink count=7035 maxA=239 of 27608
+22:05:48.125 edge band ok bmp=493x56 dst=5970,-4 scale=1.5 segs=11
+22:05:48.394 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.396 edge band ink count=7035 maxA=239 of 27608
+22:05:48.398 edge band ok bmp=493x56 dst=5971,-4 scale=1.5 segs=11
+22:05:48.556 edge band path bounds=4,4 485x48 step=1.5x3passes
+22:05:48.558 edge band ink count=7035 maxA=239 of 27608
+22:05:48.560 edge band ok bmp=493x56 dst=5953,-4 scale=1.5 segs=11
+22:07:29.277 status ok=1 warn=0 err=0 ratio=1.00 unread=11 ring=#227251 faces=Visible/214.6666717529297
+22:07:30.054 status ok=1 warn=0 err=0 ratio=1.00 unread=11 ring=#227251 faces=Visible/214.6666717529297
+22:07:51.047 dwm chrome island=False hr=0x00000000,0x00000000,0x80070057
+22:07:51.049 topmost reasserted exStyle=0x8000188
+22:07:51.053 status ok=1 warn=0 err=0 ratio=1.00 unread=11 ring=#227251 faces=Collapsed/214.6666717529297
