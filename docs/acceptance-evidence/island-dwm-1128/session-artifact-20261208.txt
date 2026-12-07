@@ -1,0 +1,162 @@
+# 启动会话伪影判别取证（2026-12-08）——「HEAD 岛态崩」撤案
+
+判别问题：12-07 21:46 与 12-08 07:31 两轮「种子岛配置启动即崩（WER APPCRASH P7=80070057
+StackHash12_723、1-3s、零日志行、无 app 级崩溃文件）」是岛态代码回归还是环境伪影？
+
+判别链：
+  1. HEAD 构建 ssh 拉起（07:31）T+10s DEAD + WER P7=80070057        # repro 日志
+  2. 装机 ad95ffa ssh 拉起（07:34，config=真原件未种子）三采全 DEAD + 两 WER P2=2026.12.5.0
+     ——装机版同案：非 HEAD 回归（relaunch2 日志）
+  3. 状态面零漂移：widgets/pins/shell-state 均 12-07 23:0x 未动，排除持久态毒化（state-scan 日志）
+  4. 全部崩实例日志零行（beacon-20261208.log mtime 07:31:22 后无 06:/07: 段）= logger 未及初始化即原生崩
+     （logscan 日志）
+  5. 判别实验：同 exe（装机 ad95ffa）同 config 经 IMAC\cui Interactive 计划任务落 session 3 拉起
+     T+10/40/100s 三采 ALIVE pid=35732、WER-NONE（tasklaunch 日志；对照 ssh powershell 本身 SSH-SESSION 0）
+  6. 复原后健康日志：07:38 起正常写日志（tray resident/widget 刷新/更新检查 UpToDate），
+     07:34-07:37 零行=交互拉起也有约 3.5 分钟静默初始化窗（startwin/cleanup 日志）
+
+判语：崩=启动会话伪影（ssh 拉起落 session 0，WinUI 不支持，官方 microsoft-ui-xaml#10163），
+与 2026-11-26 启动崩溃定案同根因；非岛态回归、非瞬态；84c427d 差集嫌疑撤销。
+12-07 22:05 存活样本与模型不冲突（拉起语境在交互会话内执行或用户手拉；未记录 session id，存疑保留）。
+机器复原态：config=真原件（config.json.island-evid.bak 内容，capsuleIsland=False）、
+beacon pid 35732 session 3 存活、诊断任务 BeaconLaunchDiag 已注销。
+
+================ 1. HEAD 复现（island-repro.ps1，07:31）================
+﻿
+NOW 2026-12-08 07:31:33
+HEAD-EXE True USER-EXE True
+BEFORE pid=18600 path=C:\Users\cui\AppData\Local\Beacon\Beacon.App.exe
+BACKUP len=926
+SEEDED island=True
+START-HEAD island mode
+T+10s DEAD (repro)
+WER| 07:31:38 :: 故障存储段 1312920427655205726，类型 4 事件名称: APPCRASH 响应: 不可用 Cab ID: 0 问题签名: P1: Beacon.App.exe P2: 0.1.5.0 P3: 69f20000 P4: StackHash12_723 P5: 0.0.0.0 P6: 00000000 P7: 80070057 P8: 0 P9: P10: 附加文件: \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.de88b13d-27a5-4bd3-99f4-dc2ea999da76.tmp.WERInternalMetadata.xml 可在此处获取这些文件: \\?\C:\ProgramData\Microsoft\Windows\WER\ReportArchive\AppCrash_Beacon.App.exe_d
+WER| 07:31:36 :: 故障存储段 ，类型 0 事件名称: APPCRASH 响应: 不可用 Cab ID: 0 问题签名: P1: Beacon.App.exe P2: 0.1.5.0 P3: 69f20000 P4: StackHash12_723 P5: 0.0.0.0 P6: 00000000 P7: 80070057 P8: 0 P9: P10: 附加文件: 可在此处获取这些文件: \\?\C:\ProgramData\Microsoft\Windows\WER\ReportQueue\AppCrash_Beacon.App.exe_dd2f56eec197a467cc77db54e3ecb23a7839172_318cb742_f11ecf99-5918-41a5-8087-70e9c3684bb5 分析符号: 重新检查解决方案: 0 报告 ID: 2a3ffa31-316b-43ff-997e-fd
+NO-APP-CRASH-FILE (native failfast pattern)
+RESTORED len=926
+RELAUNCH C:\Users\cui\AppData\Local\Beacon\Beacon.App.exe
+AFTER DEAD
+REPRO-DONE
+
+================ 2. 装机版 ssh 拉起复崩（island-relaunch2.ps1，07:34）================
+﻿
+LAUNCH at 07:34:24
+T+10s DEAD
+T+60s DEAD
+T+120s DEAD
+WER| 07:34:27 故障存储段 2290691548067044306，类型 4 事件名称: APPCRASH 响应: 不可用 Cab ID: 0 问题签名: P1: Beacon.App.exe P2: 2026.12.5.0 P3: 6ae30000 P4: StackHash12_723 P5: 0.0.0.0 P6: 00000000 P7: 80070057 P8: 0 P9: P10: 附加文件: \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.ae8eb72b-81c0
+WER| 07:34:25 故障存储段 ，类型 0 事件名称: APPCRASH 响应: 不可用 Cab ID: 0 问题签名: P1: Beacon.App.exe P2: 2026.12.5.0 P3: 6ae30000 P4: StackHash12_723 P5: 0.0.0.0 P6: 00000000 P7: 80070057 P8: 0 P9: P10: 附加文件: 可在此处获取这些文件: \\?\C:\ProgramData\Microsoft\Windows\WER\ReportQueue\AppCrash_Beacon.A
+RELAUNCH2-DONE
+
+================ 3. 状态面零漂移（island-state-scan.ps1，07:36）================
+﻿
+F 12-08 07:31:22 1912 \cache\zhipu\states.json
+F 12-07 23:06:21 508 \shell-state.json
+F 12-07 23:04:05 296 \pins.json
+F 12-07 23:04:05 405 \widgets.json
+F 12-07 22:07:58 294 \pins.json.bak
+F 12-07 22:07:58 403 \widgets.json.bak
+F 12-07 22:07:51 926 \config.json.repro-bak
+F 12-07 22:05:52 925 \config.json.bak
+F 12-07 22:05:44 74438 \notifications.json
+F 12-07 21:40:33 896 \config.json
+F 12-07 21:40:33 896 \config.json.island-evid.bak
+F 12-07 21:38:44 74437 \notifications.json.bak
+F 12-02 08:09:42 137 \connections.json
+F 12-02 08:09:40 283 \connections.json.bak
+F 11-28 19:50:16 5468 \secrets.bin
+--- local ---
+L 12-05 14:20:21 279314 \unins000.dat
+L 12-05 04:04:26 64707 \Beacon.App.deps.json
+L 12-05 04:04:26 498 \Beacon.App.runtimeconfig.json
+L 12-05 04:03:10 1208 \Assets\tray-logo-mask.png
+L 12-05 04:03:10 1202 \Assets\tray-info.ico
+L 12-05 04:03:10 1262 \Assets\tray-success.ico
+L 12-05 04:03:10 1245 \Assets\tray-offline.ico
+L 12-05 04:03:10 1135 \Assets\tray-critical.ico
+L 12-05 04:03:10 13276 \Assets\beacon.ico
+L 12-05 04:03:10 1245 \Assets\tray-idle.ico
+WERDIR C:\ProgramData\Microsoft\Windows\WER\ReportArchive\AppCrash_Beacon.App.exe_269dad9b867cb4ee2e415c14b6ab908d7d5330a0_a4ce417a_ab4bc3b3-06d5-44ff-854f-f3f5f202671b mtime=07:34:27
+WF Report.wer 77494
+SIG Sig[0].Name=应用程序名
+SIG Sig[0].Value=Beacon.App.exe
+SIG Sig[1].Name=应用程序版本
+SIG Sig[1].Value=2026.12.5.0
+SIG Sig[2].Name=应用程序时间戳
+SIG Sig[2].Value=6ae30000
+SIG Sig[3].Name=故障模块名称
+SIG Sig[3].Value=StackHash12_723
+SIG Sig[4].Name=故障模块版本
+SIG Sig[4].Value=0.0.0.0
+SIG Sig[5].Name=故障模块时间戳
+SIG Sig[5].Value=00000000
+SIG Sig[6].Name=异常代码
+SIG Sig[6].Value=80070057
+SIG Sig[7].Name=异常偏移
+SIG Sig[7].Value=0
+DSIG DynamicSig[1].Name=OS 版本
+DSIG DynamicSig[1].Value=10.0.26300.2.0.0.256.48
+DSIG DynamicSig[2].Name=区域设置 ID
+DSIG DynamicSig[2].Value=2052
+DSIG DynamicSig[22].Name=其他信息 1
+DSIG DynamicSig[22].Value=2597
+DSIG DynamicSig[23].Name=其他信息 2
+DSIG DynamicSig[23].Value=259765e61e73738c2b15e5e2c2b8ef77
+DSIG DynamicSig[24].Name=其他信息 3
+DSIG DynamicSig[24].Value=ac1d
+SCAN-DONE
+
+================ 4. 崩实例零日志行（island-logscan.ps1，07:37）================
+﻿
+MAINLOG C:\Users\cui\AppData\Roaming\Beacon\logs\beacon-20261208.log len=2726 mtime=07:31:22
+LOGSCAN-DONE
+
+================ 5. 交互计划任务拉起存活（island-tasklaunch.ps1，07:38）================
+﻿
+SSH-SESSION 0
+LASTBOOT 2026-12-05 23:00:02
+EXPLORER pid=15484 session=3 start=12-08 07:26:48
+TASK-REGISTERED
+TASK-STARTED at 
+T+10s ALIVE pid=35732 session=3
+T+40s ALIVE pid=35732 session=3
+T+100s ALIVE pid=35732 session=3
+WER-NONE
+TASKLAUNCH-DONE
+
+================ 6. 复原+健康日志（island-cleanup.ps1，07:40）================
+﻿
+TASK-UNREGISTERED
+ALIVE pid=35732 session=3
+MAINLOG len=4550 mtime=07:40:00
+L| 07:38:08.414 [Information] Beacon.App.Services.TrayIconService: Balloon dispatched: Beacon - 已启动并常驻托盘——状态胶囊在屏幕右下角，点胶囊或托盘图标打开面板。
+L| 07:38:08.513 [Information] Beacon.App.App: 调度启动：全局检查频率 0s（0=按档位），组件 1 个。
+L| 07:38:08.579 [Information] Beacon.App.App: Beacon started (tray resident, no main window).
+L| 07:38:08.921 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+L| 07:38:27.109 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+L| 07:38:29.005 [Information] Beacon.App.App: 检查更新：本地 2026.12.5+ad95ffa47a803d6e344e88c6ba6f7cf631c50286.ad95ffa47a803d6e344e88c6ba6f7cf631c50286，远程 v0.1.5 → UpToDate
+L| 07:38:42.150 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+L| 07:38:58.532 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+L| 07:39:11.765 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+L| 07:39:29.671 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+L| 07:39:43.007 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+L| 07:40:00.071 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 49% · 12-08 11:13 重置 · 周 49% · 月 1%
+CLEANUP-DONE
+
+================ 7. 启动窗零行段（island-startwin.ps1，07:41）================
+﻿
+07:38:08.414 [Information] Beacon.App.Services.TrayIconService: Balloon dispatched: Beacon - 已启动并常驻托盘——状态胶囊在屏幕右下角，点胶囊或托盘图标打开面板。
+07:38:08.513 [Information] Beacon.App.App: 调度启动：全局检查频率 0s（0=按档位），组件 1 个。
+07:38:08.579 [Information] Beacon.App.App: Beacon started (tray resident, no main window).
+07:38:08.921 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+07:38:27.109 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+07:38:29.005 [Information] Beacon.App.App: 检查更新：本地 2026.12.5+ad95ffa47a803d6e344e88c6ba6f7cf631c50286.ad95ffa47a803d6e344e88c6ba6f7cf631c50286，远程 v0.1.5 → UpToDate
+07:38:42.150 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+07:38:58.532 [Information] Beacon.App.App: Widget bigmodel.usage:GLM refreshed ok: GLM · 5h 窗口已用 48% · 12-08 11:13 重置 · 周 49% · 月 1%
+
+Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName                                                  
+-------  ------    -----      -----     ------     --  -- -----------                                                  
+   2291     112   129976     210820      13.27  35732   3 Beacon.App                                                   
+
+
+DONE
