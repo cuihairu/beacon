@@ -924,6 +924,25 @@ function Get-TodayLog
     return (Get-Content $logPath -Raw -Encoding UTF8)
 }
 
+# 场景 V 崩溃注入日志合并读（跨零点滚动，AD 152f198 / AB 850eb24 Get-AbSlice / SI 9171 同族）：
+# FileLoggerProvider 每次写按 DateTime.Now:yyyyMMdd 重算文件名（FileLoggerProvider.cs:37）。BEACON_DEBUG_CRASH=90
+# 的注入点落在 V4 独立重启 +90s，可跨过 00:00 翻到新日文件——场景起点冻结的单日期路径会漏掉崩溃行，
+# 造成 V3 设计性恒红「100s 内日志未见 DispatcherQueue unhandled exception」（47711238734 实证：注入 00:00:41
+# 落 beacon-20261207.log，探针冻结在 beacon-20261206.log）。返回「昨天全量 + 今天全量」合并全文；
+# 当日未翻日时昨天文件不存在即跳过=单文件行为不变。追加只增长，故崩溃行下标在多次轮询间稳定
+# （recovery 段 Substring(crashIdx) 复算安全）。
+function Get-BeaconLogMerged
+{
+    $dir = Join-Path $configDir "logs"
+    $text = ""
+    foreach ($d in @((Get-Date).AddDays(-1), (Get-Date)))
+    {
+        $p = Join-Path $dir ("beacon-" + $d.ToString("yyyyMMdd") + ".log")
+        if (Test-Path $p) { $text += [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) }
+    }
+    return $text
+}
+
 # HKCU Run\Beacon 自启值（键/值缺失或读失败 → $null；场景 M 开机自启注册表对齐断言）
 function Get-BeaconRunValue
 {
@@ -4965,7 +4984,7 @@ try
     # reduced 档：Critical 脉冲自 reduced 起（off 档 StartPulse 直接 return，G7b 已证 off 全静止）
     Write-GConfig "" "reduced" 1.0
     Remove-Item (Join-Path $configDir "notifications.json") -Force -ErrorAction SilentlyContinue # 通知记录隔离，只认本场景新增（F 同口径）
-    $vLogPath = Join-Path (Join-Path $configDir "logs") ("beacon-" + (Get-Date -Format "yyyyMMdd") + ".log")
+    # 崩溃日志改走 Get-BeaconLogMerged（跨零点合并昨天+今天，V4/V3 全部读点统一），场景起点不再冻结单日期路径。
     $env:BEACON_DEBUG_SEVERITY = "critical"
     $env:BEACON_DEBUG_CRASH = "90"
     $vProc = Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE "publish/Beacon.App.exe") -PassThru
@@ -5109,7 +5128,8 @@ try
     {
         # 现场取证三件：记录文件原样（判定 severity 实态）+ app 日志（刷新/冷却链路）+ 截图
         Copy-Item $vNotifPath (Join-Path $evidence "notifications-V4-fail.json") -Force -ErrorAction SilentlyContinue
-        Copy-Item $vLogPath (Join-Path $evidence "beacon-V4-fail.log") -Force -ErrorAction SilentlyContinue
+        # 落合并日志全文（单日期路径在跨零点时可能不存在，直接 Copy-Item 会静默丢取证）
+        [System.IO.File]::WriteAllText((Join-Path $evidence "beacon-V4-fail.log"), (Get-BeaconLogMerged), [System.Text.Encoding]::UTF8)
         $sevDump = ($vRecords | ForEach-Object { "$($_.severity)@id=$($_.id)" }) -join " | "
         Save-FullScreenshot "V-FAIL-critical-record.png"
         throw "断言失败（场景 V4）：GLM Critical 通知记录 $($vCrit.Count) 条（期望恰 1；GLM 记录 $($vRecords.Count) 条：$sevDump）——PS 5.1 嵌套读已摊平仍无 critical：读 notifications-V4-fail.json 原样与 beacon-V4-fail.log 定因（行 50 Toast 半回归）"
@@ -5117,18 +5137,16 @@ try
     Write-Host "场景 V4 通过：注入 Critical → 通知引擎恰 1 条 critical 记录（connection-degraded 跨界）——Toast 引擎面在案，呈现面同 F5 转装机"
     # V3 崩溃兜底（注入点 = 启动后 90s）：等「DispatcherQueue unhandled exception」落日志——注入走
     # EnqueueGuarded（38459944253 V3 红实证：裸 TryEnqueue 回调异常无系统路由，进程直接退出，由此建 guard）
+    # 读合并日志（Get-BeaconLogMerged）：崩溃注入点 +90s 可跨零点翻到新日文件，单日期探针漏读=设计性恒红。
     $crashIdx = -1
     $vLog = ""
     $deadline = (Get-Date).AddSeconds(100)
     while ((Get-Date) -lt $deadline)
     {
         if ($vProc.HasExited) { Save-FullScreenshot "V-FAIL-crash-exit.png"; throw "断言失败（场景 V3）：崩溃注入后进程退出——DispatcherQueueGuard 兜底未生效（行 24 发现面）" }
-        if (Test-Path $vLogPath)
-        {
-            $vLog = [System.IO.File]::ReadAllText($vLogPath, [System.Text.Encoding]::UTF8)
-            $crashIdx = $vLog.IndexOf("DispatcherQueue unhandled exception")
-            if ($crashIdx -ge 0) { break }
-        }
+        $vLog = Get-BeaconLogMerged
+        $crashIdx = $vLog.IndexOf("DispatcherQueue unhandled exception")
+        if ($crashIdx -ge 0) { break }
         Start-Sleep -Seconds 2
     }
     if ($crashIdx -lt 0) { Save-FullScreenshot "V-FAIL-no-crash-log.png"; throw "断言失败（场景 V3）：100s 内日志未见「DispatcherQueue unhandled exception」——注入异常未进兜底链（行 24 发现面）" }
@@ -5150,11 +5168,12 @@ try
         throw "断言失败（场景 V3）：崩溃注入后 tile 窗丢失——悬浮窗被兜底连带"
     }
     # 刷新循环不因兜底中断：崩溃行之后仍出现「refreshed ok」（ci 档 15s 一跳，40s 窗 ≥2 跳）
+    # 与上面同读合并日志：crashIdx 是合并全文里的下标，单日期读取会把下标语义弄错（跨零点时更甚）。
     $recovered = $false
     $deadline = (Get-Date).AddSeconds(40)
     while ((Get-Date) -lt $deadline)
     {
-        $vLog = [System.IO.File]::ReadAllText($vLogPath, [System.Text.Encoding]::UTF8)
+        $vLog = Get-BeaconLogMerged
         if ($vLog.Substring($crashIdx) -match "refreshed ok") { $recovered = $true; break }
         Start-Sleep -Seconds 2
     }
